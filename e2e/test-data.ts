@@ -1,8 +1,15 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
 import pg from 'pg';
 
+export const PASSWORD = 'mat-khau-e2e-123';
 export const CUSTOMER = { email: 'khach@e2e.test', name: 'Khách E2E' };
 export const DESIGNER = { email: 'designer@e2e.test', name: 'Designer E2E' };
+
+/** The API's format: "salt:hash" in hex, scrypt with a 64-byte key. */
+function passwordHash(password: string) {
+  const salt = randomBytes(16).toString('hex');
+  return `${salt}:${scryptSync(password, salt, 64).toString('hex')}`;
+}
 
 async function withDatabase<T>(run: (client: pg.Client) => Promise<T>) {
   process.loadEnvFile('.env');
@@ -42,11 +49,12 @@ export const removeTestData = () =>
 
 export const createTestUsers = () =>
   withDatabase(async (client) => {
-    const insertUser = `insert into "User" (id, email, name, role) values ($1, $2, $3, $4)`;
-    await client.query(insertUser, [randomUUID(), CUSTOMER.email, CUSTOMER.name, 'CUSTOMER']);
+    const insertUser = `insert into "User" (id, email, name, role, "passwordHash") values ($1, $2, $3, $4, $5)`;
+    const hash = passwordHash(PASSWORD);
+    await client.query(insertUser, [randomUUID(), CUSTOMER.email, CUSTOMER.name, 'CUSTOMER', hash]);
 
     const designerId = randomUUID();
-    await client.query(insertUser, [designerId, DESIGNER.email, DESIGNER.name, 'DESIGNER']);
+    await client.query(insertUser, [designerId, DESIGNER.email, DESIGNER.name, 'DESIGNER', hash]);
     await client.query(
       `insert into "DesignerProfile" (id, "userId", "updatedAt") values ($1, $2, now())`,
       [randomUUID(), designerId],

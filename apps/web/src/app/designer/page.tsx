@@ -14,7 +14,6 @@ import {
   DesignerTaskRow,
   getDesignerMe,
   getDesignerTasks,
-  getToken,
 } from '@/lib/api';
 import { useUser } from '@/lib/use-user';
 
@@ -83,7 +82,7 @@ export default function DesignerPage() {
     // Linking finishes in Telegram, so check again on return to this tab.
     window.addEventListener('focus', load);
     // A task taken on Telegram shows up here without a reload.
-    const socket = io(apiUrl, { auth: { token: getToken() } });
+    const socket = io(apiUrl, { withCredentials: true });
     socket.on('design.task', load);
     return () => {
       window.removeEventListener('focus', load);

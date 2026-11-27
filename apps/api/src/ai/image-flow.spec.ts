@@ -18,6 +18,7 @@ import {
   ImageResult,
 } from './image-provider.js';
 import { IMAGE_JOB_EVENT } from './image.processor.js';
+import { loginAs, NO_PASSWORD } from '../testing/login.js';
 
 // Runs against the real PostgreSQL, Redis and MinIO; only the image API is scripted.
 class ScriptedProvider extends ImageProvider {
@@ -55,14 +56,13 @@ describe('AI image flow', () => {
   const bearer = (token: string) => ['Authorization', `Bearer ${token}`] as const;
 
   async function login(email: string) {
-    const res = await request(server()).post('/auth/dev-login').send({ email }).expect(200);
-    return res.body.token as string;
+    return (await loginAs(app, email)).token;
   }
 
   async function newCustomer() {
     const email = `${crypto.randomUUID()}@ai.test`;
     const user = await prisma.user.create({
-      data: { email, name: 'Test', role: 'CUSTOMER' },
+      data: { passwordHash: NO_PASSWORD, email, name: 'Test', role: 'CUSTOMER' },
     });
     userIds.push(user.id);
     return { id: user.id, token: await login(email) };

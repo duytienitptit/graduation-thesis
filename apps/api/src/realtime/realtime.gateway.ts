@@ -1,6 +1,7 @@
 import { OnGatewayInit, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { Server } from 'socket.io';
 import { AuthPort } from '../integrations/auth/auth.port.js';
+import { sessionToken } from '../integrations/auth/session-token.js';
 
 const userRoom = (userId: string) => `user:${userId}`;
 
@@ -14,8 +15,10 @@ export class RealtimeGateway implements OnGatewayInit {
 
   afterInit(server: Server) {
     server.use(async (socket, next) => {
-      const token: unknown = socket.handshake.auth.token;
-      const user = typeof token === 'string' ? await this.auth.verifyToken(token) : null;
+      // The browser sends its login cookie; tests send the token in auth.token.
+      const given: unknown = socket.handshake.auth.token;
+      const token = typeof given === 'string' ? given : sessionToken(socket.handshake.headers);
+      const user = token ? await this.auth.verifyToken(token) : null;
       if (!user) return next(new Error('unauthorized'));
 
       socket.data.user = user;

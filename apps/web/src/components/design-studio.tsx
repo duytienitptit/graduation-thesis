@@ -15,7 +15,6 @@ import {
   createTask,
   DesignTask,
   editImage,
-  getToken,
   getWorkspace,
   Workspace,
 } from '@/lib/api';
@@ -87,7 +86,7 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
   useEffect(() => {
     void reload();
     // Reloading on connect also covers anything missed while offline.
-    const socket = io(apiUrl, { auth: { token: getToken() } });
+    const socket = io(apiUrl, { withCredentials: true });
     socket.on('connect', () => void reload());
     const onSessionEvent = (event: { sessionId: string }) => {
       if (event.sessionId === sessionId) void reload();

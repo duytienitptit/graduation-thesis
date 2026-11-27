@@ -7,7 +7,6 @@ import {
   apiUrl,
   getTask,
   getTaskMessages,
-  getToken,
   TaskDetail,
   TaskMessage,
 } from '@/lib/api';
@@ -38,7 +37,7 @@ export function useTaskRoom(taskId: string) {
 
   useEffect(() => {
     void reload();
-    const socket = io(apiUrl, { auth: { token: getToken() } });
+    const socket = io(apiUrl, { withCredentials: true });
     // Reloading on connect also covers anything missed while offline.
     socket.on('connect', () => void reload());
     socket.on('task.message', (message: TaskMessage) => {

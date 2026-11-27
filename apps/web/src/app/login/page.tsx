@@ -1,30 +1,45 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { ApiError, devLogin, listDevUsers, ROLE_LABELS, User } from '@/lib/api';
+import { FormEvent, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { ApiError, login, register } from '@/lib/api';
+
+const FIELD =
+  'w-full border border-mist bg-white px-3 py-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
+
+function message(error: ApiError, signingUp: boolean) {
+  if (error.code === 'wrong-login') return 'Email hoặc mật khẩu không đúng.';
+  if (error.code === 'email-taken') return 'Email này đã có tài khoản. Hãy đăng nhập.';
+  if (error.code === 'too-many-tries') return 'Bạn đã thử quá nhiều lần. Hãy đợi một phút rồi thử lại.';
+  if (error.status === 400) {
+    return signingUp
+      ? 'Hãy nhập họ tên từ 2 kí tự, email hợp lệ và mật khẩu từ 10 kí tự.'
+      : 'Hãy nhập email hợp lệ và mật khẩu.';
+  }
+  return error.message;
+}
 
 export default function LoginPage() {
   const router = useRouter();
-  const [users, setUsers] = useState<User[] | null>(null);
+  const [signingUp, setSigningUp] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [busyEmail, setBusyEmail] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    listDevUsers()
-      .then(setUsers)
-      .catch((e: ApiError) => setError(e.message));
-  }, []);
-
-  async function login(email: string) {
-    setBusyEmail(email);
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get('email'));
+    const password = String(form.get('password'));
+    setBusy(true);
     setError(null);
     try {
-      await devLogin(email);
+      if (signingUp) await register(String(form.get('name')), email, password);
+      else await login(email, password);
       router.replace('/');
     } catch (e) {
-      setError((e as ApiError).message);
-      setBusyEmail(null);
+      setError(message(e as ApiError, signingUp));
+      setBusy(false);
     }
   }
 
@@ -36,11 +51,8 @@ export default function LoginPage() {
 
       <section aria-labelledby="login-heading">
         <h2 id="login-heading" className="text-lg font-semibold">
-          Chọn tài khoản để vào
+          {signingUp ? 'Tạo tài khoản' : 'Đăng nhập'}
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Đây là đăng nhập tạm của bản thử, không cần mật khẩu.
-        </p>
 
         {error && (
           <p role="alert" className="mt-4 border-l-4 border-magenta pl-3 text-sm">
@@ -48,25 +60,45 @@ export default function LoginPage() {
           </p>
         )}
 
-        {!users && !error && <p className="mt-6 text-sm text-muted-foreground">Đang tải…</p>}
+        <form onSubmit={submit} className="mt-6 grid gap-4">
+          {signingUp && (
+            <label className="grid gap-1 text-sm font-medium">
+              Họ và tên
+              <input name="name" autoComplete="name" required minLength={2} maxLength={100} className={FIELD} />
+            </label>
+          )}
+          <label className="grid gap-1 text-sm font-medium">
+            Email
+            <input name="email" type="email" autoComplete="email" required className={FIELD} />
+          </label>
+          <label className="grid gap-1 text-sm font-medium">
+            Mật khẩu
+            <input
+              name="password"
+              type="password"
+              autoComplete={signingUp ? 'new-password' : 'current-password'}
+              required
+              minLength={signingUp ? 10 : undefined}
+              maxLength={128}
+              className={FIELD}
+            />
+            {signingUp && <span className="font-normal text-muted-foreground">Ít nhất 10 kí tự.</span>}
+          </label>
+          <Button type="submit" disabled={busy}>
+            {busy ? 'Đang xử lí…' : signingUp ? 'Tạo tài khoản' : 'Đăng nhập'}
+          </Button>
+        </form>
 
-        <ul className="mt-6 divide-y divide-mist border-y border-mist">
-          {users?.map((user) => (
-            <li key={user.id}>
-              <button
-                type="button"
-                disabled={busyEmail !== null}
-                onClick={() => login(user.email)}
-                className="group flex w-full items-baseline justify-between gap-4 px-1 py-4 text-left outline-none transition-colors hover:bg-white focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
-              >
-                <span className="font-medium group-hover:text-cobalt">{user.name}</span>
-                <span className="text-sm text-muted-foreground">
-                  {busyEmail === user.email ? 'Đang vào…' : ROLE_LABELS[user.role]}
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <button
+          type="button"
+          onClick={() => {
+            setSigningUp(!signingUp);
+            setError(null);
+          }}
+          className="mt-4 text-sm underline underline-offset-4 outline-none hover:text-cobalt focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          {signingUp ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Tạo tài khoản'}
+        </button>
       </section>
     </main>
   );

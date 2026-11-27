@@ -5,6 +5,7 @@ import request from 'supertest';
 import { AppModule } from '../app.module.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DesignersService } from './designers.service.js';
+import { loginAs, NO_PASSWORD } from '../testing/login.js';
 
 describe('designers', () => {
   let app: INestApplication;
@@ -12,12 +13,12 @@ describe('designers', () => {
   const userIds: string[] = [];
 
   const login = async (email: string) =>
-    (await request(app.getHttpServer()).post('/auth/dev-login').send({ email }).expect(200)).body
-      .token as string;
+    (await loginAs(app, email)).token;
 
   async function designer(state: 'FREE' | 'BUSY' | 'PAUSED') {
     const user = await prisma.user.create({
       data: {
+        passwordHash: NO_PASSWORD,
         email: `${crypto.randomUUID()}@designers.test`,
         name: 'Test',
         role: 'DESIGNER',

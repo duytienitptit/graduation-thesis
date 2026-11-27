@@ -9,7 +9,7 @@ export interface AuthUser {
 
 /**
  * The only thing the rest of the app needs from login.
- * Person 1's real login replaces DevAuthService by providing this token.
+ * SessionAuthService (Person 1's email and password login) provides it.
  */
 export abstract class AuthPort {
   abstract verifyToken(token: string): Promise<AuthUser | null>;

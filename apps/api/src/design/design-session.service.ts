@@ -58,7 +58,7 @@ export class DesignSessionService {
   async get(user: AuthUser, id: string) {
     const session = await this.prisma.designSession.findUnique({ where: { id } });
     if (!session) throw new NotFoundException();
-    if (session.customerId !== user.id && user.role !== Role.MANAGER) {
+    if (session.customerId !== user.id && user.role !== Role.ADMIN) {
       throw new ForbiddenException();
     }
     return session;

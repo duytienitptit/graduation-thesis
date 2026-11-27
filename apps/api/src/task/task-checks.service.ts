@@ -91,7 +91,7 @@ export class TaskChecksService {
     });
 
     const managers = await this.prisma.user.findMany({
-      where: { role: 'MANAGER' },
+      where: { role: 'ADMIN' },
       select: { id: true },
     });
     for (const task of tasks) {

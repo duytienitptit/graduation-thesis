@@ -10,6 +10,7 @@ import { MAX_CAPTION, taskSummary } from './task-summary.js';
 import { TelegramBotService } from './telegram-bot.service.js';
 import { CLAIM_PREFIX, MESSAGES } from './telegram-handlers.js';
 import { TelegramNoticeProcessor } from './telegram-notice.processor.js';
+import { NO_PASSWORD } from '../testing/login.js';
 
 describe('Telegram notices', () => {
   let app: INestApplication;
@@ -24,10 +25,11 @@ describe('Telegram notices', () => {
   async function notice(status: 'WAITING' | 'ASSIGNED' = 'WAITING', chatId: string | null = '99') {
     const tag = crypto.randomUUID();
     const customer = await prisma.user.create({
-      data: { email: `${tag}c@notice.test`, name: 'C', role: 'CUSTOMER' },
+      data: { passwordHash: NO_PASSWORD, email: `${tag}c@notice.test`, name: 'C', role: 'CUSTOMER' },
     });
     const designer = await prisma.user.create({
       data: {
+        passwordHash: NO_PASSWORD,
         email: `${tag}d@notice.test`,
         name: 'D',
         role: 'DESIGNER',

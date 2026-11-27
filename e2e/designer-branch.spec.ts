@@ -1,7 +1,7 @@
 import { deflateSync } from 'node:zlib';
 import { APIRequestContext, Browser, expect, Page, test } from '@playwright/test';
 import { API_PORT } from '../playwright.config';
-import { CUSTOMER, DESIGNER } from './test-data';
+import { CUSTOMER, DESIGNER, PASSWORD } from './test-data';
 
 const API = `http://localhost:${API_PORT}`;
 
@@ -55,9 +55,14 @@ const pdf = {
   buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
 };
 
+/** Logs in through the API and keeps the session token from its cookie, to send as Bearer. */
 async function tokenFor(request: APIRequestContext, email: string) {
-  const res = await request.post(`${API}/auth/dev-login`, { data: { email } });
-  return (await res.json()).token as string;
+  const res = await request.post(`${API}/auth/login`, { data: { email, password: PASSWORD } });
+  expect(res.ok()).toBe(true);
+  const cookie = res.headersArray().find(
+    (header) => header.name.toLowerCase() === 'set-cookie' && header.value.startsWith('session='),
+  );
+  return cookie!.value.split(';')[0].slice('session='.length);
 }
 
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -102,11 +107,13 @@ async function sessionWithImage(request: APIRequestContext, token: string) {
 }
 
 /** Logs in through the real login screen, in a browser of its own. */
-async function open(browser: Browser, name: string) {
+async function open(browser: Browser, person: { email: string }) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await context.newPage();
   await page.goto('/login');
-  await page.getByRole('button', { name }).click();
+  await page.getByLabel('Email').fill(person.email);
+  await page.getByLabel('Mật khẩu').fill(PASSWORD);
+  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await page.waitForURL((url) => url.pathname !== '/login');
   return page;
 }
@@ -124,8 +131,8 @@ test('a task goes from the customer through a designer to a locked product', asy
   const designerToken = await tokenFor(request, DESIGNER.email);
   const sessionId = await sessionWithImage(request, customerToken);
 
-  const customer = await open(browser, CUSTOMER.name);
-  const designer = await open(browser, DESIGNER.name);
+  const customer = await open(browser, CUSTOMER);
+  const designer = await open(browser, DESIGNER);
   await expect(designer.getByText('Bạn chưa có task nào.')).toBeVisible();
 
   await test.step('the customer asks for a designer', async () => {
@@ -302,8 +309,8 @@ test('a designer redoes one view, and the customer approves it and locks', async
     designer: await tokenFor(request, DESIGNER.email),
   };
   const sessionId = await sessionAtViews(request, tokens.customer);
-  const customer = await open(browser, CUSTOMER.name);
-  const designer = await open(browser, DESIGNER.name);
+  const customer = await open(browser, CUSTOMER);
+  const designer = await open(browser, DESIGNER);
   await customer.goto(`/design/${sessionId}`);
 
   const back = customer.getByTestId('view-BACK');
@@ -360,8 +367,8 @@ test('a designer closes a task with a reason, and the customer can go on with AI
     designer: await tokenFor(request, DESIGNER.email),
   };
   const sessionId = await sessionWithImage(request, tokens.customer);
-  const customer = await open(browser, CUSTOMER.name);
-  const designer = await open(browser, DESIGNER.name);
+  const customer = await open(browser, CUSTOMER);
+  const designer = await open(browser, DESIGNER);
 
   await customer.goto(`/design/${sessionId}`);
   await customer.getByRole('button', { name: 'Cần designer hỗ trợ' }).click();

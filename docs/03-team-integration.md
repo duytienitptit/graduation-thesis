@@ -31,7 +31,7 @@ pnpm dev
 - `pnpm dev` copies `.env.example` to `.env` if missing, starts PostgreSQL (5433), Redis (6379) and MinIO (9000, console 9001), applies migrations, seeds users, and runs the API on 4000 and the web app on 3000.
 - `IMAGE_PROVIDER=fake` is the default and costs nothing. `IMAGE_PROVIDER=nano-banana` with `GEMINI_API_KEY` calls Google, about $0.067 per image.
 - The Telegram bot is off by default. `TELEGRAM_ENABLED=true` with `TELEGRAM_BOT_TOKEN` runs it by long polling; only one running copy per token.
-- Stand-in logins, no password: `khach@example.test` (customer), `designer@example.test`, `designer2@example.test` (designers), `quanli@example.test` (manager).
+- Seeded logins, all with the password in `SEED_PASSWORD` (`Demo@123456` by default outside production): `khach@example.test` (customer), `designer@example.test`, `designer2@example.test` (designers), `quanli@example.test` (admin), `xuong@example.test` (production).
 - `pnpm test` runs the API tests; `pnpm test:e2e` runs Playwright on its own API (4100) and web (3100) after `pnpm exec playwright install chromium` once. Both need the Docker services up.
 - Keys go only in `.env`, which is git-ignored.
 
@@ -60,16 +60,20 @@ Persons 1 and 2's parts are stand-ins behind abstract classes in `apps/api/src/i
 `integrations/auth/auth.port.ts`:
 
 ```ts
-interface AuthUser { id: string; email: string; name: string; role: 'CUSTOMER' | 'DESIGNER' | 'MANAGER' }
+interface AuthUser { id: string; email: string; name: string; role: 'CUSTOMER' | 'DESIGNER' | 'ADMIN' | 'PRODUCTION' }
 abstract class AuthPort {
   abstract verifyToken(token: string): Promise<AuthUser | null>;
 }
 ```
 
-- A global `AuthGuard` requires login on every route except those marked `@Public()`. HTTP sends `Authorization: Bearer <token>`; Socket.IO sends the token in `auth.token`.
+- Connected 2026-11-27 (plan step 10.2), ported from `FaxTech-1/backend`: `SessionAuthService` provides `AuthPort`. Passwords are scrypt `salt:hash`; sessions live in the `Session` table, which stores only the SHA-256 of each token, for 7 days.
+- Routes: `POST /auth/register` (always a customer), `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/password` (ends every session of the account). Errors carry a `code`: `wrong-login` (401), `email-taken` (409), `wrong-password` (403), `too-many-tries` (429, after 30 tries a minute per address and route).
+- The browser keeps the session in an httpOnly `session` cookie, sent with `credentials: 'include'` and Socket.IO `withCredentials`. The global `AuthGuard` also accepts `Authorization: Bearer <token>`, and Socket.IO also accepts the token in `auth.token`; tests use these.
+- `OriginGuard` refuses changes (not GET) from origins other than `WEB_ORIGIN`, and outside production its loopback twin, so `localhost` and `127.0.0.1` can hold two logins side by side. Socket.IO refuses other origins too.
+- A switched-off account (`User.active = false`) cannot log in, and its sessions stop working.
 - `@Roles(Role.X)` limits by role; `@CurrentUser()` reads the user (`auth.decorators.ts`).
-- The stand-in `DevAuthService` signs JWTs with `AUTH_JWT_SECRET` and serves `POST /auth/dev-login`, `GET /auth/dev-users` and `GET /auth/me`. `POST /tasks/:id/dev-claim` (used by Playwright instead of the Telegram button) is refused when `NODE_ENV=production`.
-- The `User` table is a stand-in. This part reads only `id`, `email`, `name` and `role`, and relates to `User` from `DesignSession`, `AiJob`, `Task`, `TaskMessage`, `DesignerProfile` and `FileObject`.
+- `POST /tasks/:id/dev-claim` (used by Playwright instead of the Telegram button) is refused when `NODE_ENV=production`.
+- This part reads only `id`, `email`, `name` and `role` from `User`, and relates to it from `DesignSession`, `AiJob`, `Task`, `TaskMessage`, `DesignerProfile` and `FileObject`.
 
 ### 4.2 Person 1: product catalog
 

@@ -11,23 +11,41 @@ datasource db {
 enum Role {
   CUSTOMER
   DESIGNER
-  MANAGER
+  ADMIN
+  // The workshop: receives orders handed off for printing.
+  PRODUCTION
 }
 
-// Stand-in for Person 1's accounts. Replaced when their login is connected.
+// Accounts, from Person 1's login. A password hash without "salt:hash" never matches.
 model User {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  name      String
-  role      Role
-  createdAt DateTime @default(now())
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String
+  role         Role
+  passwordHash String
+  // A switched-off account cannot log in, and its sessions stop working.
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
 
+  sessions       Session[]
   files          FileObject[]
   designSessions DesignSession[]
   aiJobs         AiJob[]
   designer       DesignerProfile?
   tasks          Task[]
   taskMessages   TaskMessage[]
+}
+
+// A login. Only the SHA-256 of the token is stored, so a database leak gives no working logins.
+model Session {
+  hash      String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 enum FilePurpose {

@@ -12,6 +12,7 @@ import {
 import { AppModule } from '../app.module.js';
 import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { loginAs, NO_PASSWORD } from '../testing/login.js';
 
 class ScriptedProvider extends FakeImageProvider {
   calls: ImageRequest[] = [];
@@ -38,10 +39,9 @@ describe('choosing the main image', () => {
 
   async function newCustomer() {
     const email = `${crypto.randomUUID()}@views.test`;
-    const user = await prisma.user.create({ data: { email, name: 'Test', role: 'CUSTOMER' } });
+    const user = await prisma.user.create({ data: { passwordHash: NO_PASSWORD, email, name: 'Test', role: 'CUSTOMER' } });
     userIds.push(user.id);
-    const res = await request(server()).post('/auth/dev-login').send({ email }).expect(200);
-    return { id: user.id, token: res.body.token as string };
+    return { id: user.id, token: (await loginAs(app, email)).token };
   }
 
   async function sessionWithImage(owner = customer) {
@@ -533,13 +533,10 @@ describe('choosing the main image', () => {
       await approve(id, view(views, 'CLOSE_UP').id, owner).expect(200);
       const locked = await lock(id, owner).expect(201);
 
-      const manager = await request(server())
-        .post('/auth/dev-login')
-        .send({ email: 'quanli@example.test' })
-        .expect(200);
+      const manager = await loginAs(app, 'quanli@example.test');
       const res = await request(server())
         .get(`/design/locked-products/${locked.body.id}`)
-        .set(...bearer(manager.body.token))
+        .set(...bearer(manager.token))
         .expect(200);
 
       expect(res.body.source).toBe('AI');

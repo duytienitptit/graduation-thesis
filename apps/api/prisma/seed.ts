@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { config } from 'dotenv';
 import { PrismaClient, Role } from '../src/generated/prisma/client.js';
+import { hashPassword } from '../src/integrations/auth/password.js';
 
 config({ path: resolve(import.meta.dirname, '../../../.env'), quiet: true });
 
@@ -9,8 +10,17 @@ const users = [
   { email: 'khach@example.test', name: 'Khách Mẫu', role: Role.CUSTOMER },
   { email: 'designer@example.test', name: 'Designer Mẫu', role: Role.DESIGNER },
   { email: 'designer2@example.test', name: 'Designer Thứ Hai', role: Role.DESIGNER },
-  { email: 'quanli@example.test', name: 'Quản Lí Mẫu', role: Role.MANAGER },
+  { email: 'quanli@example.test', name: 'Quản Lí Mẫu', role: Role.ADMIN },
+  { email: 'xuong@example.test', name: 'Xưởng Mẫu', role: Role.PRODUCTION },
 ];
+
+// Development accounts share one password; production must set its own.
+const password =
+  process.env.SEED_PASSWORD ??
+  (process.env.NODE_ENV === 'production' ? undefined : 'Demo@123456');
+if (!password || password.length < 10) {
+  throw new Error('Set SEED_PASSWORD in .env, at least 10 characters.');
+}
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -18,10 +28,14 @@ const prisma = new PrismaClient({
 
 try {
   for (const user of users) {
+    const existing = await prisma.user.findUnique({ where: { email: user.email } });
+    // A password someone set is kept; only an account without one gets the seed password.
+    const needsPassword = !existing?.passwordHash.includes(':');
+    const passwordHash = needsPassword ? await hashPassword(password) : undefined;
     const saved = await prisma.user.upsert({
       where: { email: user.email },
-      update: user,
-      create: user,
+      update: { ...user, passwordHash },
+      create: { ...user, passwordHash: passwordHash! },
     });
     if (saved.role === Role.DESIGNER) {
       // Empty update: seeding again must not reset a designer's state.

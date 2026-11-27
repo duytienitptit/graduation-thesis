@@ -250,7 +250,7 @@ export class DesignViewsService {
     if (!locked) throw new NotFoundException();
 
     const { session } = locked;
-    if (session.customerId !== user.id && user.role !== Role.MANAGER) {
+    if (session.customerId !== user.id && user.role !== Role.ADMIN) {
       throw new ForbiddenException();
     }
 

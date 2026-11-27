@@ -41,7 +41,7 @@ export default function HomePage() {
       <main className="mt-10">
         {userError && <ErrorNote>{userError}</ErrorNote>}
 
-        {user?.role === 'MANAGER' && (
+        {user?.role === 'ADMIN' && (
           <p className="text-muted-foreground">Khu vực dành cho vai trò của bạn chưa được mở.</p>
         )}
 

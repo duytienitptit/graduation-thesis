@@ -5,6 +5,7 @@ import request from 'supertest';
 import { AppModule } from '../app.module.js';
 import { CatalogPort, Product } from '../integrations/catalog/catalog.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { loginAs } from '../testing/login.js';
 
 const SPECS = {
   productId: 'football-shirt',
@@ -34,7 +35,7 @@ describe('design sessions', () => {
   const server = () => app.getHttpServer();
   const bearer = (token: string) => ['Authorization', `Bearer ${token}`] as const;
   const login = async (email: string) =>
-    (await request(server()).post('/auth/dev-login').send({ email }).expect(200)).body.token;
+    (await loginAs(app, email)).token;
 
   async function createSession(body: object = SPECS) {
     const res = await request(server())

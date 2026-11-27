@@ -13,7 +13,7 @@ import { IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { Role } from '../generated/prisma/enums.js';
 import { CurrentUser, Roles } from '../integrations/auth/auth.decorators.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
-import { DevOnlyGuard } from '../integrations/auth/dev-auth.controller.js';
+import { DevOnlyGuard } from '../integrations/auth/auth.guards.js';
 import { DesignersService } from './designers.service.js';
 import { TaskDetailsService } from './task-details.service.js';
 import { TasksService } from './tasks.service.js';

@@ -13,7 +13,7 @@ describe('seeded users', () => {
 
   afterAll(() => prisma.$disconnect());
 
-  it('has one customer, two designers with profiles and one manager', async () => {
+  it('has one customer, two designers with profiles, one admin and one workshop account', async () => {
     const users = await prisma.user.findMany({
       where: { email: { endsWith: '@example.test' } },
       orderBy: { role: 'asc' },
@@ -22,8 +22,11 @@ describe('seeded users', () => {
       'CUSTOMER',
       'DESIGNER',
       'DESIGNER',
-      'MANAGER',
+      'ADMIN',
+      'PRODUCTION',
     ]);
+    // Each can log in: the seed gave every account a real password hash.
+    expect(users.every((user) => user.passwordHash.includes(':'))).toBe(true);
     const profiles = await prisma.designerProfile.count({
       where: { user: { email: { endsWith: '@example.test' } } },
     });

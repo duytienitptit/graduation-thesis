@@ -3,18 +3,17 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AddressInfo } from 'node:net';
 import { io, Socket } from 'socket.io-client';
-import request from 'supertest';
 import { AppModule } from '../app.module.js';
 import { RealtimeAdapter } from './realtime.adapter.js';
 import { RealtimeGateway } from './realtime.gateway.js';
+import { loginAs } from '../testing/login.js';
 
 describe('realtime gateway', () => {
   let app: INestApplication;
   let url: string;
   let sockets: Socket[] = [];
 
-  const session = async (email: string) =>
-    (await request(app.getHttpServer()).post('/auth/dev-login').send({ email }).expect(200)).body;
+  const session = (email: string) => loginAs(app, email);
 
   function open(auth: object) {
     const socket = io(url, { auth, reconnection: false, transports: ['websocket'] });
@@ -46,6 +45,21 @@ describe('realtime gateway', () => {
   it('refuses a connection with no token or a bad token', async () => {
     await expect(connected(open({}))).rejects.toThrow('unauthorized');
     await expect(connected(open({ token: 'nonsense' }))).rejects.toThrow('unauthorized');
+  });
+
+  it("accepts the browser's login cookie, but not from another site's page", async () => {
+    const customer = await session('khach@example.test');
+    const fromPage = (origin: string) => {
+      const socket = io(url, {
+        reconnection: false,
+        transports: ['websocket'],
+        extraHeaders: { cookie: `session=${customer.token}`, origin },
+      });
+      sockets.push(socket);
+      return socket;
+    };
+    await connected(fromPage(process.env.WEB_ORIGIN!));
+    await expect(connected(fromPage('https://evil.example'))).rejects.toThrow();
   });
 
   it('delivers to every tab of that user and to nobody else', async () => {

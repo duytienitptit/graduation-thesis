@@ -3,7 +3,7 @@ import { Role } from '../generated/prisma/enums.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-export type TaskSide = 'CUSTOMER' | 'DESIGNER' | 'MANAGER';
+export type TaskSide = 'CUSTOMER' | 'DESIGNER' | 'ADMIN';
 
 /** Who may see a task: its customer, its designer and managers. Nobody else. */
 @Injectable()
@@ -22,8 +22,8 @@ export class TaskAccessService {
         ? 'CUSTOMER'
         : task.designer?.userId === user.id
           ? 'DESIGNER'
-          : user.role === Role.MANAGER
-            ? 'MANAGER'
+          : user.role === Role.ADMIN
+            ? 'ADMIN'
             : null;
     if (!side) throw new ForbiddenException();
     return { task, side };

@@ -6,6 +6,7 @@ import { AppModule } from '../app.module.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { cleanAnswers, MAX_TEXT_LENGTH, missingRequired } from './answers.js';
 import { QUESTION_SETS } from './question-sets.js';
+import { loginAs } from '../testing/login.js';
 
 const FOOTBALL = QUESTION_SETS.FOOTBALL;
 
@@ -89,8 +90,7 @@ describe('answer routes', () => {
 
   const server = () => app.getHttpServer();
   const bearer = (token: string) => ['Authorization', `Bearer ${token}`] as const;
-  const login = async (email: string) =>
-    (await request(server()).post('/auth/dev-login').send({ email }).expect(200)).body;
+  const login = (email: string) => loginAs(app, email);
 
   async function newSession() {
     const res = await request(server())

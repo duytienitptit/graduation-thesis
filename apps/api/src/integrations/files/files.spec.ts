@@ -5,6 +5,7 @@ import request from 'supertest';
 import { AppModule } from '../../app.module.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { MAX_FILE_SIZE } from './files.port.js';
+import { loginAs } from '../../testing/login.js';
 
 // Runs against the real MinIO and PostgreSQL from docker-compose.
 const PNG = Buffer.concat([
@@ -22,7 +23,7 @@ describe('files', () => {
   const server = () => app.getHttpServer();
   const bearer = (token: string) => ['Authorization', `Bearer ${token}`] as const;
   const login = async (email: string) =>
-    (await request(server()).post('/auth/dev-login').send({ email }).expect(200)).body.token;
+    (await loginAs(app, email)).token;
 
   async function ticket(body: Buffer, mimeType = 'image/png') {
     const res = await request(server())

@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../../app.module.js';
 import { Product } from './catalog.port.js';
+import { loginAs } from '../../testing/login.js';
 
 describe('catalog', () => {
   let app: INestApplication;
@@ -13,11 +14,8 @@ describe('catalog', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
-    const res = await request(app.getHttpServer())
-      .post('/auth/dev-login')
-      .send({ email: 'khach@example.test' })
-      .expect(200);
-    auth = ['Authorization', `Bearer ${res.body.token}`];
+    const { token } = await loginAs(app, 'khach@example.test');
+    auth = ['Authorization', `Bearer ${token}`];
   });
 
   afterAll(() => app.close());

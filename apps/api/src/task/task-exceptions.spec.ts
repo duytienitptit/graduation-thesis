@@ -13,6 +13,7 @@ import { DailyDispatchProcessor, TASK_CHECKS_JOB } from './daily-dispatch.js';
 import { TaskChecksService, TASK_ALERT_EVENT, waitingForDesignerSince } from './task-checks.service.js';
 import { NoticeDesigner, NoticeEndReason, NoticeTask, TaskNoticeSender } from './task-notice-sender.js';
 import { TASK_EVENT, TasksService } from './tasks.service.js';
+import { loginAs, NO_PASSWORD } from '../testing/login.js';
 
 class RecordingSender extends TaskNoticeSender {
   reachable = new Set<string>();
@@ -64,15 +65,15 @@ describe('task exceptions', () => {
   const server = () => app.getHttpServer();
   const bearer = (token: string) => ['Authorization', `Bearer ${token}`] as const;
   const login = async (email: string) =>
-    (await request(server()).post('/auth/dev-login').send({ email }).expect(200)).body
-      .token as string;
+    (await loginAs(app, email)).token;
 
   type Person = { id: string; token: string; designerId?: string };
 
-  async function newUser(role: 'CUSTOMER' | 'DESIGNER' | 'MANAGER'): Promise<Person> {
+  async function newUser(role: 'CUSTOMER' | 'DESIGNER' | 'ADMIN'): Promise<Person> {
     const email = `${crypto.randomUUID()}@exceptions.test`;
     const user = await prisma.user.create({
       data: {
+        passwordHash: NO_PASSWORD,
         email,
         name: role,
         role,
@@ -326,7 +327,7 @@ describe('task exceptions', () => {
   describe('the designer goes silent', () => {
     let manager: Person;
     beforeAll(async () => {
-      manager = await newUser('MANAGER');
+      manager = await newUser('ADMIN');
     });
 
     async function say(who: Person, taskId: string, text: string) {

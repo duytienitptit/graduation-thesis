@@ -1,30 +1,28 @@
 import { Module } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
-import { JwtModule } from '@nestjs/jwt';
-import { AuthGuard, RolesGuard } from './auth.guards.js';
+import { AuthController } from './auth.controller.js';
+import {
+  AuthGuard,
+  DevOnlyGuard,
+  LoginRateLimitGuard,
+  OriginGuard,
+  RolesGuard,
+} from './auth.guards.js';
 import { AuthPort } from './auth.port.js';
-import { DevAuthController, DevOnlyGuard } from './dev-auth.controller.js';
-import { DevAuthService } from './dev-auth.service.js';
+import { SessionAuthService } from './session-auth.service.js';
 
 @Module({
-  imports: [
-    JwtModule.registerAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        secret: config.getOrThrow<string>('AUTH_JWT_SECRET'),
-        signOptions: { expiresIn: '7d' },
-      }),
-    }),
-  ],
-  controllers: [DevAuthController],
+  controllers: [AuthController],
   providers: [
-    DevAuthService,
+    SessionAuthService,
     DevOnlyGuard,
-    { provide: AuthPort, useExisting: DevAuthService },
+    LoginRateLimitGuard,
+    { provide: AuthPort, useExisting: SessionAuthService },
+    // In this order: where the request comes from, who sends it, then what they may do.
+    { provide: APP_GUARD, useClass: OriginGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],
-  exports: [AuthPort],
+  exports: [AuthPort, SessionAuthService, DevOnlyGuard],
 })
 export class AuthModule {}

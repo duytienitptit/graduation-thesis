@@ -126,7 +126,7 @@ export class MinioFilesService extends FilesPort implements OnModuleInit, OnModu
 
   async getDownloadLink(user: AuthUser, fileId: string): Promise<DownloadLink> {
     const file = await this.findFile(fileId);
-    if (file.ownerId !== user.id && user.role !== Role.MANAGER) throw new ForbiddenException();
+    if (file.ownerId !== user.id && user.role !== Role.ADMIN) throw new ForbiddenException();
     return this.linkTo(file);
   }
 

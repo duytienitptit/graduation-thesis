@@ -59,7 +59,7 @@ export class ChatService {
 
   async send(user: AuthUser, taskId: string, input: { text?: string; fileId?: string }) {
     const { task, side } = await this.access.open(user, taskId);
-    if (side === 'MANAGER') throw new ForbiddenException();
+    if (side === 'ADMIN') throw new ForbiddenException();
     this.assertOpen(task);
 
     const text = input.text?.trim() || null;

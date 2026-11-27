@@ -17,6 +17,7 @@ import {
   registerHandlers,
 } from './telegram-handlers.js';
 import { TelegramLinkService } from './telegram-link.service.js';
+import { loginAs, NO_PASSWORD } from '../testing/login.js';
 
 /** A bot that records its calls instead of talking to Telegram. */
 function offlineBot() {
@@ -165,12 +166,11 @@ describe('linking a designer', () => {
   async function designer() {
     const email = `${crypto.randomUUID()}@link.test`;
     const user = await prisma.user.create({
-      data: { email, name: 'D', role: 'DESIGNER', designer: { create: {} } },
+      data: { passwordHash: NO_PASSWORD, email, name: 'D', role: 'DESIGNER', designer: { create: {} } },
       include: { designer: true },
     });
     userIds.push(user.id);
-    const res = await request(server()).post('/auth/dev-login').send({ email }).expect(200);
-    return { ...user.designer!, token: res.body.token as string };
+    return { ...user.designer!, token: (await loginAs(app, email)).token };
   }
 
   const chat = () => String(Math.floor(Math.random() * 1e12));

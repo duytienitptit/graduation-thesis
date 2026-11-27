@@ -1,7 +1,18 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-const TOKEN_KEY = 'auth-token';
+const CONFIGURED_API = new URL(process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000');
 
-export type Role = 'CUSTOMER' | 'DESIGNER' | 'MANAGER';
+// On this machine, call the API on the same loopback name as the page (localhost or 127.0.0.1),
+// so each name keeps its own login cookie: a customer in one tab, an admin in another.
+const LOOPBACK = ['localhost', '127.0.0.1'];
+if (
+  typeof window !== 'undefined' &&
+  LOOPBACK.includes(window.location.hostname) &&
+  LOOPBACK.includes(CONFIGURED_API.hostname)
+) {
+  CONFIGURED_API.hostname = window.location.hostname;
+}
+const API_URL = CONFIGURED_API.origin;
+
+export type Role = 'CUSTOMER' | 'DESIGNER' | 'ADMIN' | 'PRODUCTION';
 
 export interface User {
   id: string;
@@ -13,7 +24,8 @@ export interface User {
 export const ROLE_LABELS: Record<Role, string> = {
   CUSTOMER: 'Khách hàng',
   DESIGNER: 'Designer',
-  MANAGER: 'Quản lí',
+  ADMIN: 'Quản trị',
+  PRODUCTION: 'Sản xuất',
 };
 
 export interface AnswerError {
@@ -34,27 +46,12 @@ export class ApiError extends Error {
 
 export const apiUrl = API_URL;
 
-export function getToken() {
-  try {
-    return localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-export function setToken(token: string | null) {
-  if (token) localStorage.setItem(TOKEN_KEY, token);
-  else localStorage.removeItem(TOKEN_KEY);
-}
-
+/** The login lives in an httpOnly cookie that the API sets; the page never sees the token. */
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getToken();
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
-    headers: {
-      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    credentials: 'include',
+    headers: init.body ? { 'Content-Type': 'application/json' } : {},
   }).catch(() => {
     throw new ApiError('Không kết nối được máy chủ. Hãy kiểm tra API đã chạy chưa rồi thử lại.');
   });
@@ -66,17 +63,15 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return res.status === 204 ? (undefined as T) : res.json();
 }
 
-export const listDevUsers = () => api<User[]>('/auth/dev-users');
-
 export const getMe = () => api<User>('/auth/me');
 
-export async function devLogin(email: string) {
-  const { token } = await api<{ token: string }>('/auth/dev-login', {
-    method: 'POST',
-    body: JSON.stringify({ email }),
-  });
-  setToken(token);
-}
+export const login = (email: string, password: string) =>
+  api<User>('/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+
+export const register = (name: string, email: string, password: string) =>
+  api<User>('/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password }) });
+
+export const logout = () => api<void>('/auth/logout', { method: 'POST' });
 
 export interface Option {
   id: string;
@@ -259,7 +254,7 @@ export const getDesignerTasks = () =>
 
 export interface TaskDetail {
   id: string;
-  side: 'CUSTOMER' | 'DESIGNER' | 'MANAGER';
+  side: 'CUSTOMER' | 'DESIGNER' | 'ADMIN';
   status: DesignTask['status'];
   sessionId: string;
   requirement: string;

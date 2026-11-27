@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { ROLE_LABELS, setToken, User } from '@/lib/api';
+import { logout as endSession, ROLE_LABELS, User } from '@/lib/api';
 
 export function AppHeader({ user }: { user: User | null }) {
   const router = useRouter();
 
-  function logout() {
-    setToken(null);
+  async function logout() {
+    // Leaves even if the API is unreachable; the login screen shows that problem.
+    await endSession().catch(() => undefined);
     router.replace('/login');
   }
 

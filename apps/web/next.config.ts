@@ -7,6 +7,8 @@ loadEnvConfig(resolve(process.cwd(), '../..'));
 
 const nextConfig: NextConfig = {
   turbopack: { root: resolve(process.cwd(), '../..') },
+  // The dev server also answers on 127.0.0.1, for a second login beside localhost.
+  allowedDevOrigins: ['localhost', '127.0.0.1'],
 };
 
 export default nextConfig;

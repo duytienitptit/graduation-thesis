@@ -221,10 +221,34 @@ Done 2026-11-09. `task-exceptions.spec.ts` covers each rule with a fixed clock, 
 
 **Done when:** a manager can resolve a stuck task from the UI, and both data endpoints return real figures.
 
-### ⬜ Phase 10 — Connect to the team
+### 🟨 Phase 10 — Connect to the team
 - Agree and write down the API contracts with Person 1 and Person 2. Start this earlier if their code appears.
 - Swap stand-ins for real login, catalog, file service and order step.
 - Merge modules and Prisma models into the shared project.
+
+The team's code arrived on 2026-11-27 as `FaxTech-1/` ("Printflow": `backend/` NestJS 11 in CommonJS with npm, `front-end/` Next.js as one page). It is a separate app, not a merge of this one: it has real login, products with prices, orders, admin and tickets, and its own short AI and designer part (one prompt, OpenAI, no question set, no views, no task exceptions).
+
+Owner's choices (2026-11-27):
+- `apps/` is the base. Port login, products and pricing, orders, admin, tickets and their screens from `FaxTech-1/`. Drop its `ai.service`, `tasks.service`, `telegram.service`, `workers`, `projects.service` and `Asset` storage, then delete `FaxTech-1/`.
+- Services stay in Docker. Images stay Nano Banana with the fake provider; no OpenAI.
+- Shirts only: no bag, mug or box. Each shirt product carries a shirt type for the question set.
+- Login keeps the session in an httpOnly cookie, and the guard also accepts `Authorization: Bearer` for tests and Socket.IO.
+- `MANAGER` becomes `ADMIN`, and `PRODUCTION` is added.
+- Files stay `FileObject` on MinIO behind `FilesPort`; orders and admin use file ids.
+- The web app takes `FaxTech-1`'s shell, colours and screens, and this part's design and designer screens move into that shell.
+
+Steps (the owner reviews each one before the next):
+- ✅ 10.1 Run `apps/` as it is with Docker, with no code changes
+- ✅ 10.2 Roles and real login: `ADMIN` and `PRODUCTION`, passwords and database sessions (register, login, logout, me, change password), cookie and Bearer, seeded users with a password, request origin check and rate limit; tests log in the new way; the dev login goes
+
+  Done 2026-11-27. Ported from `FaxTech-1/backend` (`auth.ts`, `main.ts`) into `apps/api/src/integrations/auth/`. Seeded accounts use `SEED_PASSWORD`; tests get a session from `src/testing/login.ts` and give their own accounts no password. 277 API tests and the 3 Playwright tests pass, and login, sign-up and logout were checked in a browser. Not done here: an admin switching accounts off, which comes with the admin screens in 10.5.
+- ⬜ 10.3 Catalog in the database: products with options, prices, quantity discounts and a shirt type; a quote route; `CatalogPort` reads the table
+- ⬜ 10.4 Orders: the customer orders a locked product with a phone number, the price and views are saved at that moment, then the admin's call actions (call back, adjust, cancel, confirm, hand off) and production's receive. Ask first how an order links to a locked product
+- ⬜ 10.5 Admin and support: figures from this part's tables, users, products, audit log, AI jobs, tickets
+- ⬜ 10.6 Web shell: sidebar, header and colours, login and register, the catalog with options and a live price that starts a design session
+- ⬜ 10.7 Web: the design studio and designer screens inside the shell, in its style
+- ⬜ 10.8 Web: orders, admin, support and account screens
+- ⬜ 10.9 A Playwright path from choosing a shirt to the admin's confirm, docs updated, `FaxTech-1/` deleted
 
 **Done when:** one order goes from choosing a shirt to the manager's call in the shared project.
 

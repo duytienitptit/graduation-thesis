@@ -139,7 +139,7 @@ export function TaskChat({ room }: { room: TaskRoom }) {
   if (!task) return null;
 
   const taskId = task.id;
-  const open = task.status === 'ASSIGNED' && task.side !== 'MANAGER';
+  const open = task.status === 'ASSIGNED' && task.side !== 'ADMIN';
   const designer = task.side === 'DESIGNER';
 
   async function run(action: () => Promise<unknown>) {

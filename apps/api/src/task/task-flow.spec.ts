@@ -14,6 +14,7 @@ import { DailyDispatchProcessor, DISPATCH_QUEUE } from './daily-dispatch.js';
 import { TaskDispatchService } from './task-dispatch.service.js';
 import { NoticeDesigner, NoticeTask, TaskNoticeSender } from './task-notice-sender.js';
 import { TASK_EVENT, TasksService } from './tasks.service.js';
+import { loginAs, NO_PASSWORD } from '../testing/login.js';
 
 class RecordingSender extends TaskNoticeSender {
   sent: { taskId: string; designerId: string }[] = [];
@@ -60,13 +61,12 @@ describe('tasks and dispatch', () => {
   const bearer = (token: string) => ['Authorization', `Bearer ${token}`] as const;
 
   async function login(email: string) {
-    const res = await request(server()).post('/auth/dev-login').send({ email }).expect(200);
-    return res.body.token as string;
+    return (await loginAs(app, email)).token;
   }
 
   async function newCustomer() {
     const email = `${crypto.randomUUID()}@tasks.test`;
-    const user = await prisma.user.create({ data: { email, name: 'Khách', role: 'CUSTOMER' } });
+    const user = await prisma.user.create({ data: { passwordHash: NO_PASSWORD, email, name: 'Khách', role: 'CUSTOMER' } });
     userIds.push(user.id);
     return { id: user.id, token: await login(email) };
   }
@@ -74,7 +74,7 @@ describe('tasks and dispatch', () => {
   async function newDesigner(state: 'FREE' | 'BUSY' | 'PAUSED' = 'FREE') {
     const email = `${crypto.randomUUID()}@tasks.test`;
     const user = await prisma.user.create({
-      data: { email, name: 'Designer', role: 'DESIGNER', designer: { create: { state } } },
+      data: { passwordHash: NO_PASSWORD, email, name: 'Designer', role: 'DESIGNER', designer: { create: { state } } },
       include: { designer: true },
     });
     userIds.push(user.id);

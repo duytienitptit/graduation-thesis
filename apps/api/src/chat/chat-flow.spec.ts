@@ -12,6 +12,7 @@ import { RealtimeAdapter } from '../realtime/realtime.adapter.js';
 import { NoticeDesigner, TaskNoticeSender } from '../task/task-notice-sender.js';
 import { TASK_EVENT, TasksService } from '../task/tasks.service.js';
 import { CHAT_NOTICE_GAP_MS, MESSAGE_EVENT } from './chat.service.js';
+import { loginAs, NO_PASSWORD } from '../testing/login.js';
 
 class RecordingSender extends TaskNoticeSender {
   chatNotices: string[] = [];
@@ -55,13 +56,13 @@ describe('chat and completion', () => {
   const server = () => app.getHttpServer();
   const bearer = (token: string) => ['Authorization', `Bearer ${token}`] as const;
   const login = async (email: string) =>
-    (await request(server()).post('/auth/dev-login').send({ email }).expect(200)).body
-      .token as string;
+    (await loginAs(app, email)).token;
 
-  async function newUser(role: 'CUSTOMER' | 'DESIGNER' | 'MANAGER') {
+  async function newUser(role: 'CUSTOMER' | 'DESIGNER' | 'ADMIN') {
     const email = `${crypto.randomUUID()}@chat.test`;
     const user = await prisma.user.create({
       data: {
+        passwordHash: NO_PASSWORD,
         email,
         name: `Người ${role}`,
         role,
@@ -234,7 +235,7 @@ describe('chat and completion', () => {
       const room = await takenTask();
       const stranger = await newUser('CUSTOMER');
       const otherDesigner = await newUser('DESIGNER');
-      const manager = await newUser('MANAGER');
+      const manager = await newUser('ADMIN');
 
       await get(stranger, `/tasks/${room.taskId}`).expect(403);
       await get(otherDesigner, `/tasks/${room.taskId}`).expect(403);

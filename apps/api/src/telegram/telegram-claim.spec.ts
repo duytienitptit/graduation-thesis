@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { NoticeTask, TaskNoticeSender } from '../task/task-notice-sender.js';
 import { TelegramBotService } from './telegram-bot.service.js';
 import { CLAIM_PREFIX, MESSAGES, registerHandlers } from './telegram-handlers.js';
+import { NO_PASSWORD } from '../testing/login.js';
 
 /**
  * Stands in for the check with two real Telegram accounts: real handlers, claim and
@@ -73,6 +74,7 @@ describe('two linked designers press Take task', () => {
     const chatId = Math.floor(Math.random() * 1e12) + 1;
     const user = await prisma.user.create({
       data: {
+        passwordHash: NO_PASSWORD,
         email: `${crypto.randomUUID()}@claim.test`,
         name: 'D',
         role: 'DESIGNER',
@@ -87,7 +89,7 @@ describe('two linked designers press Take task', () => {
   async function waitingTask(designerIds: string[]) {
     const tag = crypto.randomUUID();
     const customer = await prisma.user.create({
-      data: { email: `${tag}@claim.test`, name: 'C', role: 'CUSTOMER' },
+      data: { passwordHash: NO_PASSWORD, email: `${tag}@claim.test`, name: 'C', role: 'CUSTOMER' },
     });
     userIds.push(customer.id);
     const session = await prisma.designSession.create({

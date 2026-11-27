@@ -5,6 +5,7 @@ import request from 'supertest';
 import { AppModule } from '../app.module.js';
 import { Question, QuestionSet } from './question-set.types.js';
 import { QUESTION_SETS } from './question-sets.js';
+import { loginAs } from '../testing/login.js';
 
 const allQuestions = (set: QuestionSet) => set.sections.flatMap((section) => section.questions);
 const ids = (set: QuestionSet) => allQuestions(set).map((question) => question.id);
@@ -101,11 +102,8 @@ describe('GET /design/products/:productId/questions', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
-    const res = await request(app.getHttpServer())
-      .post('/auth/dev-login')
-      .send({ email: 'khach@example.test' })
-      .expect(200);
-    auth = ['Authorization', `Bearer ${res.body.token}`];
+    const { token } = await loginAs(app, 'khach@example.test');
+    auth = ['Authorization', `Bearer ${token}`];
   });
 
   afterAll(() => app.close());
