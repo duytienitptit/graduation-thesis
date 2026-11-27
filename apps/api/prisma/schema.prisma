@@ -34,6 +34,8 @@ model User {
   designer       DesignerProfile?
   tasks          Task[]
   taskMessages   TaskMessage[]
+  orders         Order[]
+  orderEvents    OrderEvent[]
 }
 
 enum ShirtType {
@@ -249,6 +251,63 @@ model LockedProduct {
   sessionId String        @unique
   session   DesignSession @relation(fields: [sessionId], references: [id])
   lockedAt  DateTime      @default(now())
+
+  order Order?
+}
+
+enum OrderStatus {
+  WAITING_CONTACT
+  CALLBACK
+  NEGOTIATING
+  CONFIRMED
+  CANCELLED
+  HANDED_OFF
+  RECEIVED
+}
+
+// Person 1's order, one per locked product. No online payment: an admin phones the customer.
+model Order {
+  id                String        @id @default(uuid())
+  lockedProductId   String        @unique
+  lockedProduct     LockedProduct @relation(fields: [lockedProductId], references: [id])
+  customerId        String
+  customer          User          @relation(fields: [customerId], references: [id])
+  phone             String
+  contactName       String        @default("")
+  note              String        @default("")
+  status            OrderStatus   @default(WAITING_CONTACT)
+  // Specs and price when ordered, and as they stand after the admin's changes.
+  originalSnapshot  Json
+  snapshot          Json
+  // Raised by every change; an action names the revision it saw, so two admins never overwrite each other.
+  revision          Int           @default(1)
+  // The revision the customer agreed to on the phone; handing off needs it to be the current one.
+  confirmedRevision Int?
+  nextContactAt     DateTime?
+  handoffNote       String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  events OrderEvent[]
+
+  @@index([status, createdAt])
+  @@index([customerId])
+}
+
+// The order's history: every call result, change and handoff.
+model OrderEvent {
+  id        String   @id @default(uuid())
+  orderId   String
+  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  actorId   String
+  actor     User     @relation(fields: [actorId], references: [id])
+  // CREATED, CALLBACK, ADJUST, CANCEL, CONFIRM, HANDOFF or RECEIVE
+  action    String
+  note      String
+  data      Json?
+  createdAt DateTime @default(now())
+
+  @@index([orderId, createdAt])
 }
 
 enum DesignerState {

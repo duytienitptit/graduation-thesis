@@ -1,0 +1,313 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Clock } from '../common/clock.js';
+import type { SpecSnapshot } from '../design/design-session.service.js';
+import { DesignViewsService } from '../design/design-views.service.js';
+import { Prisma } from '../generated/prisma/client.js';
+import type { Order, OrderEvent } from '../generated/prisma/client.js';
+import { OrderStatus, Role } from '../generated/prisma/enums.js';
+import { AuthUser } from '../integrations/auth/auth.port.js';
+import { CatalogPort } from '../integrations/catalog/catalog.port.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { RealtimeGateway } from '../realtime/realtime.gateway.js';
+import { CreateOrderDto, OrderAction, OrderActionDto } from './order.dto.js';
+import { adminQuote, OrderSnapshot, orderSnapshot, printSpecs } from './order-snapshot.js';
+
+export const ORDER_EVENT = 'order.changed';
+
+const PAGE_SIZE = 50;
+
+/** Still being agreed by phone. */
+const OPEN: OrderStatus[] = ['WAITING_CONTACT', 'CALLBACK', 'NEGOTIATING'];
+/** What production may see. */
+const HANDED: OrderStatus[] = ['HANDED_OFF', 'RECEIVED'];
+
+/** The statuses each action may start from (stage D and E of the overview). */
+const FROM: Record<OrderAction, OrderStatus[]> = {
+  CALLBACK: OPEN,
+  ADJUST: OPEN,
+  CANCEL: [...OPEN, 'CONFIRMED'],
+  CONFIRM: OPEN,
+  HANDOFF: ['CONFIRMED'],
+  RECEIVE: ['HANDED_OFF'],
+};
+
+type OrderWithCustomer = Order & { customer: { id: string; name: string; email: string } };
+type EventWithActor = OrderEvent & { actor: { name: string; role: Role } };
+
+/** Person 1's orders: the customer orders a locked product, an admin phones, production prints. */
+@Injectable()
+export class OrdersService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly catalog: CatalogPort,
+    private readonly views: DesignViewsService,
+    private readonly realtime: RealtimeGateway,
+    private readonly clock: Clock,
+  ) {}
+
+  async create(customer: AuthUser, body: CreateOrderDto) {
+    const locked = await this.prisma.lockedProduct.findUnique({
+      where: { id: body.lockedProductId },
+      include: { session: true, order: true },
+    });
+    if (!locked) throw new NotFoundException();
+    if (locked.session.customerId !== customer.id) throw new ForbiddenException();
+    if (locked.order) throw new ConflictException({ code: 'order-exists' });
+
+    const specs = locked.session.specSnapshot as unknown as SpecSnapshot;
+    const snapshot = orderSnapshot(specs, await this.catalog.getProduct(specs.product.id));
+    const json = snapshot as unknown as Prisma.InputJsonObject;
+    let order: OrderWithCustomer;
+    try {
+      order = await this.prisma.order.create({
+        data: {
+          lockedProductId: locked.id,
+          customerId: customer.id,
+          phone: body.phone,
+          contactName: body.contactName ?? '',
+          note: body.note ?? '',
+          originalSnapshot: json,
+          snapshot: json,
+          events: {
+            create: { actorId: customer.id, action: 'CREATED', note: body.note ?? '', data: json },
+          },
+        },
+        include: { customer: { select: { id: true, name: true, email: true } } },
+      });
+    } catch (error) {
+      // Two submits at once: the unique locked product lets only one through.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException({ code: 'order-exists' });
+      }
+      throw error;
+    }
+    this.notify(order);
+    return this.view(customer, order);
+  }
+
+  /** Admins see every order, production the handed-off ones, customers their own. Newest first. */
+  async list(user: AuthUser, page: number) {
+    const where: Prisma.OrderWhereInput =
+      user.role === Role.ADMIN
+        ? {}
+        : user.role === Role.PRODUCTION
+          ? { status: { in: HANDED } }
+          : { customerId: user.id };
+    const orders = await this.prisma.order.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
+      include: { customer: { select: { id: true, name: true, email: true } } },
+    });
+    return orders.map((order) => this.view(user, order));
+  }
+
+  /** One order with its history and the locked product's images, answers and uploads. */
+  async get(user: AuthUser, id: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { id },
+      include: {
+        customer: { select: { id: true, name: true, email: true } },
+        events: {
+          orderBy: { createdAt: 'asc' },
+          include: { actor: { select: { name: true, role: true } } },
+        },
+      },
+    });
+    if (!order || !this.canSee(user, order)) throw new NotFoundException();
+    return {
+      ...this.view(user, order),
+      ...(user.role === Role.PRODUCTION ? {} : { events: this.history(user, order.events) }),
+      design: await this.views.handover(order.lockedProductId),
+    };
+  }
+
+  /** Admins record calls and hand off; production receives. Each step is kept in the history. */
+  async act(user: AuthUser, id: string, body: OrderActionDto) {
+    const allowed = body.action === 'RECEIVE' ? Role.PRODUCTION : Role.ADMIN;
+    if (user.role !== allowed) throw new ForbiddenException();
+
+    const before = await this.prisma.order.findUnique({ where: { id } });
+    if (!before || !this.canSee(user, before)) throw new NotFoundException();
+    // Read outside the transaction; the revision check below catches any change meanwhile.
+    const adjusted = body.action === 'ADJUST' ? await this.adjusted(before, body) : null;
+
+    const order = await this.prisma.$transaction(async (tx) => {
+      const current = await tx.order.findUniqueOrThrow({ where: { id } });
+      if (!FROM[body.action].includes(current.status)) {
+        throw new ConflictException({ code: 'wrong-status' });
+      }
+      if (body.revision !== current.revision) {
+        throw new ConflictException({ code: 'stale-revision' });
+      }
+
+      const data: Prisma.OrderUpdateManyMutationInput = { revision: { increment: 1 } };
+      switch (body.action) {
+        case 'CALLBACK':
+          if (!body.nextContactAt || new Date(body.nextContactAt) <= this.clock.now()) {
+            throw new BadRequestException({ code: 'callback-time' });
+          }
+          Object.assign(data, { status: 'CALLBACK', nextContactAt: new Date(body.nextContactAt) });
+          break;
+        case 'ADJUST':
+          Object.assign(data, {
+            status: 'NEGOTIATING',
+            snapshot: adjusted as unknown as Prisma.InputJsonObject,
+            confirmedRevision: null,
+            nextContactAt: null,
+            ...(body.phone ? { phone: body.phone } : {}),
+            ...(body.contactName !== undefined ? { contactName: body.contactName } : {}),
+          });
+          break;
+        case 'CANCEL':
+          Object.assign(data, { status: 'CANCELLED', nextContactAt: null });
+          break;
+        case 'CONFIRM':
+          if (!(current.snapshot as unknown as OrderSnapshot).quote) {
+            throw new ConflictException({ code: 'no-price' });
+          }
+          // The customer agreed to this order as it will stand after this step.
+          Object.assign(data, {
+            status: 'CONFIRMED',
+            confirmedRevision: current.revision + 1,
+            nextContactAt: null,
+          });
+          break;
+        case 'HANDOFF':
+          if (current.confirmedRevision !== current.revision) {
+            throw new ConflictException({ code: 'not-confirmed' });
+          }
+          Object.assign(data, { status: 'HANDED_OFF', handoffNote: body.note });
+          break;
+        case 'RECEIVE':
+          Object.assign(data, { status: 'RECEIVED' });
+          break;
+      }
+
+      const { count } = await tx.order.updateMany({
+        where: { id, revision: current.revision, status: current.status },
+        data,
+      });
+      if (!count) throw new ConflictException({ code: 'stale-revision' });
+
+      const { action, note, revision: _, ...changes } = body;
+      await tx.orderEvent.create({
+        data: {
+          orderId: id,
+          actorId: user.id,
+          action,
+          note,
+          data: {
+            ...changes,
+            revision: current.revision + 1,
+            ...(adjusted ? { snapshot: adjusted as unknown as Prisma.InputJsonObject } : {}),
+          },
+        },
+      });
+      return tx.order.findUniqueOrThrow({
+        where: { id },
+        include: { customer: { select: { id: true, name: true, email: true } } },
+      });
+    });
+
+    this.notify(order);
+    return this.view(user, order);
+  }
+
+  /** Size, quantity and price may change by phone; shirt, colour and material stay as designed. */
+  private async adjusted(order: Order, body: OrderActionDto): Promise<OrderSnapshot> {
+    const snapshot = order.snapshot as unknown as OrderSnapshot;
+    if (body.size !== undefined && body.size !== snapshot.size) {
+      const product = await this.catalog.getProduct(snapshot.product.id);
+      if (!product?.sizes.some((size) => size.id === body.size)) {
+        throw new BadRequestException({ code: 'bad-size' });
+      }
+    }
+    const quantity = body.quantity ?? snapshot.quantity;
+    if (body.unitPrice !== undefined) {
+      return {
+        ...snapshot,
+        size: body.size ?? snapshot.size,
+        quantity,
+        quote: adminQuote(body.unitPrice, quantity),
+        priceSource: 'ADMIN',
+      };
+    }
+    const quote = snapshot.quote && {
+      ...snapshot.quote,
+      quantity,
+      total: snapshot.quote.unitPrice * quantity,
+    };
+    return { ...snapshot, size: body.size ?? snapshot.size, quantity, quote };
+  }
+
+  private canSee(user: AuthUser, order: Order) {
+    if (user.role === Role.ADMIN) return true;
+    if (user.role === Role.PRODUCTION) return HANDED.includes(order.status);
+    return user.role === Role.CUSTOMER && order.customerId === user.id;
+  }
+
+  /** Production gets what to print, without the price or the customer's contact. */
+  private view(user: AuthUser, order: Order & { customer?: OrderWithCustomer['customer'] }) {
+    const snapshot = order.snapshot as unknown as OrderSnapshot;
+    if (user.role === Role.PRODUCTION) {
+      return {
+        id: order.id,
+        status: order.status,
+        handoffNote: order.handoffNote,
+        createdAt: order.createdAt,
+        updatedAt: order.updatedAt,
+        snapshot: printSpecs(snapshot),
+      };
+    }
+    return {
+      id: order.id,
+      lockedProductId: order.lockedProductId,
+      status: order.status,
+      revision: order.revision,
+      confirmedRevision: order.confirmedRevision,
+      phone: order.phone,
+      contactName: order.contactName,
+      note: order.note,
+      nextContactAt: order.nextContactAt,
+      handoffNote: order.handoffNote,
+      snapshot,
+      originalSnapshot: order.originalSnapshot as unknown as OrderSnapshot,
+      createdAt: order.createdAt,
+      updatedAt: order.updatedAt,
+      ...(user.role === Role.ADMIN && order.customer ? { customer: order.customer } : {}),
+    };
+  }
+
+  /** Admins see every note; the customer sees what happened and when, not the admins' notes. */
+  private history(user: AuthUser, events: EventWithActor[]) {
+    return events.map((event) =>
+      user.role === Role.ADMIN
+        ? {
+            id: event.id,
+            action: event.action,
+            note: event.note,
+            data: event.data,
+            actor: event.actor,
+            createdAt: event.createdAt,
+          }
+        : { id: event.id, action: event.action, createdAt: event.createdAt },
+    );
+  }
+
+  private notify(order: Order) {
+    const event = { orderId: order.id, status: order.status };
+    this.realtime.emitToUser(order.customerId, ORDER_EVENT, event);
+    this.realtime.emitToRole(Role.ADMIN, ORDER_EVENT, event);
+    if (HANDED.includes(order.status)) {
+      this.realtime.emitToRole(Role.PRODUCTION, ORDER_EVENT, event);
+    }
+  }
+}

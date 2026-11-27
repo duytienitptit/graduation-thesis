@@ -1,11 +1,13 @@
 import { OnGatewayInit, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { Server } from 'socket.io';
+import { Role } from '../generated/prisma/enums.js';
 import { AuthPort } from '../integrations/auth/auth.port.js';
 import { sessionToken } from '../integrations/auth/session-token.js';
 
 const userRoom = (userId: string) => `user:${userId}`;
+const roleRoom = (role: Role) => `role:${role}`;
 
-/** The shared gateway. Modules push to users through emitToUser. */
+/** The shared gateway. Modules push to one user with emitToUser, or to a role with emitToRole. */
 @WebSocketGateway()
 export class RealtimeGateway implements OnGatewayInit {
   @WebSocketServer()
@@ -23,12 +25,17 @@ export class RealtimeGateway implements OnGatewayInit {
 
       socket.data.user = user;
       // Joined here, not on connection, so nothing sent right after connect is missed.
-      await socket.join(userRoom(user.id));
+      await socket.join([userRoom(user.id), roleRoom(user.role)]);
       next();
     });
   }
 
   emitToUser(userId: string, event: string, payload: unknown) {
     this.server.to(userRoom(userId)).emit(event, payload);
+  }
+
+  /** The role is the one at connect time; a role change takes effect on the next connection. */
+  emitToRole(role: Role, event: string, payload: unknown) {
+    this.server.to(roleRoom(role)).emit(event, payload);
   }
 }

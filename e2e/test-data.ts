@@ -34,6 +34,7 @@ export const removeTestData = () =>
       `delete from "TaskMessage" where "taskId" in ${tasks}`,
       `delete from "TaskNotice" where "taskId" in ${tasks} or "designerId" in ${designers}`,
       `delete from "Task" where id in ${tasks}`,
+      `delete from "Order" where "customerId" in ${owned}`,
       `delete from "LockedProduct" where "sessionId" in ${sessions}`,
       `delete from "AiJob" where "sessionId" in ${sessions}`,
       `delete from "ProductView" where "sessionId" in ${sessions}`,

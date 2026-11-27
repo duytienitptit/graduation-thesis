@@ -85,6 +85,23 @@ describe('realtime gateway', () => {
     expect(received).toEqual([]);
   });
 
+  it('delivers a role event to everyone with that role and nobody else', async () => {
+    const admin = await session('quanli@example.test');
+    const customer = await session('khach@example.test');
+    const adminTab = open({ token: admin.token });
+    const customerTab = open({ token: customer.token });
+    await Promise.all([adminTab, customerTab].map(connected));
+
+    let customerGot = false;
+    customerTab.on('role-test', () => (customerGot = true));
+    const received = new Promise((resolve) => adminTab.once('role-test', resolve));
+    app.get(RealtimeGateway).emitToRole('ADMIN', 'role-test', { n: 1 });
+
+    await expect(received).resolves.toEqual({ n: 1 });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(customerGot).toBe(false);
+  });
+
   it('delivers an event sent the moment a client connects', async () => {
     const customer = await session('khach@example.test');
     const gateway = app.get(RealtimeGateway);

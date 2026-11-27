@@ -20,7 +20,8 @@ import { AuthUser } from './auth.port.js';
 import { SessionAuthService } from './session-auth.service.js';
 import { clearSessionCookie, sessionToken, setSessionCookie } from './session-token.js';
 
-const trimmed = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+const trimmed = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim() : value;
 const emailCase = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim().toLowerCase() : value;
 

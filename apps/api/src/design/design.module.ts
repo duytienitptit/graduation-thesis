@@ -13,5 +13,6 @@ import { TaskCompletionController } from './task-completion.controller.js';
   imports: [AiModule, CatalogModule, FilesModule, TaskModule],
   controllers: [DesignController, TaskCompletionController],
   providers: [DesignImagesService, DesignSessionService, DesignViewsService],
+  exports: [DesignViewsService],
 })
 export class DesignModule {}

@@ -231,8 +231,20 @@ export class DesignViewsService {
     });
   }
 
-  /** Everything Person 1 needs, in one format for both branches. */
+  /** The customer who owns it, or an admin. */
   async getLocked(user: AuthUser, id: string) {
+    const locked = await this.handover(id);
+    if (locked.customerId !== user.id && user.role !== Role.ADMIN) {
+      throw new ForbiddenException();
+    }
+    return locked;
+  }
+
+  /**
+   * Everything Person 1 needs, in one format for both branches.
+   * No access check: callers check it first, as orders do for production.
+   */
+  async handover(id: string) {
     const locked = await this.prisma.lockedProduct.findUnique({
       where: { id },
       include: {
@@ -250,10 +262,6 @@ export class DesignViewsService {
     if (!locked) throw new NotFoundException();
 
     const { session } = locked;
-    if (session.customerId !== user.id && user.role !== Role.ADMIN) {
-      throw new ForbiddenException();
-    }
-
     const specs = session.specSnapshot as unknown as SpecSnapshot;
     const answers = session.answers as unknown as Answers;
     const uploads = uploadedFileIds(QUESTION_SETS[specs.product.shirtType], answers);

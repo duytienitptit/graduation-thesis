@@ -17,7 +17,7 @@ export class RealtimeAdapter extends IoAdapter {
     return super.createIOServer(port, {
       ...options,
       cors: { origin: this.origins, credentials: true },
-      // WebSockets skip CORS, and the browser sends the login cookie, so other sites' pages are refused here.
+      // WebSockets skip CORS and the browser sends the login cookie, so other sites are refused.
       allowRequest: (request, callback) => {
         const origin = request.headers.origin;
         callback(null, !origin || this.origins.includes(origin));

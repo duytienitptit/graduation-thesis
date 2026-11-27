@@ -128,7 +128,7 @@ Every image request is one `AiJob` row: `kind` (`CREATE`, `EDIT`, `VIEW`), `stat
 
 ### 4.5 Person 1: the locked product
 
-`GET /design/locked-products/:id` (the customer who owns it, or a manager) returns one format for both branches:
+`GET /design/locked-products/:id` (the customer who owns it, or an admin) returns one format for both branches. Orders reuse it through `DesignViewsService.handover`, which skips the access check because the order checks first:
 
 ```json
 {
@@ -144,8 +144,27 @@ Every image request is one `AiJob` row: `kind` (`CREATE`, `EDIT`, `VIEW`), `stat
 
 - `source` at the top is the front view's source. Each view has its own, since a designer can redo one view.
 - Images are product pictures, not print files. Exact text, numbers and the original logo are only in `answers` and `uploads`.
-- Changing size or quantity does not affect the design. Changing shirt type, colour or material needs a new session (Q9, needs Person 1's agreement).
-- **Open:** does this part call Person 1's order step on lock, or does Person 1 read this endpoint?
+- Changing size or quantity does not affect the design. Changing shirt type, colour or material needs a new session (Q9).
+
+### 4.5a Person 1: orders
+
+Connected 2026-11-27 (plan step 10.4), ported from `FaxTech-1/backend/src/orders.service.ts`; code in `apps/api/src/order/`. The customer orders a locked product; locking does not create an order.
+
+- `POST /orders` (customer who owns the locked product): `{ lockedProductId, phone, contactName?, note? }`. One order per locked product (`order-exists`, 409). The phone is 9 to 15 digits, with spaces, dots, dashes, brackets or a leading `+`.
+- The order keeps `originalSnapshot` and `snapshot`: product, colour, material, size, quantity, `quote` and `priceSource`. The price is today's catalog price (`CATALOG`). If the product is switched off or a choice left the catalog, the order still goes in with the price saved when designing began (`SAVED`), or with no price (`NONE`, `quote: null`) for sessions from before prices. An admin's price is `ADMIN`.
+- `POST /orders/:id/actions` with `{ action, note (3 to 3000 characters), revision, ... }`. Each step starts only from these statuses, else `wrong-status` (409):
+
+| Action | Who | From | To | Extra |
+|---|---|---|---|---|
+| `CALLBACK` | Admin | waiting, callback, negotiating | `CALLBACK` | `nextContactAt` in the future (`callback-time`, 400) |
+| `ADJUST` | Admin | waiting, callback, negotiating | `NEGOTIATING` | `size` (one the product has, else `bad-size`), `quantity`, `unitPrice`, `phone`, `contactName`; colour, material and shirt type cannot change. Without `unitPrice`, the unit price stays and the total follows the quantity |
+| `CANCEL` | Admin | waiting, callback, negotiating, confirmed | `CANCELLED` | |
+| `CONFIRM` | Admin | waiting, callback, negotiating | `CONFIRMED` | needs a price (`no-price`, 409); records `confirmedRevision` |
+| `HANDOFF` | Admin | confirmed | `HANDED_OFF` | the note becomes `handoffNote` |
+| `RECEIVE` | Production | handed off | `RECEIVED` | |
+
+- `revision` must be the order's current one (`stale-revision`, 409), so two admins never overwrite each other. Every step goes into `OrderEvent` with its note and changes.
+- `GET /orders?page=` (50 a page, newest first) and `GET /orders/:id`: customers see their own, admins all, production only handed-off and received orders. The detail adds `events` and `design` (the locked product format above). Production gets what to print: specs, quantity, handoff note and `design`, without the price, the customer's contact or the history. The customer's history shows actions and times, not the admins' notes.
 
 ### 4.6 Person 1: dashboard figures
 
@@ -153,14 +172,15 @@ Designer and task figures (waiting, assigned, done, time to take) are phase 9. T
 
 ## 5. Socket.IO
 
-One gateway (`RealtimeGateway`); a connection joins room `user:<id>` after the token check. All events are nudges or full payloads per user; clients reload state on `connect`, so a missed event loses nothing. This part proposes owning the shared gateway, since chat and image results are its heaviest users; **the whole team must agree (Q10)**.
+One gateway (`RealtimeGateway`); a connection joins rooms `user:<id>` and `role:<role>` after the login check (`emitToUser`, `emitToRole`). All events are nudges or full payloads per user; clients reload state on `connect`, so a missed event loses nothing. This part proposes owning the shared gateway, since chat and image results are its heaviest users; **the whole team must agree (Q10)**.
 
 | Event | Sent to | Payload |
 |---|---|---|
 | `design.image-job` | Customer | `{ jobId, sessionId, status }` |
 | `design.task` | Customer and the task's designer | `{ sessionId, taskId }` |
 | `task.message` | Customer and the task's designer | The full message, as from `GET /tasks/:id/messages` |
-| `task.alert` | Every manager | `{ taskId, kind: 'designer-silent', since }` |
+| `task.alert` | Every admin | `{ taskId, kind: 'designer-silent', since }` |
+| `order.changed` | The order's customer, every admin, and production once handed off | `{ orderId, status }` |
 
 ## 6. Routes
 
@@ -186,6 +206,8 @@ Tasks and chat:
 - `GET /designers/me`, `GET /designers/me/tasks`, `POST /designers/me/telegram-link` (designer)
 
 Files stand-in: `POST /files/upload-url`, `POST /files/:id/complete`, `GET /files/:id/download-url`. Catalog (public): `GET /catalog/products`, `GET /catalog/products/:id`, `POST /catalog/quote`.
+
+Orders: `POST /orders` (customer), `GET /orders`, `GET /orders/:id`, `POST /orders/:id/actions` (admin; `RECEIVE` by production). See 4.5a.
 
 Errors with a `code` in the body: `daily-limit` (429), `not-agreed`, `not-ready`, `too-early`, `not-waiting`, `front-view`, `view-approved`, `view-with-designer` (409), `back-required` (400).
 
@@ -213,7 +235,7 @@ There is no shared project yet. A proposal for the team:
 |---|---|
 | New `FilesPort` methods (4.3) and PDF in chat | Person 2 |
 | Format of AI statistics data (4.4) | Person 2 |
-| Locked product format, and who calls whom at the order step (4.5) | Person 1 |
+| Locked product format (4.5) | Person 1 |
 | Format of task and designer figures for the dashboard (4.6) | Person 1 |
 | Owner of the shared Socket.IO gateway (Q10) | Whole team |
 | Changing shirt type, colour or material needs a new session (Q9) | Person 1 |

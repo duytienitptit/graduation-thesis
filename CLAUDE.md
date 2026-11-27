@@ -18,7 +18,7 @@ Phases 0 to 8 of `docs/02-implementation-plan.md` are done, with the real two-ac
 - The API is ES modules: relative imports end in `.js`.
 - Every API route needs login unless marked `@Public()`. Limit by role with `@Roles()`, and read the user with `@CurrentUser()`. Roles are `CUSTOMER`, `DESIGNER`, `ADMIN`, `PRODUCTION`.
 - Login is email and password; the browser keeps the session in an httpOnly `session` cookie, and the API also accepts `Authorization: Bearer`. Seeded accounts use `SEED_PASSWORD` (`Demo@123456` outside production). In tests, `loginAs` from `apps/api/src/testing/login.ts` gives a session, and test accounts get `passwordHash: NO_PASSWORD`.
-- Push to a user with `RealtimeGateway.emitToUser`. Socket.IO connections log in with the cookie (`withCredentials`) or the token in `auth.token`.
+- Push to a user with `RealtimeGateway.emitToUser`, or to everyone with a role with `emitToRole`. Socket.IO connections log in with the cookie (`withCredentials`) or the token in `auth.token`.
 - Tests use their own queue prefix (`apps/api/jest.setup.cjs`), so a running dev worker never takes their jobs. They also set `TASK_CHECKS_ENABLED=false` and call `TaskChecksService.run` with a scope of their own tasks, because the 10-minute check would otherwise touch every task in the shared database with a fixed clock.
 - `IMAGE_PROVIDER=fake` is the default and costs nothing; `nano-banana` calls Google and costs money.
 - `TELEGRAM_ENABLED=true` runs the bot by long polling. One running copy per token.

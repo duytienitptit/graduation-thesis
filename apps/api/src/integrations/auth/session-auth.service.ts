@@ -33,7 +33,11 @@ export class SessionAuthService extends AuthPort {
     const token = randomBytes(32).toString('hex');
     const now = new Date();
     await this.prisma.session.create({
-      data: { hash: digest(token), userId, expiresAt: new Date(now.getTime() + SESSION_MAX_AGE_MS) },
+      data: {
+        hash: digest(token),
+        userId,
+        expiresAt: new Date(now.getTime() + SESSION_MAX_AGE_MS),
+      },
     });
     // Expired logins are cleared here, so they need no scheduler.
     await this.prisma.session.deleteMany({ where: { expiresAt: { lte: now } } });
