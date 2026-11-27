@@ -12,3 +12,6 @@ test-results/
 playwright-report/
 next-env.d.ts
 trial/output/
+
+# The team app being ported (plan phase 10); kept only as a model for the web screens.
+FaxTech-1/

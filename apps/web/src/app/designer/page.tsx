@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
-import { AppHeader } from '@/components/app-header';
 import { ErrorNote } from '@/components/error-note';
 import { Button, buttonVariants } from '@/components/ui/button';
 import {
@@ -108,10 +107,9 @@ export default function DesignerPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-8">
-      <AppHeader user={user} />
+    <div className="mx-auto max-w-4xl">
 
-      <main className="mt-10">
+      <div>
         <h1 className="overprint text-6xl font-extrabold sm:text-7xl">Khu vực designer</h1>
 
         {error && <ErrorNote>{error}</ErrorNote>}
@@ -181,7 +179,7 @@ export default function DesignerPage() {
             )}
           </>
         )}
-      </main>
+      </div>
     </div>
   );
 }

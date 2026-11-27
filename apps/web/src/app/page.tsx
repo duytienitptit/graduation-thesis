@@ -1,92 +1,295 @@
 'use client';
 
-import Link from 'next/link';
+import { ArrowRight, CheckCircle2, Palette, Sparkles, WandSparkles } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { AppHeader } from '@/components/app-header';
-import { ErrorNote } from '@/components/error-note';
-import { buttonVariants } from '@/components/ui/button';
-import { ApiError, DesignSession, listSessions } from '@/lib/api';
-import { useUser } from '@/lib/use-user';
+import { FormEvent, useEffect, useState } from 'react';
+import { Modal, ShirtArt } from '@/components/common';
+import { Button } from '@/components/ui/button';
+import {
+  ApiError,
+  createSession,
+  getQuote,
+  listProducts,
+  money,
+  PricedOption,
+  Product,
+  Quote,
+} from '@/lib/api';
+import { useApp } from '@/lib/app-context';
 
-const STATUS_LABELS: Record<DesignSession['status'], string> = {
-  ANSWERING: 'Đang trả lời câu hỏi',
-  ANSWERED: 'Đang thiết kế',
-  VIEWS: 'Đang duyệt các góc',
-  LOCKED: 'Đã chốt sản phẩm',
-  DESIGNER: 'Đang làm với designer',
+const SHIRT_TYPES: Record<string, string> = {
+  PRINTED: 'Áo in hình',
+  FOOTBALL: 'Đá bóng',
+  VOLLEYBALL: 'Bóng chuyền',
 };
 
-export default function HomePage() {
-  const router = useRouter();
-  const { user, error: userError } = useUser();
-  const [sessions, setSessions] = useState<DesignSession[] | null>(null);
+const withPrice = (option: PricedOption) =>
+  option.price > 0 ? `${option.name} (+${money(option.price)})` : option.name;
+
+/** The home page, open to visitors: FaxTech-1's catalog with this project's shirts. */
+export default function CatalogPage() {
+  const { user, askLogin } = useApp();
+  const [products, setProducts] = useState<Product[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<Product | null>(null);
 
   useEffect(() => {
-    if (user?.role === 'DESIGNER') router.replace('/designer');
-  }, [router, user]);
-
-  useEffect(() => {
-    if (user?.role !== 'CUSTOMER') return;
-    listSessions()
-      .then(setSessions)
+    listProducts()
+      .then(setProducts)
       .catch((e: ApiError) => setError(e.message));
-  }, [user]);
+  }, []);
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6 sm:px-8">
-      <AppHeader user={user} />
+    <>
+      <div className="hero">
+        <div className="hero-copy">
+          <span className="hero-label">
+            <span /> KHÔNG GIAN SÁNG TẠO CỦA BẠN
+          </span>
+          <h1>
+            Biến ý tưởng
+            <br />
+            thành <em>dấu ấn riêng.</em>
+          </h1>
+          <p>
+            Chọn chiếc áo bạn thích. Thiết kế cùng AI hoặc designer.
+            <br />
+            Phần còn lại, để FaxTech đồng hành cùng bạn.
+          </p>
+          <div className="hero-pills">
+            <span>
+              <Sparkles size={14} />
+              Thiết kế bằng AI
+            </span>
+            <span>
+              <Palette size={14} />
+              Designer đồng hành
+            </span>
+            <span>
+              <CheckCircle2 size={14} />
+              Duyệt mẫu trước khi in
+            </span>
+          </div>
+        </div>
+        <div className="hero-art">
+          <div className="hero-circle" />
+          <div className="hero-tag">
+            <span>01 — YOUR NEXT CREATION</span>
+            <ArrowRight size={18} />
+          </div>
+          <ShirtArt />
+          <div className="floating-label">
+            <span className="purple-icon">
+              <WandSparkles size={16} />
+            </span>
+            Ý tưởng nhỏ. Khả năng lớn.
+          </div>
+        </div>
+      </div>
 
-      <main className="mt-10">
-        {userError && <ErrorNote>{userError}</ErrorNote>}
+      <div className="section-heading">
+        <div>
+          <span className="eyebrow">BẮT ĐẦU TỪ MỘT CHIẾC ÁO</span>
+          <h2>Bạn muốn tạo chiếc áo nào?</h2>
+        </div>
+        {products && <span className="muted text-sm">{products.length} loại áo có thể tùy chỉnh</span>}
+      </div>
 
-        {user?.role === 'ADMIN' && (
-          <p className="text-muted-foreground">Khu vực dành cho vai trò của bạn chưa được mở.</p>
-        )}
+      {error && (
+        <p role="alert" className="notice amber-notice">
+          {error}
+        </p>
+      )}
+      {!products && !error && <p className="muted">Đang tải danh mục…</p>}
 
-        {user?.role === 'CUSTOMER' && (
-          <>
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <h1 className="overprint text-6xl font-extrabold sm:text-7xl">Áo của bạn</h1>
-              <Link href="/design/new" className={buttonVariants({ size: 'lg' })}>
-                Thiết kế áo mới
-              </Link>
+      <div className="product-grid">
+        {products?.map((product, index) => (
+          <button
+            key={product.id}
+            className="product-card"
+            onClick={() => (user ? setChosen(product) : askLogin())}
+          >
+            <ShirtArt variant={index} />
+            <div className="product-info">
+              <span className="product-category">{SHIRT_TYPES[product.shirtType]}</span>
+              <h3>{product.name}</h3>
+              <p>{product.description}</p>
+              <div>
+                <span>
+                  Từ <strong>{money(product.basePrice)}</strong>
+                </span>
+                <span className="round-arrow">
+                  <ArrowRight size={15} />
+                </span>
+              </div>
             </div>
+          </button>
+        ))}
+      </div>
 
-            {error && <ErrorNote>{error}</ErrorNote>}
+      <div className="how-it-works">
+        {[
+          ['01', 'Chọn & tùy chỉnh', 'Loại áo, màu, chất liệu, size và số lượng.'],
+          ['02', 'Sáng tạo thiết kế', 'Cùng AI hoặc designer của bạn.'],
+          ['03', 'Chốt & đặt hàng', 'Duyệt các góc áo và gửi yêu cầu.'],
+        ].map(([step, title, text]) => (
+          <div key={step}>
+            <span>{step}</span>
+            <div>
+              <h4>{title}</h4>
+              <p>{text}</p>
+            </div>
+          </div>
+        ))}
+      </div>
 
-            {sessions?.length === 0 && (
-              <p className="mt-8 text-muted-foreground">
-                Bạn chưa có thiết kế nào. Hãy chọn một loại áo để bắt đầu.
-              </p>
-            )}
+      {chosen && <Configure product={chosen} close={() => setChosen(null)} />}
+    </>
+  );
+}
 
-            {!!sessions?.length && (
-              <ul className="mt-8 divide-y divide-mist border-y border-mist">
-                {sessions.map(({ id, status, specSnapshot: spec }) => (
-                  <li key={id}>
-                    <Link
-                      href={`/design/${id}`}
-                      className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-1 py-4 outline-none transition-colors hover:bg-white focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      <span className="flex items-center gap-3 font-medium">
-                        <span
-                          aria-hidden
-                          className="size-4 rounded-full border border-mist"
-                          style={{ background: spec.colour.hex }}
-                        />
-                        {spec.product.name}, {spec.colour.name.toLowerCase()}
-                      </span>
-                      <span className="text-sm text-muted-foreground">{STATUS_LABELS[status]}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
+/** Choose specs with a live price, then start a design session. */
+function Configure({ product, close }: { product: Product; close: () => void }) {
+  const router = useRouter();
+  const { user } = useApp();
+  const [colourId, setColourId] = useState(product.colours[0].id);
+  const [materialId, setMaterialId] = useState(product.materials[0].id);
+  const [size, setSize] = useState(product.sizes[0].id);
+  const [quantity, setQuantity] = useState('1');
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const validQuantity = /^[1-9]\d*$/.test(quantity) && Number(quantity) <= 100_000;
+  const customer = user?.role === 'CUSTOMER';
+  const colour = product.colours.find((option) => option.id === colourId);
+
+  // A short wait keeps typing a quantity from sending a request per digit.
+  useEffect(() => {
+    setQuote(null);
+    if (!validQuantity) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      getQuote({ productId: product.id, colourId, materialId, size, quantity: Number(quantity) })
+        .then((next) => {
+          if (!live) return;
+          setQuote(next);
+          setError(null);
+        })
+        .catch((e: ApiError) => live && setError(e.message));
+    }, 200);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [product.id, colourId, materialId, size, quantity, validQuantity]);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      const session = await createSession({
+        productId: product.id,
+        colourId,
+        materialId,
+        size,
+        quantity: Number(quantity),
+      });
+      router.push(`/design/${session.id}`);
+    } catch (e) {
+      setError((e as ApiError).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title={`Tùy chỉnh ${product.name}`} close={close}>
+      <form className="form-stack" onSubmit={submit}>
+        {product.description && <p className="muted">{product.description}</p>}
+        <div className="field-grid">
+          <label>
+            <span className="flex items-center gap-2">
+              Màu áo
+              <span
+                aria-hidden
+                className="inline-block size-3.5 rounded-full border border-border"
+                style={{ background: colour?.hex }}
+              />
+            </span>
+            <select value={colourId} onChange={(event) => setColourId(event.target.value)}>
+              {product.colours.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {withPrice(option)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Chất liệu
+            <select value={materialId} onChange={(event) => setMaterialId(event.target.value)}>
+              {product.materials.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {withPrice(option)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Size
+            <select value={size} onChange={(event) => setSize(event.target.value)}>
+              {product.sizes.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {withPrice(option)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Số lượng
+            <input
+              type="number"
+              min={1}
+              max={100_000}
+              step={1}
+              required
+              value={quantity}
+              onChange={(event) => setQuantity(event.target.value)}
+            />
+          </label>
+        </div>
+
+        <div className="quote-box" aria-live="polite">
+          <div>
+            <span>Đơn giá dự kiến</span>
+            <strong>{quote ? money(quote.unitPrice) : validQuantity ? 'Đang tính…' : '—'}</strong>
+          </div>
+          {!!quote?.discountPercent && (
+            <div>
+              <span>Ưu đãi theo số lượng</span>
+              <span>
+                {quote.discountPercent}% (giá gốc {money(quote.listUnitPrice)})
+              </span>
+            </div>
+          )}
+          <div className="quote-total">
+            <span>Tổng dự kiến</span>
+            <strong>{quote ? money(quote.total) : '—'}</strong>
+          </div>
+          <small>Giá chốt khi cửa hàng gọi điện xác nhận đơn với bạn.</small>
+        </div>
+
+        {!validQuantity && <p className="error-text">Số lượng từ 1 đến 100.000 áo.</p>}
+        {error && (
+          <p role="alert" className="error-text">
+            {error}
+          </p>
         )}
-      </main>
-    </div>
+        {!customer && (
+          <p className="error-text">Đăng nhập tài khoản khách hàng để thiết kế và đặt hàng.</p>
+        )}
+        <Button type="submit" disabled={busy || !quote || !customer}>
+          {busy ? 'Đang tạo…' : 'Tiếp tục thiết kế'} <ArrowRight size={16} />
+        </Button>
+      </form>
+    </Modal>
   );
 }

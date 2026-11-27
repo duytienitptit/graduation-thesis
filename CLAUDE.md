@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 0 to 8 of `docs/02-implementation-plan.md` are done, with the real two-account Telegram check deferred to the owner. Phase 10 is under way: porting the team's `FaxTech-1/` app (login, products, orders, admin) into this workspace, step by step. `FaxTech-1/` is the source to port from; it is deleted at the end. The repo is a pnpm workspace (`apps/api` and `apps/web`).
+Phases 0 to 8 of `docs/02-implementation-plan.md` are done, with the real two-account Telegram check deferred to the owner. Phase 10's backend is done: login, products and prices, orders, admin and support from the team's `FaxTech-1/` app now run in `apps/api`. The web screens (plan steps 10.7, 10.8) are on hold by the owner's choice; `FaxTech-1/front-end/src` stays, git-ignored, as their model. The repo is a pnpm workspace (`apps/api` and `apps/web`).
 
 - `pnpm install`, then `pnpm dev` starts everything: services, migrations, seed, API on 4000, web on 3000.
 - `pnpm services:up` starts PostgreSQL (port 5433), Redis (6379) and MinIO (9000, console 9001); `pnpm services:down` stops them.

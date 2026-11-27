@@ -1,26 +1,18 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { ApiError, getMe, User } from '@/lib/api';
+import { usePathname, useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import { useApp } from '@/lib/app-context';
 
-/** The logged-in user. Sends anyone without a valid login to the login screen. */
+/** The logged-in user. Sends anyone not logged in to the login screen, then back here. */
 export function useUser() {
   const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const pathname = usePathname();
+  const { user, ready, error } = useApp();
 
   useEffect(() => {
-    getMe()
-      .then(setUser)
-      .catch((e: ApiError) => {
-        if (e.status === 401) {
-          router.replace('/login');
-        } else {
-          setError(e.message);
-        }
-      });
-  }, [router]);
+    if (ready && !user && !error) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+  }, [ready, user, error, router, pathname]);
 
   return { user, error };
 }

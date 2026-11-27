@@ -2,7 +2,6 @@
 
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppHeader } from '@/components/app-header';
 import { DesignStudio } from '@/components/design-studio';
 import { ErrorNote } from '@/components/error-note';
 import { QuestionField } from '@/components/question-field';
@@ -157,10 +156,9 @@ export default function DesignSessionPage() {
   ));
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-6 pb-24 sm:px-8">
-      <AppHeader user={user} />
+    <div className="mx-auto max-w-4xl pb-24">
 
-      <main className="mt-10">
+      <div>
         {pageError && <ErrorNote>{pageError}</ErrorNote>}
 
         {spec && questions && (
@@ -207,7 +205,7 @@ export default function DesignSessionPage() {
             )}
           </>
         )}
-      </main>
+      </div>
     </div>
   );
 }

@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { AppHeader } from '@/components/app-header';
 import { ErrorNote } from '@/components/error-note';
 import { TaskChat } from '@/components/task-chat';
 import { TaskFinish } from '@/components/task-finish';
@@ -16,10 +15,9 @@ export default function DesignerTaskPage() {
   const { task, error } = room;
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 pb-24 sm:px-8">
-      <AppHeader user={user} />
+    <div className="mx-auto max-w-6xl pb-24">
 
-      <main className="mt-8">
+      <div>
         <Link
           href="/designer"
           className="text-sm font-medium text-cobalt outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
@@ -121,7 +119,7 @@ export default function DesignerTaskPage() {
             </div>
           </>
         )}
-      </main>
+      </div>
     </div>
   );
 }

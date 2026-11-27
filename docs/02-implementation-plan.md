@@ -36,7 +36,7 @@ The owner approved these on 2026-11-06.
 
 ## 3. Phases
 
-Status: ⬜ not started · 🟨 in progress · ✅ done
+Status: ⬜ not started · 🟨 in progress · ✅ done · ⏸ on hold
 
 ### ✅ Phase 0 — Nano Banana trial (throwaway)
 Done 2026-11-06. The owner chose **Nano Banana 2** (`gemini-3.1-flash-image`), with a Google AI Studio key and billing on (the free tier allows 0 image requests).
@@ -251,10 +251,16 @@ Steps (the owner reviews each one before the next):
 - ✅ 10.5 Admin and support: figures from this part's tables, users, products, audit log, AI jobs, tickets
 
   Done 2026-11-27, API only. Owner's choices: only FaxTech-1's admin part now, with task tools left to phase 9; an audit log of admins' changes and no separate log of AI and Telegram calls; FaxTech-1's account rules (a designer switched off or moved becomes Paused, refused while holding a task; at least one active admin; every change logs the account out); revenue counts confirmed orders onwards. The figures count this project's tables, and slow tasks are the task checks' own signals. 331 API tests and the 3 Playwright tests pass, and the admin routes were called on the dev server. Found in dev data, not fixed: two tasks from 2026-11-06 assigned to `designer@example.test`, who is Free; so the account check counts held tasks as well as the Busy state.
-- ⬜ 10.6 Web shell: sidebar, header and colours, login and register, the catalog with options and a live price that starts a design session
-- ⬜ 10.7 Web: the design studio and designer screens inside the shell, in its style
-- ⬜ 10.8 Web: orders, admin, support and account screens
-- ⬜ 10.9 A Playwright path from choosing a shirt to the admin's confirm, docs updated, `FaxTech-1/` deleted
+- ✅ 10.6 Web shell: sidebar, header and colours, login and register, the catalog with options and a live price that starts a design session
+
+  Done 2026-11-27. Owner's choices: the name FaxTech; a route per screen in a shared layout (`AppShell` in `apps/web/src/components/app-shell.tsx`), not FaxTech-1's single page; the old pages sit in the shell with their old look until 10.7; Be Vietnam Pro as the body font. FaxTech-1's stylesheet is in `globals.css` inside `@layer base` and `@layer components`, so Tailwind classes on a page still win. `/` is the public catalog (a dialog with options and a live quote starts a session), `/designs` is the customer's list (the old home), `/design/new` is gone, `/login` and a login dialog share `AuthForm`, and logging out reloads the home page. The sidebar shows only screens that exist; orders, admin, support and account come in 10.8. The 3 Playwright tests pass, and the catalog, quote, login dialog, logout and old pages were checked in a browser.
+- ⏸ 10.7 Web: the design studio and designer screens inside the shell, in its style
+- ⏸ 10.8 Web: orders, admin, support and account screens
+
+  Owner's choice (2026-11-27): the web screens (10.7, 10.8) wait; the backend comes first.
+- 🟨 10.9 A Playwright path from choosing a shirt to the admin's confirm, docs updated, `FaxTech-1/` deleted
+
+  Backend part done 2026-11-27: `apps/api/src/whole-path.spec.ts` takes one order through the API from sign-up, catalog and quote, answers, the AI image and views, lock and order, to the admin's confirm and handoff and the workshop's receipt. 332 API tests pass. `FaxTech-1/backend` and its build files are deleted; `FaxTech-1/front-end/src` stays, git-ignored, as the model for 10.8 (owner's choice). Left for when the web screens resume: the Playwright path and deleting `FaxTech-1/`.
 
 **Done when:** one order goes from choosing a shirt to the manager's call in the shared project.
 
