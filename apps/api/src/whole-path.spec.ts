@@ -3,8 +3,10 @@ import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request, { Response } from 'supertest';
 import { AppModule } from './app.module.js';
+import { Role } from './generated/prisma/enums.js';
 import { PrismaService } from './prisma/prisma.service.js';
-import { loginAs } from './testing/login.js';
+import { TaskNoticeSender } from './task/task-notice-sender.js';
+import { loginAs, NO_PASSWORD } from './testing/login.js';
 
 /**
  * Plan step 10.9 for the backend: one order from sign-up to the workshop, through the merged
@@ -15,6 +17,8 @@ describe('the whole path', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   const email = `${crypto.randomUUID()}@flow.test`;
+  const emails = [email];
+  const mine = { endsWith: '@flow.test' };
 
   const server = () => app.getHttpServer();
   const bearer = (token: string) => ['Authorization', `Bearer ${token}`] as const;
@@ -33,23 +37,38 @@ describe('the whole path', () => {
   }
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    // Nothing reaches Telegram, and development designers are not offered these tasks.
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(TaskNoticeSender)
+      .useValue({
+        canReach: () => false,
+        send: async () => null,
+        markTaken: async () => {},
+        messageWaiting: async () => {},
+      })
+      .compile();
     app = moduleRef.createNestApplication();
     await app.init();
     prisma = app.get(PrismaService);
   });
 
   afterAll(async () => {
-    const customer = { customer: { email } };
+    const customer = { customer: { email: { in: emails } } };
     const session = { session: customer };
+    await prisma.taskMessage.deleteMany({ where: { task: customer } });
+    await prisma.taskNotice.deleteMany({ where: { task: customer } });
+    await prisma.task.deleteMany({ where: customer });
+    await prisma.auditLog.deleteMany({ where: { actor: { email: mine } } });
     await prisma.order.deleteMany({ where: customer });
     await prisma.lockedProduct.deleteMany({ where: session });
     await prisma.aiJob.deleteMany({ where: customer });
     await prisma.productView.deleteMany({ where: session });
     await prisma.designVersion.deleteMany({ where: session });
     await prisma.designSession.deleteMany({ where: customer });
-    await prisma.fileObject.deleteMany({ where: { owner: { email } } });
-    await prisma.user.deleteMany({ where: { email } });
+    await prisma.fileObject.deleteMany({ where: { owner: { email: { in: emails } } } });
+    await prisma.designerProfile.deleteMany({ where: { user: { email: mine } } });
+    await prisma.session.deleteMany({ where: { user: { email: mine } } });
+    await prisma.user.deleteMany({ where: { email: mine } });
     await app.close();
   });
 
@@ -140,5 +159,104 @@ describe('the whole path', () => {
     const mine = (await request(server()).get(`/orders/${order.id}`).set(...customer).expect(200)).body;
     expect(mine.status).toBe('RECEIVED');
     expect(mine.events.map((e: { action: string }) => e.action)).toEqual(['CREATED', 'CONFIRM', 'HANDOFF', 'RECEIVE']);
+  });
+
+  it('lets an admin return a silent designer\'s task and then cancel it', async () => {
+    const customerEmail = `${crypto.randomUUID()}@flow.test`;
+    emails.push(customerEmail);
+    const signedUp = await request(server())
+      .post('/auth/register')
+      .send({ name: 'Khách Cần Designer', email: customerEmail, password: 'mat-khau-tron-luong' })
+      .expect(201);
+    const customer = bearer(cookieToken(signedUp));
+
+    async function designer() {
+      const designerEmail = `${crypto.randomUUID()}@flow.test`;
+      await prisma.user.create({
+        data: {
+          email: designerEmail,
+          name: 'Designer Trọn Luồng',
+          role: Role.DESIGNER,
+          passwordHash: NO_PASSWORD,
+          designer: { create: {} },
+        },
+      });
+      const { token, user } = await loginAs(app, designerEmail);
+      return { id: user.id, auth: bearer(token) };
+    }
+
+    // A session with an AI image, then a task for a designer.
+    const specs = { productId: 'football-shirt', colourId: 'red', materialId: 'mesh', size: 'M', quantity: 12 };
+    const session = (await request(server()).post('/design/sessions').set(...customer).send(specs).expect(201)).body;
+    const base = `/design/sessions/${session.id}`;
+    await request(server())
+      .put(`${base}/answers`)
+      .set(...customer)
+      .send({
+        answers: {
+          team_name: 'FC Trọn Luồng',
+          pattern: 'plain',
+          collar: 'round',
+          has_logo: 'no',
+          occasion: 'team',
+          style: 'bold',
+          has_text: 'no',
+        },
+      })
+      .expect(200);
+    await request(server()).post(`${base}/answers/submit`).set(...customer).expect(200);
+    const job = (await request(server()).post(`${base}/images`).set(...customer).expect(201)).body;
+    let versionId = '';
+    await until(async () => {
+      const found = await prisma.aiJob.findUniqueOrThrow({ where: { id: job.id } });
+      versionId = found.versionId ?? '';
+      return found.status === 'DONE';
+    }, 'The image');
+    const task = (
+      await request(server())
+        .post(`${base}/tasks`)
+        .set(...customer)
+        .send({ versionId, requirement: 'Thêm sọc đỏ trắng' })
+        .expect(201)
+    ).body;
+
+    // A designer takes it and goes silent; the admin returns it to the queue.
+    const silent = await designer();
+    await request(server()).post(`/tasks/${task.id}/dev-claim`).set(...silent.auth).expect(200);
+    const admin = bearer((await loginAs(app, 'quanli@example.test')).token);
+    const taken = (await request(server()).get('/admin/tasks?status=ASSIGNED').set(...admin).expect(200)).body;
+    expect(taken.map((t: { id: string }) => t.id)).toContain(task.id);
+    await request(server())
+      .post(`/admin/tasks/${task.id}/requeue`)
+      .set(...admin)
+      .send({ reason: 'Designer im lặng 24 giờ' })
+      .expect(200);
+    await request(server()).get(`/tasks/${task.id}`).set(...silent.auth).expect(403);
+    const designers = (await request(server()).get('/admin/designers').set(...admin).expect(200)).body;
+    expect(designers.find((d: { userId: string }) => d.userId === silent.id)).toMatchObject({ state: 'FREE' });
+
+    // A second designer takes it, and the chat still shows why it came back.
+    const next = await designer();
+    await request(server()).post(`/tasks/${task.id}/dev-claim`).set(...next.auth).expect(200);
+    const chat = (await request(server()).get(`/tasks/${task.id}/messages`).set(...next.auth).expect(200)).body;
+    expect(chat.at(-1).text).toContain('Designer im lặng 24 giờ');
+
+    // The customer changes their mind by phone, so the admin cancels it.
+    await request(server())
+      .post(`/admin/tasks/${task.id}/cancel`)
+      .set(...admin)
+      .send({ reason: 'Khách muốn tự làm bằng AI' })
+      .expect(200);
+    const seen = (await request(server()).get(`/tasks/${task.id}`).set(...customer).expect(200)).body;
+    expect(seen).toMatchObject({ status: 'CANCELLED', cancelReason: 'Khách muốn tự làm bằng AI' });
+    const workspace = (await request(server()).get(`${base}/workspace`).set(...customer).expect(200)).body;
+    expect(workspace.status).toBe('ANSWERED');
+
+    // The figures count the return against the silent designer.
+    const figures = (await request(server()).get('/admin/stats/designers').set(...admin).expect(200)).body;
+    expect(figures.designers.find((d: { userId: string }) => d.userId === silent.id)).toMatchObject({
+      taken: 0,
+      returned: 1,
+    });
   });
 });

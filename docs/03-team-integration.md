@@ -124,7 +124,7 @@ abstract class CatalogPort {
 
 ### 4.4 Person 2: data for AI statistics
 
-Every image request is one `AiJob` row: `kind` (`CREATE`, `EDIT`, `VIEW`), `status` (`QUEUED`, `RUNNING`, `DONE`, `FAILED`), `model`, `error`, `costUsd`, `durationMs`, `attempts`, `createdAt`, `finishedAt`, `customerId`, `sessionId`. Failed jobs do not count against the daily limit. **No endpoint serves these figures yet (phase 9)**; the format needs agreement.
+Every image request is one `AiJob` row: `kind` (`CREATE`, `EDIT`, `VIEW`), `status` (`QUEUED`, `RUNNING`, `DONE`, `FAILED`), `model`, `error`, `costUsd`, `durationMs`, `attempts`, `createdAt`, `finishedAt`, `customerId`, `sessionId`. Failed jobs do not count against the daily limit. Each row is listed by `GET /admin/ai-jobs` (4.5b), and the daily totals by `GET /admin/stats/daily` (4.6): `aiImages`, `aiFailed` and `aiCostUsd` per Vietnam day. This part proposed the format (phase 9); Person 2 still has to agree to it.
 
 ### 4.5 Person 1: the locked product
 
@@ -181,7 +181,11 @@ Connected 2026-11-27 (plan step 10.5), ported from `FaxTech-1/backend/src/api.co
 
 ### 4.6 Person 1: dashboard figures
 
-Designer and task figures (waiting, assigned, done, time to take) are phase 9. The format needs agreement.
+Built in phase 9 (2026-11-27) in `apps/api/src/admin/stats.service.ts`, in a format this part proposes; Person 1 still has to agree to it. Both routes are for admins and take `?from=&to=` as Vietnam days (`YYYY-MM-DD`, both ends included, at most 366 days; the last 30 days by default; `bad-range` or `range-too-long`, 400).
+
+- `GET /admin/stats/designers` returns `{ from, to, designers: [...] }`, one row per designer: `userId`, `name`, `state`, `taken` (tasks still with them that they took in the range), `done`, `closed`, `returned` (taken from them by an admin), `avgTakeMinutes` (from entering the queue to the claim), `avgWorkHours` (from the claim to "Done"). Averages are `null` when there is nothing to average.
+- `GET /admin/stats/daily` returns `{ from, to, days: [...] }`, one row per day, empty days included: `tasksCreated`, `tasksDone`, `tasksClosed`, `tasksCancelled`, `aiImages`, `aiFailed`, `aiCostUsd`, `ordersCreated`, `ordersConfirmed`.
+- The totals on `GET /admin/stats` (4.5b) stay as they are.
 
 ## 5. Socket.IO
 
@@ -250,9 +254,9 @@ There is no shared project yet. A proposal for the team:
 | Item | With |
 |---|---|
 | New `FilesPort` methods (4.3) and PDF in chat | Person 2 |
-| Format of AI statistics data (4.4) | Person 2 |
+| Format of AI statistics data (4.4), proposed and built | Person 2 |
 | Locked product format (4.5) | Person 1 |
-| Format of task and designer figures for the dashboard (4.6) | Person 1 |
+| Format of task and designer figures for the dashboard (4.6), proposed and built | Person 1 |
 | Owner of the shared Socket.IO gateway (Q10) | Whole team |
 | Changing shirt type, colour or material needs a new session (Q9) | Person 1 |
 | Thesis deadline | Whole team |

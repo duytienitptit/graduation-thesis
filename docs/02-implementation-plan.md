@@ -214,7 +214,7 @@ Steps (the owner reviews each one before the next):
 
 Done 2026-11-09. `task-exceptions.spec.ts` covers each rule with a fixed clock, and every way a taken task ends (Done on a whole-shirt task, Done on a view task, the designer's close) frees the designer. `pnpm test:e2e` adds a view task and a close to the happy path. Not verified: the real Telegram "cancelled" edit, and the alert reaching a manager on screen, which comes with phase 9.
 
-### 🟨 Phase 9 — Manager tools and statistics
+### ✅ Phase 9 — Manager tools and statistics
 - Designer list and states, Telegram links, slow tasks, cancel, return to queue with chat kept.
 - Designer and task statistics endpoint for Person 1's dashboard.
 - Per-generation data for Person 2's AI statistics.
@@ -234,8 +234,10 @@ Steps (the owner reviews each one before the next):
 - ✅ 9.4 An admin cancels a task with a reason
 
   9.2 to 9.4 done 2026-11-27 in `apps/api/src/task/tasks-admin.*`. `GET /admin/tasks?status=&slow=true&page=`; `POST /admin/tasks/:id/requeue` and `POST /admin/tasks/:id/cancel` with `{ reason }`. A new `Task.queuedAt` (filled from `createdAt` for old tasks) restarts the customer's 48-hour cancel on a return; the task's Telegram notices are deleted so free designers hear about it again today; an admin's chat line tells the customer and the next designer why. A new `Task.cancelReason` reaches the customer through the task's summary and details. Both actions are audited (`TASK_REQUEUED`, `TASK_CANCELLED`). The returned designer goes Free unless Paused, and may be offered the task again; an admin who wants otherwise pauses them first.
-- ⬜ 9.5 Figures: per designer, and per day for tasks and AI images
-- ⬜ 9.6 The integration guide and the whole-path test cover the admin's task tools
+- ✅ 9.5 Figures: per designer, and per day for tasks and AI images
+- ✅ 9.6 The integration guide and the whole-path test cover the admin's task tools
+
+  9.5 and 9.6 done 2026-11-27. `GET /admin/stats/designers` and `GET /admin/stats/daily` by Vietnam day, formats in the integration guide (4.4, 4.6) for Persons 1 and 2 to review. The whole-path test adds a task that a designer takes, an admin returns, a second designer takes and the admin cancels. 348 API tests pass.
 
 **Done when:** an admin can resolve a stuck task through the API, and both data endpoints return real figures. The screens wait with 10.7 and 10.8.
 
