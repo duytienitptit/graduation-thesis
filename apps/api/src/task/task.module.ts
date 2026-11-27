@@ -9,6 +9,8 @@ import {
   DAILY_DISPATCH_PROVIDERS,
   DISPATCH_QUEUE,
 } from './daily-dispatch.js';
+import { DesignersAdminController } from './designers-admin.controller.js';
+import { DesignersAdminService } from './designers-admin.service.js';
 import { DesignersController } from './designers.controller.js';
 import { DesignersService } from './designers.service.js';
 import { TaskAccessService } from './task-access.service.js';
@@ -26,8 +28,9 @@ import { TasksService } from './tasks.service.js';
     FilesModule,
     RealtimeModule,
   ],
-  controllers: [DesignersController, TasksController],
+  controllers: [DesignersController, DesignersAdminController, TasksController],
   providers: [
+    DesignersAdminService,
     DesignersService,
     TaskAccessService,
     TaskChecksService,

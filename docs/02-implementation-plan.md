@@ -214,12 +214,28 @@ Steps (the owner reviews each one before the next):
 
 Done 2026-11-09. `task-exceptions.spec.ts` covers each rule with a fixed clock, and every way a taken task ends (Done on a whole-shirt task, Done on a view task, the designer's close) frees the designer. `pnpm test:e2e` adds a view task and a close to the happy path. Not verified: the real Telegram "cancelled" edit, and the alert reaching a manager on screen, which comes with phase 9.
 
-### ⬜ Phase 9 — Manager tools and statistics
+### 🟨 Phase 9 — Manager tools and statistics
 - Designer list and states, Telegram links, slow tasks, cancel, return to queue with chat kept.
 - Designer and task statistics endpoint for Person 1's dashboard.
 - Per-generation data for Person 2's AI statistics.
 
-**Done when:** a manager can resolve a stuck task from the UI, and both data endpoints return real figures.
+Owner's choices (2026-11-27), done after the backend of phase 10 and API only while the web screens wait:
+- Returning a task to the queue keeps the same task: it goes back to waiting without its designer; chat and old samples stay for the next designer, the "Agree" and the final are cleared, Telegram goes out again to free designers, and the 2-hour and 48-hour clocks restart from the return.
+- An admin cancels a waiting or taken task with a required reason the customer sees, as a customer cancel does: the session returns to AI editing, the designer goes Free, and the Telegram messages change to "cancelled".
+- An admin moves a designer between Free and Paused only while they hold no task.
+- Figures: this part proposes the formats (per designer, and per day for tasks and AI images with cost) and writes them down for the team to review.
+
+Steps (the owner reviews each one before the next):
+- ✅ 9.1 Designers for admins: the list with state, Telegram link, current task and finished count; Free and Paused
+
+  Done 2026-11-27. `GET /admin/designers` and `PATCH /admin/designers/:userId/state` (`FREE` or `PAUSED`) in `apps/api/src/task/designers-admin.*`. Refused while the designer holds a task, checked by the tasks themselves as well as the Busy state (`designer-has-task`), and freeing a switched-off account is refused (`account-off`). Freeing runs the dispatch at once, and each change goes into the audit log (`DESIGNER_STATE`).
+- ⬜ 9.2 Tasks for admins: the list by status, with the slow signals and ages
+- ⬜ 9.3 Return a taken task to the queue
+- ⬜ 9.4 An admin cancels a task with a reason
+- ⬜ 9.5 Figures: per designer, and per day for tasks and AI images
+- ⬜ 9.6 The integration guide and the whole-path test cover the admin's task tools
+
+**Done when:** an admin can resolve a stuck task through the API, and both data endpoints return real figures. The screens wait with 10.7 and 10.8.
 
 ### 🟨 Phase 10 — Connect to the team
 - Agree and write down the API contracts with Person 1 and Person 2. Start this earlier if their code appears.

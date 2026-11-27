@@ -5,7 +5,8 @@ export type AuditAction =
   | 'USER_UPDATED'
   | 'PRODUCT_CREATED'
   | 'PRODUCT_UPDATED'
-  | 'TICKET_ANSWERED';
+  | 'TICKET_ANSWERED'
+  | 'DESIGNER_STATE';
 
 /** Records an admin's change in the same transaction as the change, so neither exists alone. */
 export function audit(

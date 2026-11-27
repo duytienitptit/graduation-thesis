@@ -176,7 +176,8 @@ Connected 2026-11-27 (plan step 10.5), ported from `FaxTech-1/backend/src/api.co
 - `GET /admin/ai-jobs`: every image request with its status, error, model, cost in USD, duration and attempts.
 - `GET /admin/logs`: the audit log (`AuditLog`) of admins' changes: `USER_CREATED`, `USER_UPDATED`, `PRODUCT_CREATED`, `PRODUCT_UPDATED`, `TICKET_ANSWERED`, each written in the same transaction as the change. Orders keep their own history in `OrderEvent`; there is no separate log of AI and Telegram calls, since `AiJob` holds AI errors.
 - Support: `POST /tickets` (any logged-in user; `subject` 3 to 150 characters, `body` 5 to 5000), `GET /tickets` (admins all, with the sender; others their own), `PATCH /tickets/:id` (admin; `{ status: OPEN | RESOLVED, response }`).
-- Task tools for admins (designer list, slow tasks, cancel, return to queue) stay in phase 9.
+- Designers (phase 9): `GET /admin/designers` lists each designer with `state`, `active`, `telegramLinked`, `currentTasks`, `doneCount` and `closedCount`. `PATCH /admin/designers/:userId/state` with `{ state: FREE | PAUSED }`; refused while the designer holds a task (`designer-has-task`) or, for `FREE`, when the account is switched off (`account-off`).
+- Task tools for admins (task list, cancel, return to queue) and the figures are the rest of phase 9.
 
 ### 4.6 Person 1: dashboard figures
 
