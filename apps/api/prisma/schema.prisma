@@ -36,6 +36,8 @@ model User {
   taskMessages   TaskMessage[]
   orders         Order[]
   orderEvents    OrderEvent[]
+  auditLogs      AuditLog[]
+  tickets        Ticket[]
 }
 
 enum ShirtType {
@@ -441,4 +443,39 @@ model TelegramLinkCode {
   createdAt  DateTime        @default(now())
 
   @@index([designerId])
+}
+
+// What admins changed: accounts, products and support answers. Orders keep their own history.
+model AuditLog {
+  id        String   @id @default(uuid())
+  actorId   String
+  actor     User     @relation(fields: [actorId], references: [id])
+  // USER_CREATED, USER_UPDATED, PRODUCT_CREATED, PRODUCT_UPDATED or TICKET_ANSWERED
+  action    String
+  entityId  String?
+  data      Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+enum TicketStatus {
+  OPEN
+  RESOLVED
+}
+
+// A support request or complaint from any user; an admin answers it.
+model Ticket {
+  id        String       @id @default(uuid())
+  userId    String
+  user      User         @relation(fields: [userId], references: [id])
+  subject   String
+  body      String
+  status    TicketStatus @default(OPEN)
+  response  String?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
 }

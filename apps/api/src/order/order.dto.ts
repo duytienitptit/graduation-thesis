@@ -12,9 +12,8 @@ import {
   Min,
   ValidateBy,
 } from 'class-validator';
+import { trimmed } from '../common/transforms.js';
 
-const trimmed = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim() : value;
 
 /** Person 1's rule: digits with spaces, dots, dashes or brackets, an optional +, 9 to 15 digits. */
 export function isPhone(value: unknown) {

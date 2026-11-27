@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Clock } from '../common/clock.js';
+import { pageArgs } from '../common/paging.js';
 import type { SpecSnapshot } from '../design/design-session.service.js';
 import { DesignViewsService } from '../design/design-views.service.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -19,8 +20,6 @@ import { CreateOrderDto, OrderAction, OrderActionDto } from './order.dto.js';
 import { adminQuote, OrderSnapshot, orderSnapshot, printSpecs } from './order-snapshot.js';
 
 export const ORDER_EVENT = 'order.changed';
-
-const PAGE_SIZE = 50;
 
 /** Still being agreed by phone. */
 const OPEN: OrderStatus[] = ['WAITING_CONTACT', 'CALLBACK', 'NEGOTIATING'];
@@ -102,8 +101,7 @@ export class OrdersService {
     const orders = await this.prisma.order.findMany({
       where,
       orderBy: { createdAt: 'desc' },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
+      ...pageArgs(page),
       include: { customer: { select: { id: true, name: true, email: true } } },
     });
     return orders.map((order) => this.view(user, order));

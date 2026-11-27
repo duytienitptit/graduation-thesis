@@ -166,6 +166,18 @@ Connected 2026-11-27 (plan step 10.4), ported from `FaxTech-1/backend/src/orders
 - `revision` must be the order's current one (`stale-revision`, 409), so two admins never overwrite each other. Every step goes into `OrderEvent` with its note and changes.
 - `GET /orders?page=` (50 a page, newest first) and `GET /orders/:id`: customers see their own, admins all, production only handed-off and received orders. The detail adds `events` and `design` (the locked product format above). Production gets what to print: specs, quantity, handoff note and `design`, without the price, the customer's contact or the history. The customer's history shows actions and times, not the admins' notes.
 
+### 4.5b Person 1: admin and support
+
+Connected 2026-11-27 (plan step 10.5), ported from `FaxTech-1/backend/src/api.controller.ts`; code in `apps/api/src/admin/`, `apps/api/src/support/` and `integrations/catalog/catalog-admin.controller.ts`. Every `/admin` route is for `ADMIN` only. Lists take `?page=`, 50 a page, newest first.
+
+- `GET /admin/stats`: `users`, `designers`, `freeDesigners`, `designSessions`, `aiJobs`, `failedAiJobs`, `waitingTasks`, `activeTasks`, `slowTasks` (waiting tasks nobody took within 2 working hours, plus assigned tasks with a designer-silence alert), `orders`, `confirmedOrders`, `revenue` (the current total of confirmed, handed-off and received orders, VND).
+- `GET /admin/users`, `POST /admin/users` (`{ name, email, password, role }`; a designer gets a profile), `PATCH /admin/users/:id` (`{ name, role, active, unlinkTelegram? }`). Every change ends the account's sessions and closes its Socket.IO connections. A designer who is switched off or moved to another role becomes `PAUSED`, and is refused while holding a task (`designer-has-task`, 409). At least one active admin must remain (`last-admin`, 409).
+- `GET /admin/products` (switched-off ones too), `POST /admin/products`, `PATCH /admin/products/:id` with the whole product: name, shirt type, description, base price, colours (with `#rrggbb`), materials and sizes (1 to 40 each, ids of letters, digits and dashes, unique per group, else `duplicate-option`), up to 20 discounts (at most 90%), active. There is no delete; switch a product off.
+- `GET /admin/ai-jobs`: every image request with its status, error, model, cost in USD, duration and attempts.
+- `GET /admin/logs`: the audit log (`AuditLog`) of admins' changes: `USER_CREATED`, `USER_UPDATED`, `PRODUCT_CREATED`, `PRODUCT_UPDATED`, `TICKET_ANSWERED`, each written in the same transaction as the change. Orders keep their own history in `OrderEvent`; there is no separate log of AI and Telegram calls, since `AiJob` holds AI errors.
+- Support: `POST /tickets` (any logged-in user; `subject` 3 to 150 characters, `body` 5 to 5000), `GET /tickets` (admins all, with the sender; others their own), `PATCH /tickets/:id` (admin; `{ status: OPEN | RESOLVED, response }`).
+- Task tools for admins (designer list, slow tasks, cancel, return to queue) stay in phase 9.
+
 ### 4.6 Person 1: dashboard figures
 
 Designer and task figures (waiting, assigned, done, time to take) are phase 9. The format needs agreement.
@@ -181,6 +193,7 @@ One gateway (`RealtimeGateway`); a connection joins rooms `user:<id>` and `role:
 | `task.message` | Customer and the task's designer | The full message, as from `GET /tasks/:id/messages` |
 | `task.alert` | Every admin | `{ taskId, kind: 'designer-silent', since }` |
 | `order.changed` | The order's customer, every admin, and production once handed off | `{ orderId, status }` |
+| `ticket.changed` | Every admin for a new ticket; the sender for an answer | `{ ticketId, status }` |
 
 ## 6. Routes
 
@@ -208,6 +221,8 @@ Tasks and chat:
 Files stand-in: `POST /files/upload-url`, `POST /files/:id/complete`, `GET /files/:id/download-url`. Catalog (public): `GET /catalog/products`, `GET /catalog/products/:id`, `POST /catalog/quote`.
 
 Orders: `POST /orders` (customer), `GET /orders`, `GET /orders/:id`, `POST /orders/:id/actions` (admin; `RECEIVE` by production). See 4.5a.
+
+Admin and support: `GET /admin/stats`, `GET|POST /admin/users`, `PATCH /admin/users/:id`, `GET|POST /admin/products`, `PATCH /admin/products/:id`, `GET /admin/ai-jobs`, `GET /admin/logs`; `GET|POST /tickets`, `PATCH /tickets/:id`. See 4.5b.
 
 Errors with a `code` in the body: `daily-limit` (429), `not-agreed`, `not-ready`, `too-early`, `not-waiting`, `front-view`, `view-approved`, `view-with-designer` (409), `back-required` (400).
 

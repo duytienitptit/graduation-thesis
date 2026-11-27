@@ -34,6 +34,11 @@ export class RealtimeGateway implements OnGatewayInit {
     this.server.to(userRoom(userId)).emit(event, payload);
   }
 
+  /** Closes every connection of a user, after their account changed or their sessions ended. */
+  disconnectUser(userId: string) {
+    this.server.in(userRoom(userId)).disconnectSockets(true);
+  }
+
   /** The role is the one at connect time; a role change takes effect on the next connection. */
   emitToRole(role: Role, event: string, payload: unknown) {
     this.server.to(roleRoom(role)).emit(event, payload);

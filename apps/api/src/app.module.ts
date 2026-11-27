@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { Module, ValidationPipe } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_PIPE } from '@nestjs/core';
+import { AdminModule } from './admin/admin.module.js';
 import { AiModule } from './ai/ai.module.js';
 import { ChatModule } from './chat/chat.module.js';
 import { ClockModule } from './common/clock.js';
@@ -13,6 +14,7 @@ import { FilesModule } from './integrations/files/files.module.js';
 import { OrderModule } from './order/order.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
+import { SupportModule } from './support/support.module.js';
 import { TaskModule } from './task/task.module.js';
 import { TelegramModule } from './telegram/telegram.module.js';
 
@@ -32,6 +34,8 @@ import { TelegramModule } from './telegram/telegram.module.js';
     ChatModule,
     DesignModule,
     OrderModule,
+    AdminModule,
+    SupportModule,
     HealthModule,
   ],
   providers: [

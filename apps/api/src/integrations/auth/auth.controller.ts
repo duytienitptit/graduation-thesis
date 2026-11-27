@@ -14,16 +14,13 @@ import { ConfigService } from '@nestjs/config';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsString, Length, MaxLength } from 'class-validator';
 import type { Request, Response } from 'express';
+import { emailCase, trimmed } from '../../common/transforms.js';
 import { CurrentUser, Public } from './auth.decorators.js';
 import { LoginRateLimitGuard } from './auth.guards.js';
 import { AuthUser } from './auth.port.js';
 import { SessionAuthService } from './session-auth.service.js';
 import { clearSessionCookie, sessionToken, setSessionCookie } from './session-token.js';
 
-const trimmed = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim() : value;
-const emailCase = ({ value }: { value: unknown }) =>
-  typeof value === 'string' ? value.trim().toLowerCase() : value;
 
 class LoginDto {
   @Transform(emailCase)

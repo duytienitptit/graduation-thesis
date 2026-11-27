@@ -1,15 +1,5 @@
-import {
-  Body,
-  Controller,
-  DefaultValuePipe,
-  Get,
-  HttpCode,
-  Param,
-  ParseIntPipe,
-  ParseUUIDPipe,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Page } from '../common/paging.js';
 import { Role } from '../generated/prisma/enums.js';
 import { CurrentUser, Roles } from '../integrations/auth/auth.decorators.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
@@ -29,11 +19,8 @@ export class OrdersController {
   /** 50 a page, newest first. */
   @Roles(Role.CUSTOMER, Role.ADMIN, Role.PRODUCTION)
   @Get()
-  list(
-    @CurrentUser() user: AuthUser,
-    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
-  ) {
-    return this.orders.list(user, Math.max(1, page));
+  list(@CurrentUser() user: AuthUser, @Page() page: number) {
+    return this.orders.list(user, page);
   }
 
   @Roles(Role.CUSTOMER, Role.ADMIN, Role.PRODUCTION)
