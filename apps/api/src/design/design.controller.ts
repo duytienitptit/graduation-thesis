@@ -9,33 +9,16 @@ import {
   Post,
   Put,
 } from '@nestjs/common';
-import { IsInt, IsObject, IsString, IsUUID, MaxLength, Min, MinLength } from 'class-validator';
+import { IsObject, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { Role } from '../generated/prisma/enums.js';
 import { CurrentUser, Roles } from '../integrations/auth/auth.decorators.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
 import { CatalogPort } from '../integrations/catalog/catalog.port.js';
+import { ChosenSpecsDto } from '../integrations/catalog/chosen-specs.dto.js';
 import { DesignImagesService } from './design-images.service.js';
 import { DesignSessionService } from './design-session.service.js';
 import { DesignViewsService } from './design-views.service.js';
 import { QUESTION_SETS } from './question-sets.js';
-
-class CreateSessionDto {
-  @IsString()
-  productId!: string;
-
-  @IsString()
-  colourId!: string;
-
-  @IsString()
-  materialId!: string;
-
-  @IsString()
-  size!: string;
-
-  @IsInt()
-  @Min(1)
-  quantity!: number;
-}
 
 class SaveAnswersDto {
   @IsObject()
@@ -82,7 +65,7 @@ export class DesignController {
 
   @Roles(Role.CUSTOMER)
   @Post('sessions')
-  createSession(@CurrentUser() user: AuthUser, @Body() body: CreateSessionDto) {
+  createSession(@CurrentUser() user: AuthUser, @Body() body: ChosenSpecsDto) {
     return this.sessions.create(user, body);
   }
 

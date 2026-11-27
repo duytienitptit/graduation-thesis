@@ -9,7 +9,7 @@ Phases 0 to 8 of `docs/02-implementation-plan.md` are done, with the real two-ac
 - `pnpm install`, then `pnpm dev` starts everything: services, migrations, seed, API on 4000, web on 3000.
 - `pnpm services:up` starts PostgreSQL (port 5433), Redis (6379) and MinIO (9000, console 9001); `pnpm services:down` stops them.
 - `pnpm --filter api dev` runs the API on port 4000; `GET /health` checks the 3 services.
-- `pnpm db:migrate` creates and applies migrations, then run `pnpm --filter api prisma:generate`, because Prisma 7 does not generate during migrate. `pnpm db:seed` adds the seeded users.
+- `pnpm db:migrate` creates and applies migrations, then run `pnpm --filter api prisma:generate`, because Prisma 7 does not generate during migrate. `pnpm db:seed` adds the seeded users and the 3 shirt products (`apps/api/prisma/catalog.data.ts`); it never overwrites a product that exists.
 - `pnpm --filter web dev` runs the web app on port 3000.
 - If `prisma migrate dev` refuses in a non-interactive shell, write the SQL with `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` and apply it with `prisma migrate deploy`.
 - A killed test run can leave a stray Jest worker and seeded designers set to Busy. Check for both if tests turn flaky.

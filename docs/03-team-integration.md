@@ -77,24 +77,32 @@ abstract class AuthPort {
 
 ### 4.2 Person 1: product catalog
 
-`integrations/catalog/catalog.port.ts`:
+Connected 2026-11-27 (plan step 10.3), with the pricing from `FaxTech-1/backend/src/domain.ts`. The `Product` table holds shirts only; `PrismaCatalogService` provides `CatalogPort` (`integrations/catalog/catalog.port.ts`):
 
 ```ts
+type Priced<T> = T & { price: number }; // VND added to each shirt
 interface Product {
-  id: string;
+  id: string;                 // seeded: printed-shirt, football-shirt, volleyball-shirt
   name: string;
-  shirtType: 'PRINTED' | 'FOOTBALL' | 'VOLLEYBALL'; // selects the question set; the real catalog needs it
-  colours: { id: string; name: string; hex: string }[];
-  materials: { id: string; name: string }[];
-  sizes: string[];
+  shirtType: 'PRINTED' | 'FOOTBALL' | 'VOLLEYBALL'; // selects the question set
+  description: string;
+  basePrice: number;          // VND per shirt
+  colours: Priced<{ id: string; name: string; hex: string }>[];
+  materials: Priced<{ id: string; name: string }>[];
+  sizes: Priced<{ id: string; name: string }>[]; // id is the size label, such as "M"
+  discounts: { minQuantity: number; percent: number }[];
+  active: boolean;            // off: hidden, and refused for new sessions
 }
 abstract class CatalogPort {
-  abstract listProducts(): Promise<Product[]>;
-  abstract getProduct(id: string): Promise<Product | null>;
+  abstract listProducts(): Promise<Product[]>;          // products on sale
+  abstract getProduct(id: string): Promise<Product | null>; // any, so old sessions keep their questions
 }
 ```
 
-`POST /design/sessions` stores a snapshot of the product and chosen specs in `DesignSession.specSnapshot`, so catalog changes never alter an existing session.
+- Price: base plus the chosen colour, material and size; then the largest discount the quantity reaches (seeded: 5% from 20 shirts, 10% from 50, 15% from 100); the unit price is rounded to the dong, and the total is unit price times quantity. `pricing.ts` has `chooseOptions` and `quote`.
+- `GET /catalog/products`, `GET /catalog/products/:id` and `POST /catalog/quote` are public, so the home page can show shirts and prices before login. The quote body is the same as `POST /design/sessions`: `{ productId, colourId, materialId, size, quantity }`, with 1 to 100,000 shirts.
+- `POST /design/sessions` stores a snapshot of the product, the chosen specs and the quote in `DesignSession.specSnapshot` (`quote` is missing on sessions from before prices), so catalog changes never alter an existing session. The final price is settled at the order step.
+- The seeded prices are placeholders until the admin edits them; the seed never overwrites an existing product.
 
 ### 4.3 Person 2: file service
 
@@ -177,7 +185,7 @@ Tasks and chat:
 - `POST /tasks/:id/agree`, `/cancel` (customer)
 - `GET /designers/me`, `GET /designers/me/tasks`, `POST /designers/me/telegram-link` (designer)
 
-Stand-ins: `POST /files/upload-url`, `POST /files/:id/complete`, `GET /files/:id/download-url`; `GET /catalog/products`, `GET /catalog/products/:id`.
+Files stand-in: `POST /files/upload-url`, `POST /files/:id/complete`, `GET /files/:id/download-url`. Catalog (public): `GET /catalog/products`, `GET /catalog/products/:id`, `POST /catalog/quote`.
 
 Errors with a `code` in the body: `daily-limit` (429), `not-agreed`, `not-ready`, `too-early`, `not-waiting`, `front-view`, `view-approved`, `view-with-designer` (409), `back-required` (400).
 
@@ -206,7 +214,6 @@ There is no shared project yet. A proposal for the team:
 | New `FilesPort` methods (4.3) and PDF in chat | Person 2 |
 | Format of AI statistics data (4.4) | Person 2 |
 | Locked product format, and who calls whom at the order step (4.5) | Person 1 |
-| `shirtType` in the real catalog (4.2) | Person 1 |
 | Format of task and designer figures for the dashboard (4.6) | Person 1 |
 | Owner of the shared Socket.IO gateway (Q10) | Whole team |
 | Changing shirt type, colour or material needs a new session (Q9) | Person 1 |

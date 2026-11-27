@@ -15,6 +15,7 @@ import {
   DesignSession,
   getQuestions,
   getSession,
+  money,
   Question,
   QuestionSet,
   saveAnswers,
@@ -168,6 +169,11 @@ export default function DesignSessionPage() {
             <p className="mt-3 text-muted-foreground">
               {spec.colour.name}, {spec.material.name.toLowerCase()}, size {spec.size}, số lượng{' '}
               {spec.quantity}
+              {spec.quote && (
+                <>
+                  . Giá dự kiến {money(spec.quote.total)} ({money(spec.quote.unitPrice)} một áo)
+                </>
+              )}
             </p>
 
             {answered && (

@@ -36,6 +36,35 @@ model User {
   taskMessages   TaskMessage[]
 }
 
+enum ShirtType {
+  PRINTED
+  FOOTBALL
+  VOLLEYBALL
+}
+
+// Person 1's catalog, shirts only. Choices are JSON lists; each choice adds its price to every shirt.
+model Product {
+  id          String    @id @default(uuid())
+  name        String
+  // Selects the question set.
+  shirtType   ShirtType
+  description String    @default("")
+  // VND per shirt, before choices and discounts.
+  basePrice   Int
+  // [{ id, name, hex, price }]
+  colours     Json
+  // [{ id, name, price }]
+  materials   Json
+  // [{ id, name, price }]; the id is the size label, such as "M".
+  sizes       Json
+  // [{ minQuantity, percent }]; the largest percent the quantity reaches applies.
+  discounts   Json      @default("[]")
+  // Off: hidden from the catalog and refused for new sessions; existing sessions keep their copy.
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
 // A login. Only the SHA-256 of the token is stored, so a database leak gives no working logins.
 model Session {
   hash      String   @id

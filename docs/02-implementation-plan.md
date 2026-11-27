@@ -242,7 +242,9 @@ Steps (the owner reviews each one before the next):
 - ✅ 10.2 Roles and real login: `ADMIN` and `PRODUCTION`, passwords and database sessions (register, login, logout, me, change password), cookie and Bearer, seeded users with a password, request origin check and rate limit; tests log in the new way; the dev login goes
 
   Done 2026-11-27. Ported from `FaxTech-1/backend` (`auth.ts`, `main.ts`) into `apps/api/src/integrations/auth/`. Seeded accounts use `SEED_PASSWORD`; tests get a session from `src/testing/login.ts` and give their own accounts no password. 277 API tests and the 3 Playwright tests pass, and login, sign-up and logout were checked in a browser. Not done here: an admin switching accounts off, which comes with the admin screens in 10.5.
-- ⬜ 10.3 Catalog in the database: products with options, prices, quantity discounts and a shirt type; a quote route; `CatalogPort` reads the table
+- ✅ 10.3 Catalog in the database: products with options, prices, quantity discounts and a shirt type; a quote route; `CatalogPort` reads the table
+
+  Done 2026-11-27. Owner's choices: fixed colour, material and size groups, each choice with a price (no free-form groups); placeholder prices (printed 95,000 VND, football and volleyball 120,000, cool knit on the printed shirt and sizes 2XL and 3XL +10,000, 5/10/15% off from 20/50/100 shirts); the session keeps the price it showed; the catalog and quote are public. The sample data moved to `apps/api/prisma/catalog.data.ts`. Also fixed: seeding a second time failed since 10.2. 292 API tests and the 3 Playwright tests pass, and the live price and the saved price were checked in a browser.
 - ⬜ 10.4 Orders: the customer orders a locked product with a phone number, the price and views are saved at that moment, then the admin's call actions (call back, adjust, cancel, confirm, hand off) and production's receive. Ask first how an order links to a locked product
 - ⬜ 10.5 Admin and support: figures from this part's tables, users, products, audit log, AI jobs, tickets
 - ⬜ 10.6 Web shell: sidebar, header and colours, login and register, the catalog with options and a live price that starts a design session

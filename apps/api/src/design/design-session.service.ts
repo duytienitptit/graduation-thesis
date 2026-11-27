@@ -11,21 +11,18 @@ import { AuthUser } from '../integrations/auth/auth.port.js';
 import {
   CatalogOption,
   CatalogPort,
+  ChosenSpecs,
   ColourOption,
+  Quote,
   ShirtType,
 } from '../integrations/catalog/catalog.port.js';
+import { chooseOptions, quote } from '../integrations/catalog/pricing.js';
 import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AnswerError, Answers, cleanAnswers, missingRequired, uploadedFileIds } from './answers.js';
 import { QUESTION_SETS } from './question-sets.js';
 
-export interface ChosenSpecs {
-  productId: string;
-  colourId: string;
-  materialId: string;
-  size: string;
-  quantity: number;
-}
+export type { ChosenSpecs };
 
 export interface SpecSnapshot {
   product: { id: string; name: string; shirtType: ShirtType };
@@ -33,6 +30,8 @@ export interface SpecSnapshot {
   material: CatalogOption;
   size: string;
   quantity: number;
+  /** The price shown when the session began. Sessions from before prices have none. */
+  quote?: Quote;
 }
 
 @Injectable()
@@ -108,24 +107,17 @@ export class DesignSessionService {
     if (!count) throw new ConflictException('Answers have already been submitted');
   }
 
+  /** A copy of the chosen specs and their price, so later catalog changes never alter a session. */
   private async snapshot(specs: ChosenSpecs): Promise<SpecSnapshot> {
-    const product = await this.catalog.getProduct(specs.productId);
-    if (!product) throw new BadRequestException('Unknown product');
-
-    const colour = product.colours.find((option) => option.id === specs.colourId);
-    const material = product.materials.find((option) => option.id === specs.materialId);
-    if (!colour) throw new BadRequestException('Colour is not available for this product');
-    if (!material) throw new BadRequestException('Material is not available for this product');
-    if (!product.sizes.includes(specs.size)) {
-      throw new BadRequestException('Size is not available for this product');
-    }
-
+    const chosen = chooseOptions(await this.catalog.getProduct(specs.productId), specs);
+    const { product, colour, material, size } = chosen;
     return {
       product: { id: product.id, name: product.name, shirtType: product.shirtType },
-      colour,
-      material,
-      size: specs.size,
+      colour: { id: colour.id, name: colour.name, hex: colour.hex },
+      material: { id: material.id, name: material.name },
+      size: size.id,
       quantity: specs.quantity,
+      quote: quote(product, chosen, specs.quantity),
     };
   }
 }

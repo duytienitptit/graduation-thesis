@@ -27,15 +27,18 @@ describe('design sessions', () => {
     id: 'football-shirt',
     name: 'Áo đá bóng',
     shirtType: 'FOOTBALL',
-    colours: [{ id: 'red', name: 'Đỏ', hex: '#dc2626' }],
-    materials: [{ id: 'mesh', name: 'Thun mè thể thao' }],
-    sizes: ['L'],
+    description: '',
+    basePrice: 120_000,
+    colours: [{ id: 'red', name: 'Đỏ', hex: '#dc2626', price: 0 }],
+    materials: [{ id: 'mesh', name: 'Thun mè thể thao', price: 5_000 }],
+    sizes: [{ id: 'L', name: 'L', price: 0 }],
+    discounts: [{ minQuantity: 10, percent: 10 }],
+    active: true,
   };
 
   const server = () => app.getHttpServer();
   const bearer = (token: string) => ['Authorization', `Bearer ${token}`] as const;
-  const login = async (email: string) =>
-    (await loginAs(app, email)).token;
+  const login = async (email: string) => (await loginAs(app, email)).token;
 
   async function createSession(body: object = SPECS) {
     const res = await request(server())
@@ -77,7 +80,42 @@ describe('design sessions', () => {
       material: { id: 'mesh', name: 'Thun mè thể thao' },
       size: 'L',
       quantity: 12,
+      quote: {
+        listUnitPrice: 125_000,
+        discountPercent: 10,
+        unitPrice: 112_500,
+        quantity: 12,
+        total: 1_350_000,
+        currency: 'VND',
+      },
     });
+  });
+
+  it('keeps the price it showed when the catalog price changes later', async () => {
+    const session = await createSession();
+    product.basePrice = 200_000;
+    try {
+      const res = await request(server())
+        .get(`/design/sessions/${session.id}`)
+        .set(...bearer(customer))
+        .expect(200);
+      expect(res.body.specSnapshot.quote.unitPrice).toBe(112_500);
+    } finally {
+      product.basePrice = 120_000;
+    }
+  });
+
+  it('refuses a product that is no longer on sale', async () => {
+    product.active = false;
+    try {
+      await request(server())
+        .post('/design/sessions')
+        .set(...bearer(customer))
+        .send(SPECS)
+        .expect(400);
+    } finally {
+      product.active = true;
+    }
   });
 
   it('keeps the snapshot when the catalog changes later', async () => {

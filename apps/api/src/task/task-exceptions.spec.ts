@@ -64,8 +64,7 @@ describe('task exceptions', () => {
 
   const server = () => app.getHttpServer();
   const bearer = (token: string) => ['Authorization', `Bearer ${token}`] as const;
-  const login = async (email: string) =>
-    (await loginAs(app, email)).token;
+  const login = async (email: string) => (await loginAs(app, email)).token;
 
   type Person = { id: string; token: string; designerId?: string };
 

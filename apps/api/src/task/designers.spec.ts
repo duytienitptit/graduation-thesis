@@ -12,8 +12,7 @@ describe('designers', () => {
   let prisma: PrismaService;
   const userIds: string[] = [];
 
-  const login = async (email: string) =>
-    (await loginAs(app, email)).token;
+  const login = async (email: string) => (await loginAs(app, email)).token;
 
   async function designer(state: 'FREE' | 'BUSY' | 'PAUSED') {
     const user = await prisma.user.create({

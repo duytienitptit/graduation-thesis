@@ -55,8 +55,7 @@ describe('chat and completion', () => {
 
   const server = () => app.getHttpServer();
   const bearer = (token: string) => ['Authorization', `Bearer ${token}`] as const;
-  const login = async (email: string) =>
-    (await loginAs(app, email)).token;
+  const login = async (email: string) => (await loginAs(app, email)).token;
 
   async function newUser(role: 'CUSTOMER' | 'DESIGNER' | 'ADMIN') {
     const email = `${crypto.randomUUID()}@chat.test`;

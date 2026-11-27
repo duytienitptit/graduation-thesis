@@ -78,12 +78,40 @@ export interface Option {
   name: string;
 }
 
+/** A choice with the price it adds to each shirt, in VND. */
+export type PricedOption = Option & { price: number };
+
 export interface Product extends Option {
   shirtType: string;
-  colours: (Option & { hex: string })[];
-  materials: Option[];
-  sizes: string[];
+  description: string;
+  basePrice: number;
+  colours: (PricedOption & { hex: string })[];
+  materials: PricedOption[];
+  /** The id is the size label, such as "M". */
+  sizes: PricedOption[];
+  discounts: { minQuantity: number; percent: number }[];
 }
+
+export interface ChosenSpecs {
+  productId: string;
+  colourId: string;
+  materialId: string;
+  size: string;
+  quantity: number;
+}
+
+export interface Quote {
+  listUnitPrice: number;
+  discountPercent: number;
+  unitPrice: number;
+  quantity: number;
+  total: number;
+  currency: 'VND';
+}
+
+const VND = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 });
+
+export const money = (value: number) => VND.format(value);
 
 export type Answers = Record<string, string | string[]>;
 
@@ -100,6 +128,8 @@ export interface DesignSession {
     material: Option;
     size: string;
     quantity: number;
+    /** The price shown when the session began; older sessions have none. */
+    quote?: Quote;
   };
 }
 
@@ -130,13 +160,11 @@ export const getSession = (id: string) => api<DesignSession>(`/design/sessions/$
 export const getQuestions = (productId: string) =>
   api<QuestionSet>(`/design/products/${productId}/questions`);
 
-export const createSession = (specs: {
-  productId: string;
-  colourId: string;
-  materialId: string;
-  size: string;
-  quantity: number;
-}) => api<DesignSession>('/design/sessions', { method: 'POST', body: JSON.stringify(specs) });
+export const getQuote = (specs: ChosenSpecs) =>
+  api<Quote>('/catalog/quote', { method: 'POST', body: JSON.stringify(specs) });
+
+export const createSession = (specs: ChosenSpecs) =>
+  api<DesignSession>('/design/sessions', { method: 'POST', body: JSON.stringify(specs) });
 
 export const saveAnswers = (id: string, answers: Answers) =>
   api<DesignSession>(`/design/sessions/${id}/answers`, {

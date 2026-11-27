@@ -3,6 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { config } from 'dotenv';
 import { PrismaClient, Role } from '../src/generated/prisma/client.js';
 import { hashPassword } from '../src/integrations/auth/password.js';
+import { PRODUCTS } from './catalog.data.js';
 
 config({ path: resolve(import.meta.dirname, '../../../.env'), quiet: true });
 
@@ -30,12 +31,13 @@ try {
   for (const user of users) {
     const existing = await prisma.user.findUnique({ where: { email: user.email } });
     // A password someone set is kept; only an account without one gets the seed password.
-    const needsPassword = !existing?.passwordHash.includes(':');
-    const passwordHash = needsPassword ? await hashPassword(password) : undefined;
+    const passwordHash = existing?.passwordHash.includes(':')
+      ? existing.passwordHash
+      : await hashPassword(password);
     const saved = await prisma.user.upsert({
       where: { email: user.email },
       update: { ...user, passwordHash },
-      create: { ...user, passwordHash: passwordHash! },
+      create: { ...user, passwordHash },
     });
     if (saved.role === Role.DESIGNER) {
       // Empty update: seeding again must not reset a designer's state.
@@ -46,7 +48,11 @@ try {
       });
     }
   }
-  console.log(`Seeded ${users.length} users`);
+  for (const product of PRODUCTS) {
+    // Empty update: prices the admin changed are kept.
+    await prisma.product.upsert({ where: { id: product.id }, update: {}, create: product });
+  }
+  console.log(`Seeded ${users.length} users and ${PRODUCTS.length} products`);
 } finally {
   await prisma.$disconnect();
 }

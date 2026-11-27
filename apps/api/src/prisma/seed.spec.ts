@@ -32,4 +32,16 @@ describe('seeded users', () => {
     });
     expect(profiles).toBe(2);
   });
+
+  it('has a product with prices for each shirt type', async () => {
+    const products = await prisma.product.findMany({
+      where: { id: { in: ['printed-shirt', 'football-shirt', 'volleyball-shirt'] } },
+    });
+    expect(products.map((product) => product.shirtType).sort()).toEqual([
+      'FOOTBALL',
+      'PRINTED',
+      'VOLLEYBALL',
+    ]);
+    expect(products.every((product) => product.basePrice > 0)).toBe(true);
+  });
 });
