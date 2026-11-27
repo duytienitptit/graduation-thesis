@@ -59,6 +59,7 @@ export class TasksService {
     });
     if (!version) throw new NotFoundException('An AI image is needed first');
 
+    const now = this.clock.now();
     const task = await this.prisma.$transaction(async (tx) => {
       const active = await tx.aiJob.count({
         where: { sessionId, status: { in: ['QUEUED', 'RUNNING'] } },
@@ -77,7 +78,8 @@ export class TasksService {
           customerId: customer.id,
           requirement: requirement.trim(),
           referenceVersionId: versionId,
-          createdAt: this.clock.now(),
+          createdAt: now,
+          queuedAt: now,
         },
       });
     });
@@ -95,6 +97,7 @@ export class TasksService {
     if (!session) throw new NotFoundException();
     if (session.customerId !== customer.id) throw new ForbiddenException();
 
+    const now = this.clock.now();
     const task = await this.prisma.$transaction(async (tx) => {
       await lockSession(tx, sessionId);
       const current = await tx.designSession.findUniqueOrThrow({ where: { id: sessionId } });
@@ -124,7 +127,8 @@ export class TasksService {
           requirement: requirement.trim(),
           referenceVersionId: front.versionId!,
           targetViewId: viewId,
-          createdAt: this.clock.now(),
+          createdAt: now,
+          queuedAt: now,
         },
       });
     });
@@ -133,7 +137,7 @@ export class TasksService {
     return task;
   }
 
-  /** Only after 48 hours untaken; once taken, cancelling belongs to the manager. */
+  /** Only after 48 hours untaken in the queue; once taken, cancelling belongs to an admin. */
   async cancel(customer: AuthUser, taskId: string) {
     const task = await this.access.openAs(customer, taskId, 'CUSTOMER');
     const now = this.clock.now();
@@ -143,7 +147,7 @@ export class TasksService {
         where: {
           id: taskId,
           status: 'WAITING',
-          createdAt: { lte: new Date(now.getTime() - CANCEL_AFTER_MS) },
+          queuedAt: { lte: new Date(now.getTime() - CANCEL_AFTER_MS) },
         },
         data: { status: 'CANCELLED', cancelledAt: now },
       });
@@ -190,7 +194,7 @@ export class TasksService {
    * A whole-shirt task gives the session back to AI editing, where a new task can also
    * be made. A view task never moved the session, which stays at the views step.
    */
-  private async reopenSession(
+  async reopenSession(
     tx: Prisma.TransactionClient,
     task: { sessionId: string; targetViewId: string | null },
   ) {
@@ -309,8 +313,9 @@ export class TasksService {
             ? 'no-free-designer'
             : null,
       noTakerNotice: waiting && task.noTakerNoticeAt !== null,
-      cancellableAt: new Date(task.createdAt.getTime() + CANCEL_AFTER_MS),
+      cancellableAt: new Date(task.queuedAt.getTime() + CANCEL_AFTER_MS),
       closeReason: task.closeReason,
+      cancelReason: task.cancelReason,
     };
   }
 }

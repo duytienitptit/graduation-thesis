@@ -76,6 +76,7 @@ export class TaskDetailsService {
       closedAt: task.closedAt,
       cancelledAt: task.cancelledAt,
       closeReason: task.closeReason,
+      cancelReason: task.cancelReason,
       silenceAlertAt: task.silenceAlertAt,
       targetView: task.targetView
         ? { type: task.targetView.type, label: viewLabel(task.targetView) }

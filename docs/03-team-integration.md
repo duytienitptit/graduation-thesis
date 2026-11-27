@@ -177,7 +177,7 @@ Connected 2026-11-27 (plan step 10.5), ported from `FaxTech-1/backend/src/api.co
 - `GET /admin/logs`: the audit log (`AuditLog`) of admins' changes: `USER_CREATED`, `USER_UPDATED`, `PRODUCT_CREATED`, `PRODUCT_UPDATED`, `TICKET_ANSWERED`, each written in the same transaction as the change. Orders keep their own history in `OrderEvent`; there is no separate log of AI and Telegram calls, since `AiJob` holds AI errors.
 - Support: `POST /tickets` (any logged-in user; `subject` 3 to 150 characters, `body` 5 to 5000), `GET /tickets` (admins all, with the sender; others their own), `PATCH /tickets/:id` (admin; `{ status: OPEN | RESOLVED, response }`).
 - Designers (phase 9): `GET /admin/designers` lists each designer with `state`, `active`, `telegramLinked`, `currentTasks`, `doneCount` and `closedCount`. `PATCH /admin/designers/:userId/state` with `{ state: FREE | PAUSED }`; refused while the designer holds a task (`designer-has-task`) or, for `FREE`, when the account is switched off (`account-off`).
-- Task tools for admins (task list, cancel, return to queue) and the figures are the rest of phase 9.
+- Tasks (phase 9): `GET /admin/tasks` with `?status=`, `?slow=true` (nobody took it within 2 working hours, or the designer went silent) and `?page=`. `POST /admin/tasks/:id/requeue` with `{ reason }` returns a taken task to the queue (same task, chat kept, "Agree", final and back content cleared, designer Free, the customer's 48 hours start again from `queuedAt`; `not-assigned` otherwise). `POST /admin/tasks/:id/cancel` with `{ reason }` cancels a waiting or taken task like a customer cancel, with `cancelReason` shown to the customer (`not-open` once ended).
 
 ### 4.6 Person 1: dashboard figures
 

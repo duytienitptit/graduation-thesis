@@ -360,6 +360,9 @@ model Task {
   designerId         String?
   designer           DesignerProfile? @relation(fields: [designerId], references: [id])
   createdAt          DateTime         @default(now())
+  /// When the task last entered the queue: at creation, or when an admin returned it.
+  /// The customer's 48-hour cancel counts from here.
+  queuedAt           DateTime         @default(now())
   assignedAt         DateTime?
   /// The sample the customer agreed to. A newer sample clears it.
   agreedVersionId    String?
@@ -385,6 +388,8 @@ model Task {
   cancelledAt        DateTime?
   closedAt           DateTime?
   closeReason        String?
+  /// Set when an admin cancels; the customer sees it.
+  cancelReason       String?
 
   notices  TaskNotice[]
   messages TaskMessage[]

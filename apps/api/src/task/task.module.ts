@@ -12,6 +12,8 @@ import {
 import { DesignersAdminController } from './designers-admin.controller.js';
 import { DesignersAdminService } from './designers-admin.service.js';
 import { DesignersController } from './designers.controller.js';
+import { TasksAdminController } from './tasks-admin.controller.js';
+import { TasksAdminService } from './tasks-admin.service.js';
 import { DesignersService } from './designers.service.js';
 import { TaskAccessService } from './task-access.service.js';
 import { TaskChecksService } from './task-checks.service.js';
@@ -28,9 +30,15 @@ import { TasksService } from './tasks.service.js';
     FilesModule,
     RealtimeModule,
   ],
-  controllers: [DesignersController, DesignersAdminController, TasksController],
+  controllers: [
+    DesignersController,
+    DesignersAdminController,
+    TasksController,
+    TasksAdminController,
+  ],
   providers: [
     DesignersAdminService,
+    TasksAdminService,
     DesignersService,
     TaskAccessService,
     TaskChecksService,

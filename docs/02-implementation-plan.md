@@ -229,9 +229,11 @@ Steps (the owner reviews each one before the next):
 - ✅ 9.1 Designers for admins: the list with state, Telegram link, current task and finished count; Free and Paused
 
   Done 2026-11-27. `GET /admin/designers` and `PATCH /admin/designers/:userId/state` (`FREE` or `PAUSED`) in `apps/api/src/task/designers-admin.*`. Refused while the designer holds a task, checked by the tasks themselves as well as the Busy state (`designer-has-task`), and freeing a switched-off account is refused (`account-off`). Freeing runs the dispatch at once, and each change goes into the audit log (`DESIGNER_STATE`).
-- ⬜ 9.2 Tasks for admins: the list by status, with the slow signals and ages
-- ⬜ 9.3 Return a taken task to the queue
-- ⬜ 9.4 An admin cancels a task with a reason
+- ✅ 9.2 Tasks for admins: the list by status, with the slow signals and ages
+- ✅ 9.3 Return a taken task to the queue
+- ✅ 9.4 An admin cancels a task with a reason
+
+  9.2 to 9.4 done 2026-11-27 in `apps/api/src/task/tasks-admin.*`. `GET /admin/tasks?status=&slow=true&page=`; `POST /admin/tasks/:id/requeue` and `POST /admin/tasks/:id/cancel` with `{ reason }`. A new `Task.queuedAt` (filled from `createdAt` for old tasks) restarts the customer's 48-hour cancel on a return; the task's Telegram notices are deleted so free designers hear about it again today; an admin's chat line tells the customer and the next designer why. A new `Task.cancelReason` reaches the customer through the task's summary and details. Both actions are audited (`TASK_REQUEUED`, `TASK_CANCELLED`). The returned designer goes Free unless Paused, and may be offered the task again; an admin who wants otherwise pauses them first.
 - ⬜ 9.5 Figures: per designer, and per day for tasks and AI images
 - ⬜ 9.6 The integration guide and the whole-path test cover the admin's task tools
 
