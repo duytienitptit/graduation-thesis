@@ -311,6 +311,7 @@ describe('orders', () => {
       expect(printed).toEqual({
         id,
         status: 'HANDED_OFF',
+        revision: 5,
         handoffNote: 'In gấp trước thứ Sáu',
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
@@ -322,7 +323,8 @@ describe('orders', () => {
       });
 
       await act(admin, id, { action: 'RECEIVE', note: 'Đã nhận', revision: 5 }).expect(403);
-      await act(production, id, { action: 'RECEIVE', note: 'Xưởng đã nhận', revision: 5 }).expect(200);
+      // The workshop receives with the revision its own view gives.
+      await act(production, id, { action: 'RECEIVE', note: 'Xưởng đã nhận', revision: printed.revision }).expect(200);
 
       const history = (await get(admin, `/orders/${id}`).expect(200)).body.events;
       expect(history.map((event: { action: string }) => event.action)).toEqual([

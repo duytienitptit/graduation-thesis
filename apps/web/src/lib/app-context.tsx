@@ -27,7 +27,10 @@ export function useApp() {
 
 /** Where each role starts after logging in. */
 export function homeFor(role: Role) {
-  return role === 'DESIGNER' ? '/designer' : '/';
+  if (role === 'DESIGNER') return '/designer';
+  if (role === 'ADMIN') return '/admin';
+  if (role === 'PRODUCTION') return '/workshop';
+  return '/';
 }
 
 export function AppProvider({

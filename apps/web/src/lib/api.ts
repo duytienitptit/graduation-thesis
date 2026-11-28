@@ -47,7 +47,7 @@ export class ApiError extends Error {
 export const apiUrl = API_URL;
 
 /** The login lives in an httpOnly cookie that the API sets; the page never sees the token. */
-async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
     credentials: 'include',

@@ -1,0 +1,286 @@
+import { api, Order, OrderEventAction, OrderStatus, Quote, Role, TaskStatus } from '@/lib/api';
+
+const send = <T>(path: string, method: string, body: unknown) =>
+  api<T>(path, { method, body: JSON.stringify(body) });
+
+const page = (n: number) => (n > 1 ? `page=${n}` : '');
+
+/* Orders, for admins and the workshop. */
+
+export type OrderActionName = 'CALLBACK' | 'ADJUST' | 'CANCEL' | 'CONFIRM' | 'HANDOFF' | 'RECEIVE';
+
+export const ACTION_LABELS: Record<OrderActionName, string> = {
+  CALLBACK: 'Hẹn gọi lại',
+  ADJUST: 'Điều chỉnh đơn',
+  CONFIRM: 'Xác nhận đơn',
+  CANCEL: 'Hủy đơn',
+  HANDOFF: 'Bàn giao xưởng',
+  RECEIVE: 'Xưởng đã nhận',
+};
+
+/** The actions each status allows, as the API's rules. */
+export function actionsFor(role: Role, status: OrderStatus): OrderActionName[] {
+  if (role === 'PRODUCTION') return status === 'HANDED_OFF' ? ['RECEIVE'] : [];
+  if (role !== 'ADMIN') return [];
+  if (['WAITING_CONTACT', 'CALLBACK', 'NEGOTIATING'].includes(status)) {
+    return ['CALLBACK', 'ADJUST', 'CONFIRM', 'CANCEL'];
+  }
+  return status === 'CONFIRMED' ? ['HANDOFF', 'CANCEL'] : [];
+}
+
+/** An admin sees everything; the workshop sees what to print, without price or contact. */
+export interface DeskOrder {
+  id: string;
+  status: OrderStatus;
+  revision?: number;
+  confirmedRevision?: number | null;
+  phone?: string;
+  contactName?: string;
+  note?: string;
+  nextContactAt?: string | null;
+  handoffNote: string | null;
+  snapshot: Omit<Order['snapshot'], 'quote' | 'priceSource'> & {
+    quote?: Quote | null;
+    priceSource?: Order['snapshot']['priceSource'];
+  };
+  originalSnapshot?: Order['snapshot'];
+  customer?: { id: string; name: string; email: string };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface DeskOrderDetail extends DeskOrder {
+  events?: {
+    id: string;
+    action: OrderEventAction;
+    note?: string;
+    actor?: { name: string; role: Role };
+    createdAt: string;
+  }[];
+  design: {
+    lockedAt: string;
+    source?: 'AI' | 'DESIGNER';
+    answers: Record<string, string | string[]>;
+    views: { type: string; description: string | null; imageUrl: string }[];
+  };
+}
+
+export const listDeskOrders = (n: number) => api<DeskOrder[]>(`/orders?${page(n)}`);
+export const getDeskOrder = (id: string) => api<DeskOrderDetail>(`/orders/${id}`);
+export const actOnOrder = (id: string, body: Record<string, unknown>) =>
+  send<DeskOrder>(`/orders/${id}/actions`, 'POST', body);
+
+/* Figures. */
+
+export interface Stats {
+  users: number;
+  designers: number;
+  freeDesigners: number;
+  designSessions: number;
+  aiJobs: number;
+  failedAiJobs: number;
+  waitingTasks: number;
+  activeTasks: number;
+  slowTasks: number;
+  orders: number;
+  confirmedOrders: number;
+  revenue: number;
+}
+
+export interface DayFigures {
+  day: string;
+  tasksCreated: number;
+  tasksDone: number;
+  tasksClosed: number;
+  tasksCancelled: number;
+  aiImages: number;
+  aiFailed: number;
+  aiCostUsd: number;
+  ordersCreated: number;
+  ordersConfirmed: number;
+}
+
+export interface DesignerFigures {
+  userId: string;
+  name: string;
+  state: DesignerState;
+  taken: number;
+  done: number;
+  closed: number;
+  returned: number;
+  avgTakeMinutes: number | null;
+  avgWorkHours: number | null;
+}
+
+const range = (from?: string, to?: string) =>
+  new URLSearchParams({ ...(from ? { from } : {}), ...(to ? { to } : {}) }).toString();
+
+export const getStats = () => api<Stats>('/admin/stats');
+export const getDaily = (from?: string, to?: string) =>
+  api<{ from: string; to: string; days: DayFigures[] }>(`/admin/stats/daily?${range(from, to)}`);
+export const getDesignerFigures = (from?: string, to?: string) =>
+  api<{ from: string; to: string; designers: DesignerFigures[] }>(
+    `/admin/stats/designers?${range(from, to)}`,
+  );
+
+/* Designers and tasks. */
+
+export type DesignerState = 'FREE' | 'BUSY' | 'PAUSED';
+
+export const DESIGNER_STATE_LABELS: Record<DesignerState, string> = {
+  FREE: 'Rảnh',
+  BUSY: 'Bận',
+  PAUSED: 'Tạm dừng',
+};
+
+export interface AdminDesigner {
+  userId: string;
+  name: string;
+  email: string;
+  active: boolean;
+  state: DesignerState;
+  telegramLinked: boolean;
+  telegramUsername: string | null;
+  currentTasks: { id: string; requirement: string }[];
+  doneCount: number;
+  closedCount: number;
+}
+
+export const listDesigners = () => api<AdminDesigner[]>('/admin/designers');
+export const setDesignerState = (userId: string, state: 'FREE' | 'PAUSED') =>
+  send<AdminDesigner>(`/admin/designers/${userId}/state`, 'PATCH', { state });
+
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  WAITING: 'Đang chờ',
+  ASSIGNED: 'Đang làm',
+  DONE: 'Xong',
+  CLOSED: 'Designer đã đóng',
+  CANCELLED: 'Đã hủy',
+};
+
+export interface AdminTask {
+  id: string;
+  status: TaskStatus;
+  requirement: string;
+  productName: string | null;
+  targetView: string | null;
+  customer: { id: string; name: string };
+  designer: { userId: string; name: string } | null;
+  createdAt: string;
+  queuedAt: string;
+  assignedAt: string | null;
+  slow: boolean;
+  closeReason: string | null;
+  cancelReason: string | null;
+}
+
+export const listAdminTasks = (filter: { status?: string; slow?: boolean }, n: number) =>
+  api<AdminTask[]>(
+    `/admin/tasks?${new URLSearchParams({
+      ...(filter.status ? { status: filter.status } : {}),
+      ...(filter.slow ? { slow: 'true' } : {}),
+      ...(n > 1 ? { page: String(n) } : {}),
+    })}`,
+  );
+export const requeueTask = (id: string, reason: string) =>
+  send<AdminTask>(`/admin/tasks/${id}/requeue`, 'POST', { reason });
+export const cancelAdminTask = (id: string, reason: string) =>
+  send<AdminTask>(`/admin/tasks/${id}/cancel`, 'POST', { reason });
+
+/* Accounts. */
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  active: boolean;
+  createdAt: string;
+  designer: { state: DesignerState; telegramLinked: boolean; telegramUsername: string | null } | null;
+}
+
+export const listUsers = (n: number) => api<AdminUser[]>(`/admin/users?${page(n)}`);
+export const createUser = (body: { name: string; email: string; password: string; role: Role }) =>
+  send<AdminUser>('/admin/users', 'POST', body);
+export const updateUser = (
+  id: string,
+  body: { name: string; role: Role; active: boolean; unlinkTelegram?: boolean },
+) => send<AdminUser>(`/admin/users/${id}`, 'PATCH', body);
+
+/* Products. */
+
+export type ShirtType = 'PRINTED' | 'FOOTBALL' | 'VOLLEYBALL';
+
+export interface PricedOption {
+  id: string;
+  name: string;
+  price: number;
+  hex?: string;
+}
+
+export interface AdminProduct {
+  id: string;
+  name: string;
+  shirtType: ShirtType;
+  description: string;
+  basePrice: number;
+  colours: (PricedOption & { hex: string })[];
+  materials: PricedOption[];
+  sizes: PricedOption[];
+  discounts: { minQuantity: number; percent: number }[];
+  active: boolean;
+}
+
+export type ProductInput = Omit<AdminProduct, 'id'>;
+
+export const listAdminProducts = () => api<AdminProduct[]>('/admin/products');
+export const createProduct = (body: ProductInput) => send<AdminProduct>('/admin/products', 'POST', body);
+export const updateProduct = (id: string, body: ProductInput) =>
+  send<AdminProduct>(`/admin/products/${id}`, 'PATCH', body);
+
+/* Logs and AI jobs. */
+
+export interface AuditRow {
+  id: string;
+  action: string;
+  entityId: string;
+  data: unknown;
+  actor: { id: string; name: string; email: string };
+  createdAt: string;
+}
+
+export interface AiJobRow {
+  id: string;
+  sessionId: string;
+  customer: { id: string; name: string; email: string };
+  kind: 'CREATE' | 'EDIT' | 'VIEW';
+  status: 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
+  model: string | null;
+  error: string | null;
+  costUsd: number | null;
+  durationMs: number | null;
+  attempts: number;
+  createdAt: string;
+}
+
+export const listLogs = (n: number) => api<AuditRow[]>(`/admin/logs?${page(n)}`);
+export const listAiJobs = (n: number) => api<AiJobRow[]>(`/admin/ai-jobs?${page(n)}`);
+
+/* Support. */
+
+export interface Ticket {
+  id: string;
+  subject: string;
+  body: string;
+  status: 'OPEN' | 'RESOLVED';
+  response: string | null;
+  createdAt: string;
+  updatedAt: string;
+  user?: { id: string; name: string; email: string; role: Role };
+}
+
+export const listTickets = (n: number) => api<Ticket[]>(`/tickets?${page(n)}`);
+export const createTicket = (subject: string, body: string) =>
+  send<Ticket>('/tickets', 'POST', { subject, body });
+export const answerTicket = (id: string, status: 'OPEN' | 'RESOLVED', response: string) =>
+  send<Ticket>(`/tickets/${id}`, 'PATCH', { status, response });

@@ -18,6 +18,8 @@ describe('the whole path', () => {
   let prisma: PrismaService;
   const email = `${crypto.randomUUID()}@flow.test`;
   const emails = [email];
+  /** The seeded admin acts in these tests, so its audit rows are removed by entity. */
+  const taskIds: string[] = [];
   const mine = { endsWith: '@flow.test' };
 
   const server = () => app.getHttpServer();
@@ -58,7 +60,9 @@ describe('the whole path', () => {
     await prisma.taskMessage.deleteMany({ where: { task: customer } });
     await prisma.taskNotice.deleteMany({ where: { task: customer } });
     await prisma.task.deleteMany({ where: customer });
-    await prisma.auditLog.deleteMany({ where: { actor: { email: mine } } });
+    await prisma.auditLog.deleteMany({
+      where: { OR: [{ actor: { email: mine } }, { entityId: { in: taskIds } }] },
+    });
     await prisma.order.deleteMany({ where: customer });
     await prisma.lockedProduct.deleteMany({ where: session });
     await prisma.aiJob.deleteMany({ where: customer });
@@ -219,6 +223,7 @@ describe('the whole path', () => {
         .send({ versionId, requirement: 'Thêm sọc đỏ trắng' })
         .expect(201)
     ).body;
+    taskIds.push(task.id);
 
     // A designer takes it and goes silent; the admin returns it to the queue.
     const silent = await designer();

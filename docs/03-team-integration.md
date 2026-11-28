@@ -164,7 +164,7 @@ Connected 2026-11-27 (plan step 10.4), ported from `FaxTech-1/backend/src/orders
 | `RECEIVE` | Production | handed off | `RECEIVED` | |
 
 - `revision` must be the order's current one (`stale-revision`, 409), so two admins never overwrite each other. Every step goes into `OrderEvent` with its note and changes.
-- `GET /orders?page=` (50 a page, newest first) and `GET /orders/:id`: customers see their own, admins all, production only handed-off and received orders. The detail adds `events` and `design` (the locked product format above). Production gets what to print: specs, quantity, handoff note and `design`, without the price, the customer's contact or the history. The customer's history shows actions and times, not the admins' notes.
+- `GET /orders?page=` (50 a page, newest first) and `GET /orders/:id`: customers see their own, admins all, production only handed-off and received orders. The detail adds `events` and `design` (the locked product format above). Production gets what to print: specs, quantity, handoff note, `revision` (needed to receive) and `design`, without the price, the customer's contact or the history. The customer's history shows actions and times, not the admins' notes.
 
 ### 4.5b Person 1: admin and support
 

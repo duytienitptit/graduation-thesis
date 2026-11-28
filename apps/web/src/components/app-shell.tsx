@@ -10,31 +10,52 @@ import {
   Palette,
   Settings2,
   ShoppingBag,
+  LifeBuoy,
+  LayoutDashboard,
+  ClipboardList,
+  Users,
+  ScrollText,
+  Printer,
   Sparkles,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { AuthForm } from '@/components/auth-form';
 import { Modal } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { ROLE_LABELS, Role } from '@/lib/api';
-import { AppProvider, useApp } from '@/lib/app-context';
+import { AppProvider, homeFor, useApp } from '@/lib/app-context';
 
 type NavItem = { href: string; label: string; icon: typeof Sparkles; also?: string[] };
 
-// Only screens that exist; admin, support and account come in plan step 10.8.
 const NAV: Record<Role | 'GUEST', NavItem[]> = {
   GUEST: [{ href: '/', label: 'Tạo sản phẩm', icon: Sparkles }],
   CUSTOMER: [
     { href: '/', label: 'Tạo sản phẩm', icon: Sparkles },
     { href: '/designs', label: 'Thiết kế của tôi', icon: Palette, also: ['/design/'] },
     { href: '/orders', label: 'Đơn hàng của tôi', icon: ShoppingBag },
+    { href: '/support', label: 'Hỗ trợ', icon: LifeBuoy },
   ],
-  DESIGNER: [{ href: '/designer', label: 'Không gian thiết kế', icon: Palette }],
-  ADMIN: [{ href: '/', label: 'Danh mục sản phẩm', icon: Package }],
-  PRODUCTION: [{ href: '/', label: 'Danh mục sản phẩm', icon: Package }],
+  DESIGNER: [
+    { href: '/designer', label: 'Không gian thiết kế', icon: Palette },
+    { href: '/support', label: 'Hỗ trợ', icon: LifeBuoy },
+  ],
+  ADMIN: [
+    { href: '/admin', label: 'Tổng quan', icon: LayoutDashboard },
+    { href: '/admin/orders', label: 'Đơn hàng', icon: ShoppingBag },
+    { href: '/admin/tasks', label: 'Task designer', icon: ClipboardList },
+    { href: '/admin/designers', label: 'Designer', icon: Palette },
+    { href: '/admin/users', label: 'Tài khoản', icon: Users },
+    { href: '/admin/products', label: 'Sản phẩm & giá', icon: Package },
+    { href: '/admin/logs', label: 'Nhật kí', icon: ScrollText },
+    { href: '/admin/support', label: 'Hỗ trợ', icon: LifeBuoy },
+  ],
+  PRODUCTION: [
+    { href: '/workshop', label: 'Đơn cần in', icon: Printer },
+    { href: '/support', label: 'Hỗ trợ', icon: LifeBuoy },
+  ],
 };
 
 const isActive = (item: NavItem, path: string) =>
@@ -78,7 +99,10 @@ function Frame({ children }: { children: React.ReactNode }) {
   const { user, ready, error, logout, askLogin } = useApp();
   const [menu, setMenu] = useState(false);
   const nav = NAV[user?.role ?? 'GUEST'];
-  const current = nav.find((item) => isActive(item, pathname));
+  // The most specific match, so /admin/orders is not also Tổng quan (/admin).
+  const current = nav
+    .filter((item) => isActive(item, pathname))
+    .sort((a, b) => b.href.length - a.href.length)[0];
   // The login page has its own form; a second login button there would only confuse.
   const onLoginPage = pathname === '/login';
 
@@ -103,7 +127,7 @@ function Frame({ children }: { children: React.ReactNode }) {
             <Link
               key={item.href}
               href={item.href}
-              className={`sidebar-link ${isActive(item, pathname) ? 'active' : ''}`}
+              className={`sidebar-link ${item === current ? 'active' : ''}`}
             >
               <item.icon size={19} />
               {item.label}
@@ -196,12 +220,15 @@ function Frame({ children }: { children: React.ReactNode }) {
 
 function LoginDialog({ close }: { close: () => void }) {
   const { setUser } = useApp();
+  const router = useRouter();
   return (
     <Modal title="Chào mừng bạn" close={close}>
       <AuthForm
         onDone={(user) => {
           setUser(user);
           close();
+          // Customers stay where they were; staff go to their own area.
+          if (user.role !== 'CUSTOMER') router.push(homeFor(user.role));
         }}
       />
     </Modal>

@@ -259,6 +259,8 @@ export class OrdersService {
       return {
         id: order.id,
         status: order.status,
+        // Needed to receive the order, which checks the revision like every action.
+        revision: order.revision,
         handoffNote: order.handoffNote,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
