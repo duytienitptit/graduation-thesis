@@ -128,7 +128,6 @@ test('a task goes from the customer through a designer to a locked product', asy
   request,
 }) => {
   const customerToken = await tokenFor(request, CUSTOMER.email);
-  const designerToken = await tokenFor(request, DESIGNER.email);
   const sessionId = await sessionWithImage(request, customerToken);
 
   const customer = await open(browser, CUSTOMER);
@@ -148,14 +147,14 @@ test('a task goes from the customer through a designer to a locked product', asy
       headers: auth(customerToken),
     });
     const { task } = await workspace.json();
-    // Stands in for the Telegram button, which a browser cannot press.
-    const claimed = await request.post(`${API}/tasks/${task.id}/dev-claim`, {
-      headers: auth(designerToken),
+    // The task appears in the waiting list without a reload; taking it opens it.
+    const waiting = designer.getByTestId('waiting-tasks').getByRole('listitem').filter({
+      hasText: 'Làm con mèo dễ thương hơn',
     });
-    expect(claimed.ok()).toBe(true);
+    await waiting.getByRole('button', { name: 'Nhận task' }).click();
+    await expect(designer).toHaveURL(new RegExp(`/designer/tasks/${task.id}$`));
 
     await expect(customer.getByText('Đã có designer nhận')).toBeVisible();
-    await designer.getByTestId('current-task').getByRole('link').click();
     await expect(designer.getByTestId('task-requirement')).toHaveText('Làm con mèo dễ thương hơn');
     await expect(designer.getByText('Một con mèo đội mũ')).toBeVisible();
     await expect(designer.getByAltText('Ảnh AI khách gửi')).toBeVisible();

@@ -221,7 +221,8 @@ Tasks and chat:
 - `POST /tasks/:id/messages`: the task's customer or designer
 - `POST /tasks/:id/samples`, `/final`, `/done`, `/close` (designer)
 - `POST /tasks/:id/agree`, `/cancel` (customer)
-- `GET /designers/me`, `GET /designers/me/tasks`, `POST /designers/me/telegram-link` (designer)
+- `GET /designers/me`, `GET /designers/me/tasks` (current, `waiting` and past tasks), `POST /designers/me/telegram-link` (designer)
+- `POST /tasks/:id/take` (designer): takes a waiting task from the web, under the Telegram button's rule; 409 `already-taken` or `designer-busy`. Every designer gets the Socket.IO event `design.queue` when the waiting list may have changed.
 
 Files stand-in: `POST /files/upload-url`, `POST /files/:id/complete`, `GET /files/:id/download-url`. Catalog (public): `GET /catalog/products`, `GET /catalog/products/:id`, `POST /catalog/quote`.
 

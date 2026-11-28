@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { ErrorNote } from '@/components/error-note';
@@ -13,6 +14,8 @@ import {
   DesignerTaskRow,
   getDesignerMe,
   getDesignerTasks,
+  takeTask,
+  WaitingTaskRow,
 } from '@/lib/api';
 import { useUser } from '@/lib/use-user';
 
@@ -58,8 +61,62 @@ function TaskRow({ task }: { task: DesignerTaskRow }) {
   );
 }
 
+const since = (iso: string) =>
+  new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    hour: '2-digit',
+    minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+  }).format(new Date(iso));
+
+const TAKE_ERRORS: Record<string, string> = {
+  'already-taken': 'Task này vừa có designer khác nhận.',
+  'designer-busy': 'Bạn chỉ nhận được task khi đang Rảnh. Hãy làm xong task hiện tại trước.',
+};
+
+function WaitingRow({
+  task,
+  canTake,
+  busy,
+  onTake,
+}: {
+  task: WaitingTaskRow;
+  canTake: boolean;
+  busy: boolean;
+  onTake: () => void;
+}) {
+  return (
+    <div className="flex gap-4 py-4">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={task.imageUrl}
+        alt={`Ảnh mẫu của ${task.productName}`}
+        className="size-24 shrink-0 rounded-md border border-mist object-cover"
+      />
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">
+          {task.productName}, {task.colourName.toLowerCase()}
+          {task.viewLabel && (
+            <span className="font-normal text-muted-foreground">, chỉ {task.viewLabel}</span>
+          )}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          Khách: {task.customerName} · chờ từ {since(task.queuedAt)}
+        </p>
+        <p className="mt-1 line-clamp-3 text-sm">{task.requirement}</p>
+      </div>
+      <Button className="shrink-0 self-center" disabled={!canTake || busy} onClick={onTake}>
+        Nhận task
+      </Button>
+    </div>
+  );
+}
+
 export default function DesignerPage() {
   const { user } = useUser();
+  const router = useRouter();
+  const [taking, setTaking] = useState<string | null>(null);
   const [me, setMe] = useState<DesignerSummary | null>(null);
   const [tasks, setTasks] = useState<Awaited<ReturnType<typeof getDesignerTasks>> | null>(null);
   const [linkUrl, setLinkUrl] = useState<string | null>(null);
@@ -83,11 +140,28 @@ export default function DesignerPage() {
     // A task taken on Telegram shows up here without a reload.
     const socket = io(apiUrl, { withCredentials: true });
     socket.on('design.task', load);
+    // A new task waits, or someone took one: the waiting list changes for everyone.
+    socket.on('design.queue', load);
     return () => {
       window.removeEventListener('focus', load);
       socket.disconnect();
     };
   }, [load, user]);
+
+  async function take(taskId: string) {
+    setTaking(taskId);
+    setError(null);
+    try {
+      await takeTask(taskId);
+      router.push(`/designer/tasks/${taskId}`);
+    } catch (e) {
+      const failure = e as ApiError;
+      setError((failure.code && TAKE_ERRORS[failure.code]) ?? failure.message);
+      load();
+    } finally {
+      setTaking(null);
+    }
+  }
 
   async function createLink() {
     setBusy(true);
@@ -126,8 +200,39 @@ export default function DesignerPage() {
                 <TaskRow task={tasks.current} />
               ) : (
                 <p className="mt-2 text-muted-foreground">
-                  Bạn chưa có task nào. Task mới được gửi qua Telegram.
+                  Bạn chưa có task nào. Nhận task đang chờ ở dưới, hoặc bấm Nhận trên Telegram.
                 </p>
+              )}
+            </section>
+
+            <section className="mt-8 border-t border-mist pt-6" data-testid="waiting-tasks">
+              <h2 className="font-semibold">
+                Task đang chờ{tasks?.waiting.length ? ` (${tasks.waiting.length})` : ''}
+              </h2>
+              {tasks?.waiting.length ? (
+                <>
+                  {me.state !== 'FREE' && (
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {me.state === 'BUSY'
+                        ? 'Bạn đang làm một task. Làm xong mới nhận được task mới.'
+                        : 'Bạn đang tạm dừng nên chưa nhận được task. Hãy báo quản lí nếu muốn làm lại.'}
+                    </p>
+                  )}
+                  <ul className="mt-2 divide-y divide-mist">
+                    {tasks.waiting.map((task) => (
+                      <li key={task.id}>
+                        <WaitingRow
+                          task={task}
+                          canTake={me.state === 'FREE'}
+                          busy={taking !== null}
+                          onTake={() => void take(task.id)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className="mt-2 text-muted-foreground">Chưa có task nào đang chờ.</p>
               )}
             </section>
 
@@ -135,12 +240,12 @@ export default function DesignerPage() {
               <h2 className="font-semibold">Telegram</h2>
               {me.telegramLinked ? (
                 <p className="mt-2 text-muted-foreground" data-testid="telegram-state">
-                  Đã liên kết{me.telegramUsername ? ` với @${me.telegramUsername}` : ''}. Bạn sẽ nhận
-                  task mới trên Telegram.
+                  Đã liên kết{me.telegramUsername ? ` với @${me.telegramUsername}` : ''}. Bạn sẽ được
+                  báo task mới trên Telegram và có thể nhận ngay ở đó.
                 </p>
               ) : (
                 <p className="mt-2 text-muted-foreground" data-testid="telegram-state">
-                  Liên kết Telegram để nhận task mới.
+                  Liên kết Telegram để được báo ngay khi có task mới.
                 </p>
               )}
 

@@ -9,6 +9,7 @@ import {
   Package,
   Palette,
   Settings2,
+  ShoppingBag,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -23,12 +24,13 @@ import { AppProvider, useApp } from '@/lib/app-context';
 
 type NavItem = { href: string; label: string; icon: typeof Sparkles; also?: string[] };
 
-// Only screens that exist; orders, admin, support and account come in plan step 10.8.
+// Only screens that exist; admin, support and account come in plan step 10.8.
 const NAV: Record<Role | 'GUEST', NavItem[]> = {
   GUEST: [{ href: '/', label: 'Tạo sản phẩm', icon: Sparkles }],
   CUSTOMER: [
     { href: '/', label: 'Tạo sản phẩm', icon: Sparkles },
     { href: '/designs', label: 'Thiết kế của tôi', icon: Palette, also: ['/design/'] },
+    { href: '/orders', label: 'Đơn hàng của tôi', icon: ShoppingBag },
   ],
   DESIGNER: [{ href: '/designer', label: 'Không gian thiết kế', icon: Palette }],
   ADMIN: [{ href: '/', label: 'Danh mục sản phẩm', icon: Package }],

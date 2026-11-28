@@ -8,6 +8,7 @@ import {
 import { Clock } from '../common/clock.js';
 import { isWorkingHours } from '../common/vietnam-time.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import { Role } from '../generated/prisma/enums.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
@@ -16,6 +17,8 @@ import { TaskDispatchService } from './task-dispatch.service.js';
 import { TaskNoticeSender } from './task-notice-sender.js';
 
 export const TASK_EVENT = 'design.task';
+/** Sent to every designer when the waiting list may have changed; the page reloads it. */
+export const TASK_QUEUE_EVENT = 'design.queue';
 export const CANCEL_AFTER_MS = 48 * 60 * 60 * 1000;
 export const OPEN_TASK_STATUSES = ['WAITING', 'ASSIGNED'] as const;
 
@@ -84,6 +87,7 @@ export class TasksService {
       });
     });
 
+    this.queueChanged();
     await this.dispatcher.dispatch();
     return task;
   }
@@ -133,6 +137,7 @@ export class TasksService {
       });
     });
 
+    this.queueChanged();
     await this.dispatcher.dispatch();
     return task;
   }
@@ -206,10 +211,11 @@ export class TasksService {
   }
 
   /**
-   * The first press wins. Both conditional updates run in one transaction, so the
-   * check and the assignment cannot be separated by another press.
+   * The first press wins, on Telegram or on the web. Both conditional updates run in one
+   * transaction, so the check and the assignment cannot be separated by another press.
+   * `fromWeb` also ends the taker's own Telegram message, whose button was not pressed.
    */
-  async claim(designerId: string, taskId: string): Promise<ClaimResult> {
+  async claim(designerId: string, taskId: string, fromWeb = false): Promise<ClaimResult> {
     let task;
     try {
       task = await this.prisma.$transaction(async (tx) => {
@@ -237,7 +243,7 @@ export class TasksService {
     }
 
     const others = await this.prisma.taskNotice.findMany({
-      where: { taskId, designerId: { not: designerId } },
+      where: { taskId, ...(fromWeb ? {} : { designerId: { not: designerId } }) },
       select: { id: true },
     });
     await this.sender.markTaken(task, others);
@@ -255,6 +261,12 @@ export class TasksService {
     const event = { sessionId: task.sessionId, taskId: task.id };
     this.realtime.emitToUser(task.customerId, TASK_EVENT, event);
     if (task.designer) this.realtime.emitToUser(task.designer.userId, TASK_EVENT, event);
+    // Taken, cancelled, closed or back in the queue: the waiting list may differ.
+    this.queueChanged();
+  }
+
+  queueChanged() {
+    this.realtime.emitToRole(Role.DESIGNER, TASK_QUEUE_EVENT, {});
   }
 
   /** A designer who becomes free receives every waiting task. */

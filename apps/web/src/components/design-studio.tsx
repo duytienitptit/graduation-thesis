@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { ErrorNote } from '@/components/error-note';
+import { OrderPanel } from '@/components/order-panel';
 import { ProductViews } from '@/components/product-views';
 import { TaskChatPanel } from '@/components/task-chat';
 import { TaskWaiting } from '@/components/task-waiting';
@@ -146,6 +147,9 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
           logoPosition={logoPosition}
           reload={reload}
         />
+        {workspace.status === 'LOCKED' && workspace.lockedProductId && (
+          <OrderPanel lockedProductId={workspace.lockedProductId} />
+        )}
         {workspace.task?.status === 'DONE' && (
           <details className="mt-10 border-t border-mist pt-4">
             <summary className="cursor-pointer font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">

@@ -277,8 +277,25 @@ export interface DesignerTaskRow {
   viewLabel: string | null;
 }
 
+export interface WaitingTaskRow {
+  id: string;
+  requirement: string;
+  productName: string;
+  colourName: string;
+  customerName: string;
+  viewLabel: string | null;
+  queuedAt: string;
+  imageUrl: string;
+}
+
 export const getDesignerTasks = () =>
-  api<{ current: DesignerTaskRow | null; past: DesignerTaskRow[] }>('/designers/me/tasks');
+  api<{ current: DesignerTaskRow | null; waiting: WaitingTaskRow[]; past: DesignerTaskRow[] }>(
+    '/designers/me/tasks',
+  );
+
+/** Same rule as the Telegram button: the task is still waiting and the designer is Free. */
+export const takeTask = (id: string) =>
+  api<{ ok: true; taskId: string }>(`/tasks/${id}/take`, { method: 'POST' });
 
 export interface TaskDetail {
   id: string;
@@ -425,3 +442,74 @@ export async function uploadChatFile(file: File) {
   }
   return upload(file, 'CHAT');
 }
+
+export type OrderStatus =
+  | 'WAITING_CONTACT'
+  | 'CALLBACK'
+  | 'NEGOTIATING'
+  | 'CONFIRMED'
+  | 'CANCELLED'
+  | 'HANDED_OFF'
+  | 'RECEIVED';
+
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  WAITING_CONTACT: 'Chờ cửa hàng gọi',
+  CALLBACK: 'Hẹn gọi lại',
+  NEGOTIATING: 'Đang trao đổi',
+  CONFIRMED: 'Đã xác nhận',
+  CANCELLED: 'Đã hủy',
+  HANDED_OFF: 'Đã chuyển xưởng in',
+  RECEIVED: 'Xưởng đang in',
+};
+
+export type OrderEventAction = 'CREATED' | 'CALLBACK' | 'ADJUST' | 'CANCEL' | 'CONFIRM' | 'HANDOFF' | 'RECEIVE';
+
+export const ORDER_EVENT_LABELS: Record<OrderEventAction, string> = {
+  CREATED: 'Bạn đã gửi đơn',
+  CALLBACK: 'Cửa hàng đã gọi và hẹn gọi lại',
+  ADJUST: 'Cửa hàng đã cập nhật đơn sau khi trao đổi',
+  CANCEL: 'Đơn đã bị hủy',
+  CONFIRM: 'Cửa hàng đã xác nhận đơn',
+  HANDOFF: 'Đơn đã được chuyển cho xưởng in',
+  RECEIVE: 'Xưởng đã nhận đơn',
+};
+
+export interface Order {
+  id: string;
+  lockedProductId: string;
+  status: OrderStatus;
+  phone: string;
+  contactName: string;
+  note: string;
+  nextContactAt: string | null;
+  snapshot: {
+    product: Option & { shirtType: string };
+    colour: Option & { hex: string };
+    material: Option;
+    size: string;
+    quantity: number;
+    quote: Quote | null;
+    priceSource: 'CATALOG' | 'SAVED' | 'NONE' | 'ADMIN';
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OrderDetail extends Order {
+  events: { id: string; action: OrderEventAction; createdAt: string }[];
+  design: {
+    sessionId: string;
+    views: { type: string; description: string | null; imageUrl: string }[];
+  };
+}
+
+export const listOrders = () => api<Order[]>('/orders');
+
+export const getOrder = (id: string) => api<OrderDetail>(`/orders/${id}`);
+
+export const createOrder = (body: {
+  lockedProductId: string;
+  phone: string;
+  contactName?: string;
+  note?: string;
+}) => api<Order>('/orders', { method: 'POST', body: JSON.stringify(body) });

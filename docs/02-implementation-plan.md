@@ -278,6 +278,10 @@ Steps (the owner reviews each one before the next):
 - ⏸ 10.8 Web: orders, admin, support and account screens
 
   Owner's choice (2026-11-27): the web screens (10.7, 10.8) wait; the backend comes first.
+
+  Pulled forward from 10.8 (2026-11-28, owner's feedback: a customer was stuck after locking): the customer's order screens. A locked design shows an order form (phone, contact name, note; no payment, the shop phones), then the order's status and what happens next. `/orders` lists the customer's orders and `/orders/[id]` shows one with its images and history; the sidebar links them. The admin and production order screens still wait.
+
+  Also 2026-11-28 (owner's choice): designers can take a waiting task on the web as well as on Telegram. The designer area lists the waiting tasks live, and `POST /tasks/:id/take` uses the same claim as the Telegram button.
 - 🟨 10.9 A Playwright path from choosing a shirt to the admin's confirm, docs updated, `FaxTech-1/` deleted
 
   Backend part done 2026-11-27: `apps/api/src/whole-path.spec.ts` takes one order through the API from sign-up, catalog and quote, answers, the AI image and views, lock and order, to the admin's confirm and handoff and the workshop's receipt. 332 API tests pass. `FaxTech-1/backend` and its build files are deleted; `FaxTech-1/front-end/src` stays, git-ignored, as the model for 10.8 (owner's choice). Left for when the web screens resume: the Playwright path and deleting `FaxTech-1/`.

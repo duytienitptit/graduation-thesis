@@ -40,8 +40,43 @@ export class TaskDetailsService {
     }));
     return {
       current: rows.find((row) => row.status === 'ASSIGNED') ?? null,
+      waiting: await this.waiting(),
       past: rows.filter((row) => row.status === 'DONE' || row.status === 'CLOSED'),
     };
+  }
+
+  /**
+   * Every task nobody has taken yet, oldest first, for taking on the web as well as on
+   * Telegram. Shown to every designer, also out of hours and while busy or paused; the
+   * take itself checks that the designer is Free.
+   */
+  private async waiting() {
+    const tasks = await this.prisma.task.findMany({
+      where: { status: 'WAITING' },
+      orderBy: { queuedAt: 'asc' },
+      take: 50,
+      include: {
+        session: true,
+        customer: { select: { name: true } },
+        targetView: true,
+        referenceVersion: { select: { fileId: true } },
+      },
+    });
+    return Promise.all(
+      tasks.map(async (task) => {
+        const specs = task.session.specSnapshot as unknown as SpecSnapshot;
+        return {
+          id: task.id,
+          requirement: task.requirement,
+          productName: specs.product.name,
+          colourName: specs.colour.name,
+          customerName: task.customer.name,
+          viewLabel: task.targetView ? viewLabel(task.targetView) : null,
+          queuedAt: task.queuedAt,
+          imageUrl: (await this.files.getLink(task.referenceVersion.fileId)).url,
+        };
+      }),
+    );
   }
 
   async detail(user: AuthUser, taskId: string) {

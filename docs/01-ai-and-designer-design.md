@@ -169,10 +169,11 @@ The wording is a draft that the project owner reviewed, removing the "other spor
 - While waiting for a designer, the customer cannot keep editing with AI in the same session, to avoid two branches running in parallel.
 
 ### 7.2 Taking a task
-- The designer presses "Take task" on Telegram. The system checks the task is still open **and** the designer is still free.
+- The designer presses "Take task" on Telegram, or "Nhận task" in the designer area's waiting list on the web (owner's choice, 2026-11-28). Both use the same rule: the system checks the task is still open **and** the designer is still free.
+- The web waiting list shows every untaken task, oldest first, with the reference image, to every designer, also out of hours. Only a Free designer can take one. The list updates live.
 - The first presser gets the task and switches to Busy.
 - Later pressers are rejected with a reason (already taken / you are busy).
-- The others' Telegram messages change to "already taken".
+- The others' Telegram messages change to "already taken". A task taken on the web also ends the taker's own Telegram message.
 - Check and assign must be **one atomic database operation**.
 - Each designer works on one task at a time.
 
@@ -244,7 +245,7 @@ The overview assigned `DesignVersion`, `AiJob` and `FinalDesign` to Person 2. Si
 - Next.js, TypeScript, Tailwind, shadcn/ui on the frontend; NestJS, TypeScript on the backend; PostgreSQL with Prisma; Redis with BullMQ; Socket.IO; Telegram Bot API; R2 or S3 through Person 2's file service.
 - One backend and one database shared by the team, but the shared project does not exist yet. This part is built first on its own with the same stack and connected later.
 - While building alone, login and the file service are stand-ins behind small interfaces, so Person 1's and Person 2's real versions can replace them. **[Claude's proposal]**
-- Designers use the designer area on the web to chat and send images. Telegram is for notifications and taking tasks.
+- Designers use the designer area on the web to chat and send images. Telegram is for notifications and taking tasks; tasks can also be taken on the web.
 
 ### Test before going deep
 Run a quick trial with Nano Banana, since results may change the API choice:
