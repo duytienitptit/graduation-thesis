@@ -1,6 +1,6 @@
 ---
 name: FaxTech
-description: Nike-disciplined athletic retail and print-operations design system for custom Vietnamese group shirts
+description: Disciplined athletic retail and print-operations design system for custom Vietnamese group shirts
 colors:
   primary: "oklch(0.178 0 0)"
   signal-rust: "oklch(0.525 0.195 31)"
@@ -124,7 +124,7 @@ components:
 
 **Creative North Star: "The Club Kit Launch Floor"**
 
-FaxTech presents custom Vietnamese group shirts with the visual clarity, image-first pacing, and typographic restraint of Nike's flagship apparel storefront (`nike.com/vn/men`). Seamless `#f2f2ee` (`studio-stone`) square garment plates, generous pure-white breathing space, and jet-black neo-grotesque typography keep real shirts — printed class tees, football kits, and volleyball jerseys — as the unmistakable hero on every screen.
+FaxTech presents custom Vietnamese group shirts with the visual clarity, image-first pacing, and typographic restraint of a flagship sportswear storefront. Seamless `#f2f2ee` (`studio-stone`) square garment plates, generous pure-white breathing space, and jet-black neo-grotesque typography keep real shirts — printed class tees, football kits, and volleyball jerseys — as the unmistakable hero on every screen.
 
 Persuade surfaces (`/` and `/gallery`) lead with edge-to-edge studio kit grids, one monumental condensed uppercase campaign lockup (`Anton`), calm `24px` sentence-case section titles (`Archivo` Medium `500`), 50/50 editorial feature pairs, and compact text-only pill buttons. Operate surfaces (`/design/[id]`, `/designer`, `/admin/*`, `/workshop/*`, `/login`) use the same crisp neo-grotesque `Archivo` hierarchy (`400` Regular / `500` Medium), `1px` hairlines, tabular VND numerals, and semantic status pills so group leaders and staff always see what happens next without visual noise.
 
@@ -166,7 +166,7 @@ Pure monochrome architectural chrome frames warm `#f2f2ee` studio-stone garment 
 **Display Font:** `Anton` (with `sans-serif` fallback, `vietnamese` + `latin` subsets)
 **Body & Headline Font:** `Archivo` (with `Helvetica, Arial, sans-serif` fallback, `vietnamese` + `latin` subsets)
 
-**Character:** `Anton` delivers the unmistakable solid-block punch of `Nike Futura ND` on the single hero campaign statement, while neo-grotesque `Archivo` (`500` Medium and `400` Regular) mirrors `Helvetica Now Display/Text` across calm sentence-case section titles, `16px` retail product captions, and dense staff tables.
+**Character:** `Anton` delivers an unmistakable solid-block, condensed campaign punch on the single hero campaign statement, while neo-grotesque `Archivo` (`500` Medium and `400` Regular) carries a neutral neo-grotesque voice across calm sentence-case section titles, `16px` retail product captions, and dense staff tables.
 
 ### Hierarchy
 - **Display** (`Anton 400`, `clamp(2.5rem, 5vw, 4.5rem)`, line-height `1.02` on desktop single line / `1.15` when stacked on mobile, uppercase): Storefront hero statement only.
@@ -207,7 +207,7 @@ Surfaces are flat at rest (`0` `box-shadow`), relying on `pure-white`, `utility-
 ## Shapes
 
 - **Compact Athletic Pills (`9999px` / `rounded-full`):** All buttons (`40px` height on desktop, `44px` minimum on mobile, text-only without decorative arrows on storefront CTAs), colour swatches, and status badges.
-- **Sharp Studio Plates (`0px`):** Storefront kit panels, product cards, 50/50 Featured tiles, and occasion cards use crisp `0px` corners just like Nike's editorial and product grids.
+- **Sharp Studio Plates (`0px`):** Storefront kit panels, product cards, 50/50 Featured tiles, and occasion cards use crisp `0px` corners like a sportswear retailer's editorial and product grids.
 - **Refined Operate Controls (`6px–12px`):** Form inputs (`6px–8px`), Operate panels/tables (`8px`), and modal dialogs (`12px`).
 
 ## Components

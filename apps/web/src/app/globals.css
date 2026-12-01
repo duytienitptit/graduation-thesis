@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 
 :root {
-  /* Core Surfaces (OKLCH) — Nike Monochrome Chrome + Seamless #F2F2EE Studio Stone */
+  /* Core Surfaces (OKLCH) — Monochrome Chrome + Seamless #F2F2EE Studio Stone */
   --background: oklch(1 0 0);
   --foreground: oklch(0.178 0 0);
   --surface-subtle: oklch(0.97 0 0);

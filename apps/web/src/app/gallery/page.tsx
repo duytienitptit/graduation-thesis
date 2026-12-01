@@ -280,7 +280,7 @@ export default function GalleryPage() {
           {shown?.length === 0 && (
             <EmptyState
               title="Chưa có mẫu nào hợp với bộ lọc này."
-              description="Thử chọn lại tất cả loại áo hoặc mọi dịp để xem đầy đủ 18 mẫu thiết kế có sẵn."
+              description={`Thử chọn lại tất cả loại áo hoặc mọi dịp để xem đầy đủ ${templates?.length ?? 0} mẫu thiết kế có sẵn.`}
               action={
                 <Button
                   variant="outline"

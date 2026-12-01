@@ -44,10 +44,28 @@ const OCCASION_CARDS = [
   },
 ] as const;
 
+type Discount = Product['discounts'][number];
+
+/** The quantity discounts, when every product shares the same ones; null otherwise. */
+function sharedDiscounts(products: Product[] | null): Discount[] | null {
+  if (!products?.length) return null;
+  const sorted = (product: Product) =>
+    [...product.discounts].sort((a, b) => a.minQuantity - b.minQuantity);
+  const first = sorted(products[0]);
+  const same = products.every((product) => JSON.stringify(sorted(product)) === JSON.stringify(first));
+  return same && first.length > 0 ? first : null;
+}
+
+/** "Giảm 5% từ 20 áo · 10% từ 50 áo", from the catalog so it follows the admin's prices. */
+const discountLine = (discounts: Discount[]) =>
+  discounts
+    .map((d, i) => `${i === 0 ? 'Giảm ' : ''}${d.percent}% từ ${d.minQuantity} áo`)
+    .join(' · ');
+
 const COMMITMENTS = [
   {
     title: '1. Báo giá tức thì',
-    body: 'Chọn màu vải, chất liệu, size và xem ngay mức giảm 5%–15% từ 20 áo.',
+    body: 'Chọn màu vải, chất liệu, size và số lượng để xem ngay giá dự kiến, đã trừ giảm giá theo số lượng nếu có.',
   },
   {
     title: '2. Duyệt đủ 3 góc',
@@ -58,8 +76,8 @@ const COMMITMENTS = [
     body: 'Không thanh toán online. Quản lí gọi chốt đơn rồi mới bàn giao xưởng.',
   },
   {
-    title: '4. Hủy trong 48 giờ',
-    body: 'Hỗ trợ đổi ý hoặc hủy yêu cầu đặt đơn trong vòng 48 giờ đầu tiên.',
+    title: '4. Không phải chờ mãi',
+    body: 'Nếu sau 48 giờ chưa có designer nào nhận việc, bạn có thể hủy yêu cầu thiết kế đó.',
   },
 ] as const;
 
@@ -76,6 +94,8 @@ export default function CatalogPage() {
       .catch((e: ApiError) => setError(e.message));
   }, []);
 
+  const discounts = sharedDiscounts(products);
+
   const openForType = (shirtType?: string) => {
     if (!user) {
       askLogin();
@@ -90,7 +110,7 @@ export default function CatalogPage() {
   return (
     <div>
       <div className="-mx-4 mb-4 bg-surface-subtle px-4 py-2.5 text-center text-xs text-foreground sm:-mx-10 sm:px-10">
-        <span>Ưu đãi theo nhóm: Giảm 5% từ 20 áo · 10% từ 50 áo · 15% từ 100 áo. </span>
+        {discounts && <span>Ưu đãi theo nhóm: {discountLine(discounts)}. </span>}
         <Link href="/gallery" className="font-medium underline underline-offset-4">
           Chưa biết chọn mẫu nào?
         </Link>

@@ -15,7 +15,7 @@ related_targets: ["src/components/app-shell.tsx","src/app/login/page.tsx"]
 
 ## Direction contract
 
-THESIS: Treat custom group-shirt ordering like a flagship Nike athletic apparel launch (`Nike Football & Club Kit Grid`), refusing both the SaaS split-column checklist hero and cluttered bordered e-commerce cards.
+THESIS: Treat custom group-shirt ordering like a flagship athletic apparel launch (`Football & Club Kit Grid`), refusing both the SaaS split-column checklist hero and cluttered bordered e-commerce cards.
 
 OWN-WORLD: Architectural pure white (`#ffffff`), seamless studio-stone garment plates (`#f2f2ee` / `oklch(0.96 0.005 102)`), and soft utility cloud (`#f5f5f5`) ruled by jet-black ink (`#111111`) and AA-compliant neo-grotesque gray (`#606063`); `Anton` (`400` block condensed uppercase) reserved strictly for the monumental campaign statement paired with `Archivo` (`400` Regular and `500` Medium) across navigation, sentence-case section titles, 4-line left-aligned `16px` product captions, and compact `9999px` pill CTAs, with zero kickers above headings.
 
@@ -23,6 +23,6 @@ STORY: A group leader immediately sees vibrant studio team kits across printed t
 
 FIRST VIEWPORT: Below a `36px` `#f5f5f5` utility bar, `60px` `#ffffff` horizontal customer header (`FAXTECH` left, `16px` `500` role links center, black pill `Đăng nhập` or user menu right), and centered group-discount strip (`Chưa biết chọn mẫu nào?`), a full-width 4-panel tight-seam (`6px` gutter) studio kit stage sits above a centered single-line `Anton` `MỘT ĐỘI. MỘT BẢN SẮC.` headline, one concise sentence, and compact `Chọn áo & báo giá` + `Xem thư viện mẫu` pills.
 
-FORM: Nike Football & Club Kit Grid (Lưới Thể Thao Sắc Nét), position 5 of 7 (reroll 1), seed:018ffcb1c016e75b.
+FORM: Football & Club Kit Grid (Lưới Thể Thao Sắc Nét), position 5 of 7 (reroll 1), seed:018ffcb1c016e75b.
 
 FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance

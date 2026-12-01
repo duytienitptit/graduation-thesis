@@ -283,7 +283,7 @@ function Frame({ children }: { children: React.ReactNode }) {
             <span aria-hidden="true" className="text-border-strong">
               |
             </span>
-            <span>Hủy trong 48 giờ</span>
+            <span>Gọi điện xác nhận trước khi in</span>
           </div>
           <span className="shrink-0 sm:hidden">Duyệt 3 góc · Không cọc online</span>
         </div>

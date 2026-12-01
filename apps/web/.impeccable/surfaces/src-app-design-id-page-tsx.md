@@ -24,7 +24,7 @@ related_targets:
 
 ## Direction contract
 
-THESIS: Replace bloated `72px` uppercase `Anton` `.overprint` headings, long unpaged question walls, cartoon icons, and banned `border-l-4` callouts with a calm, high-craft Nike Operate studio set entirely in sentence-case `Archivo` (`400`/`500`), `1:1` `#f2f2ee` studio plates, and full `1px` semantic surfaces.
+THESIS: Replace bloated `72px` uppercase `Anton` `.overprint` headings, long unpaged question walls, cartoon icons, and banned `border-l-4` callouts with a calm, high-craft retail Operate studio set entirely in sentence-case `Archivo` (`400`/`500`), `1:1` `#f2f2ee` studio plates, and full `1px` semantic surfaces.
 
 OWN-WORLD: Pure `#ffffff` workspace, `#f5f5f5` subtle summary/composer surfaces, `#f2f2ee` `1:1` square garment plates, `#111111` primary ink controls and selected card rings, `#606063` secondary copy, tabular VND and credit counters, and full `1px` semantic status boxes (`status-active`, `status-pending`, `status-success`, `status-danger`) — zero `Anton` billboards on Operate screens, zero kickers above headings, and zero one-sided borders.
 
