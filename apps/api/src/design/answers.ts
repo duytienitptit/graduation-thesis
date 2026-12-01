@@ -1,4 +1,5 @@
 import { Question, QuestionSet } from './question-set.types.js';
+import { findTemplate, NO_TEMPLATE } from './templates.js';
 
 export const MAX_TEXT_LENGTH = 300;
 export const MAX_LONG_TEXT_LENGTH = 2000;
@@ -8,7 +9,7 @@ export type Answers = Record<string, AnswerValue>;
 
 export interface AnswerError {
   questionId: string;
-  code: 'unknown' | 'invalid' | 'too-long' | 'too-many-files' | 'required';
+  code: 'unknown' | 'invalid' | 'too-long' | 'too-many-files' | 'too-many-picks' | 'required';
 }
 
 const questionsOf = (set: QuestionSet) => set.sections.flatMap((section) => section.questions);
@@ -31,11 +32,27 @@ function checkValue(question: Question, value: unknown): AnswerError['code'] | n
     case 'upload':
       if (!Array.isArray(value) || value.some((id) => typeof id !== 'string')) return 'invalid';
       return value.length > question.maxFiles ? 'too-many-files' : null;
+    case 'colours': {
+      const known = question.options.map((option) => option.value);
+      if (!Array.isArray(value) || value.some((pick) => !known.includes(pick))) return 'invalid';
+      if (new Set(value).size !== value.length) return 'invalid';
+      return value.length > question.maxPicks ? 'too-many-picks' : null;
+    }
+    case 'template':
+      return typeof value === 'string' && question.allowed.includes(value) ? null : 'invalid';
   }
 }
 
 function answerText(question: Question, value: AnswerValue) {
   if (question.type === 'upload') return `${(value as string[]).length} ảnh tải lên`;
+  if (question.type === 'colours') {
+    return (value as string[])
+      .map((pick) => question.options.find((option) => option.value === pick)?.label ?? pick)
+      .join(', ');
+  }
+  if (question.type === 'template') {
+    return value === NO_TEMPLATE ? 'Tự thiết kế từ đầu' : (findTemplate(String(value))?.name ?? String(value));
+  }
   if (question.type === 'choice') {
     return question.options.find((option) => option.value === value)?.label ?? String(value);
   }
@@ -65,8 +82,10 @@ const isEmpty = (value: unknown) =>
  */
 export function cleanAnswers(set: QuestionSet, raw: Record<string, unknown>) {
   const questions = questionsOf(set);
+  // Old drafts may still carry questions the set no longer asks; those are dropped quietly.
   const errors: AnswerError[] = Object.keys(raw)
     .filter((id) => !questions.some((question) => question.id === id))
+    .filter((id) => !set.retired?.includes(id))
     .map((questionId) => ({ questionId, code: 'unknown' }));
 
   const answers: Answers = {};
@@ -83,9 +102,13 @@ export function cleanAnswers(set: QuestionSet, raw: Record<string, unknown>) {
   return { answers, errors };
 }
 
+const isRequired = (question: Question, answers: Answers) =>
+  question.required ||
+  (!!question.requiredWhen && answers[question.requiredWhen.questionId] === question.requiredWhen.equals);
+
 export function missingRequired(set: QuestionSet, answers: Answers): AnswerError[] {
   return questionsOf(set)
-    .filter((question) => question.required && isVisible(question, answers))
+    .filter((question) => isRequired(question, answers) && isVisible(question, answers))
     .filter((question) => isEmpty(answers[question.id]))
     .map((question) => ({ questionId: question.id, code: 'required' }));
 }

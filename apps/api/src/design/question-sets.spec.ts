@@ -24,18 +24,39 @@ describe.each(Object.entries(QUESTION_SETS))('%s question set', (_, set) => {
     }
   });
 
-  it('only depends on an earlier choice question and a value it really has', () => {
+  it('only depends on an earlier choice or template question and a value it really has', () => {
     const seen: Question[] = [];
     for (const question of allQuestions(set)) {
-      if (question.visibleWhen) {
-        const { questionId, equals } = question.visibleWhen;
-        const parent = seen.find((candidate) => candidate.id === questionId);
-        expect(parent?.type).toBe('choice');
+      for (const rule of [question.visibleWhen, question.requiredWhen]) {
+        if (!rule) continue;
+        const parent = seen.find((candidate) => candidate.id === rule.questionId);
+        expect(['choice', 'template']).toContain(parent?.type);
         if (parent?.type === 'choice') {
-          expect(parent.options.map((option) => option.value)).toContain(equals);
+          expect(parent.options.map((option) => option.value)).toContain(rule.equals);
         }
+        if (parent?.type === 'template') expect(parent.allowed).toContain(rule.equals);
       }
       seen.push(question);
+    }
+  });
+
+  it('starts with the template, and offers every template of its type plus none', () => {
+    const first = set.sections[0].questions[0];
+    expect(first.type).toBe('template');
+    if (first.type === 'template') {
+      expect(first.allowed).toContain('none');
+      expect(first.allowed.length).toBe(7);
+    }
+  });
+
+  it('points each picture at /design-options/<question>/<value>.webp', () => {
+    for (const question of allQuestions(set)) {
+      if (question.type !== 'choice') continue;
+      for (const option of question.options) {
+        if (option.image) {
+          expect(option.image).toBe(`/design-options/${question.id}/${option.value}.webp`);
+        }
+      }
     }
   });
 
@@ -47,8 +68,9 @@ describe.each(Object.entries(QUESTION_SETS))('%s question set', (_, set) => {
 
   it('includes the common questions', () => {
     expect(ids(set)).toEqual(
-      expect.arrayContaining(['occasion', 'style', 'colours_include', 'colours_avoid']),
+      expect.arrayContaining(['template', 'occasion', 'style', 'accent_colours']),
     );
+    expect(ids(set)).not.toEqual(expect.arrayContaining(['colours_include']));
     expect(ids(set)).toEqual(
       expect.arrayContaining(['has_text', 'text_content', 'unwanted', 'notes']),
     );

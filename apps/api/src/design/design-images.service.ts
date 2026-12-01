@@ -12,6 +12,7 @@ import { TasksService } from '../task/tasks.service.js';
 import { Answers } from './answers.js';
 import { DesignSessionService, SpecSnapshot } from './design-session.service.js';
 import { buildEditPrompt, buildFirstImagePrompt } from './prompt-builder.js';
+import { hasTemplateImage } from './templates.js';
 
 @Injectable()
 export class DesignImagesService {
@@ -31,10 +32,11 @@ export class DesignImagesService {
     const versions = await this.prisma.designVersion.count({ where: { sessionId } });
     if (versions) throw new ConflictException('This session already has an image');
 
-    const built = buildFirstImagePrompt(
-      session.specSnapshot as unknown as SpecSnapshot,
-      session.answers as unknown as Answers,
-    );
+    const answers = session.answers as unknown as Answers;
+    const template = typeof answers.template === 'string' ? answers.template : '';
+    const built = buildFirstImagePrompt(session.specSnapshot as unknown as SpecSnapshot, answers, {
+      templateImage: hasTemplateImage(template),
+    });
     return this.jobs.enqueue({
       sessionId,
       customerId: customer.id,

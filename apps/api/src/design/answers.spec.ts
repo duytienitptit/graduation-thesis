@@ -6,11 +6,13 @@ import { AppModule } from '../app.module.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { cleanAnswers, MAX_TEXT_LENGTH, missingRequired } from './answers.js';
 import { QUESTION_SETS } from './question-sets.js';
+import { TEMPLATES } from './templates.data.js';
 import { loginAs } from '../testing/login.js';
 
 const FOOTBALL = QUESTION_SETS.FOOTBALL;
 
 const COMPLETE_FOOTBALL = {
+  template: 'none',
   team_name: 'FC Sài Gòn',
   pattern: 'plain',
   collar: 'polo',
@@ -56,6 +58,58 @@ describe('cleanAnswers', () => {
     expect(errors).toEqual([]);
     expect(answers).toEqual({ has_text: 'no' });
   });
+});
+
+describe('the shopping-style questions', () => {
+  it('takes up to 3 known accent colours, each once', () => {
+    expect(cleanAnswers(FOOTBALL, { accent_colours: ['red', 'navy'] }).errors).toEqual([]);
+    const errorFor = (picks: unknown) => cleanAnswers(FOOTBALL, { accent_colours: picks }).errors[0]?.code;
+    expect(errorFor(['red', 'gold'])).toBe('invalid');
+    expect(errorFor(['red', 'red'])).toBe('invalid');
+    expect(errorFor('red')).toBe('invalid');
+    expect(errorFor(['red', 'navy', 'white', 'black'])).toBe('too-many-picks');
+  });
+
+  it('takes a template of the same shirt type, or none', () => {
+    expect(cleanAnswers(FOOTBALL, { template: 'football-hoops' }).errors).toEqual([]);
+    expect(cleanAnswers(FOOTBALL, { template: 'none' }).errors).toEqual([]);
+    expect(cleanAnswers(FOOTBALL, { template: 'volleyball-wave' }).errors[0]?.code).toBe('invalid');
+  });
+
+  it('drops the retired colour questions of old drafts without an error', () => {
+    const { answers, errors } = cleanAnswers(FOOTBALL, { colours_include: 'đỏ', team_name: 'FC A' });
+    expect(errors).toEqual([]);
+    expect(answers).toEqual({ team_name: 'FC A' });
+  });
+
+  it('asks occasion, style and theme only when starting from scratch', () => {
+    const printed = QUESTION_SETS.PRINTED;
+    const fromTemplate = missingRequired(printed, { template: 'printed-cute-cat' }).map((e) => e.questionId);
+    expect(fromTemplate).not.toEqual(expect.arrayContaining(['occasion']));
+    expect(fromTemplate).not.toContain('theme');
+    const fromScratch = missingRequired(printed, { template: 'none' }).map((e) => e.questionId);
+    expect(fromScratch).toEqual(expect.arrayContaining(['occasion', 'style', 'theme']));
+  });
+
+  it('needs a description only for the theme "other"', () => {
+    const printed = QUESTION_SETS.PRINTED;
+    const base = { template: 'none', theme: 'animals' };
+    expect(missingRequired(printed, base).map((e) => e.questionId)).not.toContain('main_image');
+    expect(missingRequired(printed, { ...base, theme: 'other' }).map((e) => e.questionId)).toContain(
+      'main_image',
+    );
+  });
+
+  it.each(TEMPLATES.map((t) => [t.id, t] as const))(
+    'accepts the defaults of template %s as valid answers',
+    (_, template) => {
+      const set = QUESTION_SETS[template.shirtType];
+      const { answers, errors } = cleanAnswers(set, { template: template.id, ...template.defaults });
+      expect(errors).toEqual([]);
+      // Defaults survive the visibility rules, so the page shows what the template chose.
+      expect(Object.keys(answers).sort()).toEqual(Object.keys({ template: 1, ...template.defaults }).sort());
+    },
+  );
 });
 
 describe('missingRequired', () => {

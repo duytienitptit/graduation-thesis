@@ -88,6 +88,8 @@ async function sessionWithImage(request: APIRequestContext, token: string) {
     image_style: 'cartoon',
     print_placement: 'large-centre-chest',
     back_print: 'plain',
+    template: 'none',
+    theme: 'animals',
     occasion: 'personal',
     style: 'minimal',
     has_text: 'no',

@@ -92,6 +92,27 @@ describe('NanoBananaProvider', () => {
     expect(error.message).not.toContain(SECRET);
   });
 
+  it('names Google\'s status, and does not retry a reached spend cap', async () => {
+    fetchMock.mockResolvedValue(
+      json(429, { error: { status: 'RESOURCE_EXHAUSTED', message: 'Too many requests, try later' } }),
+    );
+    const limited = (await generate().catch((e) => e)) as ImageProviderError;
+    expect(limited.message).toBe('Image API returned 429 (RESOURCE_EXHAUSTED)');
+    expect(limited.retryable).toBe(true);
+
+    fetchMock.mockResolvedValue(
+      json(429, {
+        error: {
+          status: 'RESOURCE_EXHAUSTED',
+          message: 'Your project has exceeded its monthly spending cap.',
+        },
+      }),
+    );
+    const capped = (await generate().catch((e) => e)) as ImageProviderError;
+    expect(capped.message).toBe('Image API returned 429 (monthly spend cap reached)');
+    expect(capped.retryable).toBe(false);
+  });
+
   it('retries a network failure', async () => {
     fetchMock.mockRejectedValue(new Error('socket hang up'));
     const error = (await generate().catch((e) => e)) as ImageProviderError;

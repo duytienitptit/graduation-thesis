@@ -1,17 +1,21 @@
+import { createReadStream } from 'node:fs';
 import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   NotFoundException,
   Param,
   ParseUUIDPipe,
   Post,
   Put,
+  Query,
+  StreamableFile,
 } from '@nestjs/common';
-import { IsObject, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { IsIn, IsObject, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { Role } from '../generated/prisma/enums.js';
-import { CurrentUser, Roles } from '../integrations/auth/auth.decorators.js';
+import { CurrentUser, Public, Roles } from '../integrations/auth/auth.decorators.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
 import { CatalogPort } from '../integrations/catalog/catalog.port.js';
 import { ChosenSpecsDto } from '../integrations/catalog/chosen-specs.dto.js';
@@ -19,6 +23,26 @@ import { DesignImagesService } from './design-images.service.js';
 import { DesignSessionService } from './design-session.service.js';
 import { DesignViewsService } from './design-views.service.js';
 import { QUESTION_SETS } from './question-sets.js';
+import { hasTemplateImage, templateCard, templateImagePath } from './templates.js';
+import { TEMPLATES } from './templates.data.js';
+
+class CreateSessionDto extends ChosenSpecsDto {
+  /** The gallery template the customer picked; without it the question page asks. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  templateId?: string;
+}
+
+class TemplateFilterDto {
+  @IsOptional()
+  @IsIn(['PRINTED', 'FOOTBALL', 'VOLLEYBALL'])
+  shirtType?: 'PRINTED' | 'FOOTBALL' | 'VOLLEYBALL';
+
+  @IsOptional()
+  @IsIn(['class', 'team', 'company', 'event', 'friends', 'family'])
+  occasion?: string;
+}
 
 class SaveAnswersDto {
   @IsObject()
@@ -63,10 +87,33 @@ export class DesignController {
     return QUESTION_SETS[product.shirtType];
   }
 
+  /** The gallery, open to visitors like the catalog. */
+  @Public()
+  @Get('templates')
+  templates(@Query() filter: TemplateFilterDto) {
+    return TEMPLATES.filter(
+      (t) =>
+        (!filter.shirtType || t.shirtType === filter.shirtType) &&
+        (!filter.occasion || t.occasions.includes(filter.occasion as never)),
+    ).map(templateCard);
+  }
+
+  /** The web page shows it from another origin, so the resource policy allows that. */
+  @Public()
+  @Get('templates/:id/image')
+  @Header('Content-Type', 'image/webp')
+  @Header('Cache-Control', 'public, max-age=3600')
+  @Header('Cross-Origin-Resource-Policy', 'cross-origin')
+  templateImage(@Param('id') id: string) {
+    if (!hasTemplateImage(id)) throw new NotFoundException();
+    return new StreamableFile(createReadStream(templateImagePath(id)));
+  }
+
   @Roles(Role.CUSTOMER)
   @Post('sessions')
-  createSession(@CurrentUser() user: AuthUser, @Body() body: ChosenSpecsDto) {
-    return this.sessions.create(user, body);
+  createSession(@CurrentUser() user: AuthUser, @Body() body: CreateSessionDto) {
+    const { templateId, ...specs } = body;
+    return this.sessions.create(user, specs, templateId);
   }
 
   @Roles(Role.CUSTOMER)

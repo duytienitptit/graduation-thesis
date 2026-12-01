@@ -1,85 +1,171 @@
 import { ShirtType } from '../integrations/catalog/catalog.port.js';
-import { Question, QuestionOption, QuestionSection, QuestionSet } from './question-set.types.js';
+import {
+  ChoiceQuestion,
+  ColourChoice,
+  Question,
+  QuestionOption,
+  QuestionSection,
+  QuestionSet,
+} from './question-set.types.js';
+import { NO_TEMPLATE, templatesFor } from './templates.js';
 
-// Wording follows section 4 of docs/01-ai-and-designer-design.md.
-// Material, shirt colour, size and quantity come from the product step, so they are not asked here.
+// The shopping-style set (docs/05-question-set-redesign.md, approved 2026-11-30). Each section
+// is one step of the question page. Material, shirt colour, size and quantity come from the
+// product step, so they are not asked here. A template fills in most answers, so a customer
+// can keep its choices and go on.
+
+/** Options with a picture at /design-options/<question id>/<value>.webp (docs/06-image-prompts.md). */
+const pictured = (questionId: string, options: QuestionOption[]): QuestionOption[] =>
+  options.map((option) => ({ ...option, image: `/design-options/${questionId}/${option.value}.webp` }));
+
+const choice = (
+  id: string,
+  label: string,
+  options: QuestionOption[],
+  extra: Partial<ChoiceQuestion> = {},
+): ChoiceQuestion => ({ id, type: 'choice', label, required: true, options: pictured(id, options), ...extra });
 
 const YES_NO: QuestionOption[] = [
   { value: 'yes', label: 'Có' },
   { value: 'no', label: 'Không' },
 ];
 
-const PATTERNS: QuestionOption[] = [
-  { value: 'plain', label: 'Trơn' },
-  { value: 'vertical-stripes', label: 'Sọc dọc' },
-  { value: 'horizontal-stripes', label: 'Sọc ngang' },
-  { value: 'diagonal-stripes', label: 'Sọc chéo' },
-  { value: 'gradient', label: 'Chuyển màu' },
+const FROM_SCRATCH = { questionId: 'template', equals: NO_TEMPLATE };
+
+/** The accent palette. Values reach the prompt with their hex. */
+export const ACCENT_COLOURS: ColourChoice[] = [
+  { value: 'red', label: 'Đỏ', hex: '#dc2626' },
+  { value: 'orange', label: 'Cam', hex: '#ea580c' },
+  { value: 'yellow', label: 'Vàng', hex: '#facc15' },
+  { value: 'green', label: 'Xanh lá', hex: '#16a34a' },
+  { value: 'teal', label: 'Xanh ngọc', hex: '#0d9488' },
+  { value: 'blue', label: 'Xanh dương', hex: '#2563eb' },
+  { value: 'navy', label: 'Xanh navy', hex: '#1e2a55' },
+  { value: 'purple', label: 'Tím', hex: '#7c3aed' },
+  { value: 'pink', label: 'Hồng', hex: '#ec4899' },
+  { value: 'black', label: 'Đen', hex: '#111111' },
+  { value: 'white', label: 'Trắng', hex: '#ffffff' },
+  { value: 'grey', label: 'Xám', hex: '#9ca3af' },
 ];
 
-const LOGO_POSITIONS: QuestionOption[] = [
-  { value: 'left-chest', label: 'Ngực trái' },
-  { value: 'right-chest', label: 'Ngực phải' },
-  { value: 'centre-chest', label: 'Giữa ngực' },
+const template = (shirtType: ShirtType): Question => ({
+  id: 'template',
+  type: 'template',
+  label: 'Mẫu áo',
+  required: true,
+  allowed: [...templatesFor(shirtType).map((t) => t.id), NO_TEMPLATE],
+});
+
+// Asked only on "Tự thiết kế từ đầu"; a template already carries them.
+const occasion = choice(
+  'occasion',
+  'Áo dành cho ai hoặc dịp nào?',
+  [
+    { value: 'personal', label: 'Cá nhân' },
+    { value: 'group', label: 'Nhóm hoặc lớp' },
+    { value: 'team', label: 'Đội' },
+    { value: 'company', label: 'Công ty' },
+    { value: 'event', label: 'Sự kiện' },
+    { value: 'gift', label: 'Quà tặng' },
+  ],
+  { visibleWhen: FROM_SCRATCH },
+);
+
+const style = choice(
+  'style',
+  'Bạn thích phong cách nào?',
+  [
+    { value: 'minimal', label: 'Tối giản' },
+    { value: 'energetic', label: 'Năng động' },
+    { value: 'bold', label: 'Cá tính' },
+    { value: 'cute', label: 'Dễ thương' },
+    { value: 'classic', label: 'Cổ điển' },
+  ],
+  { visibleWhen: FROM_SCRATCH },
+);
+
+const shirtText: Question[] = [
+  {
+    id: 'has_text',
+    type: 'choice',
+    label: 'Thêm chữ lên áo?',
+    required: true,
+    options: YES_NO,
+  },
+  {
+    id: 'text_content',
+    type: 'text',
+    label: 'Nhập chính xác nội dung chữ',
+    hint: 'Viết đúng dấu tiếng Việt, áo sẽ in y như vậy.',
+    required: true,
+    visibleWhen: { questionId: 'has_text', equals: 'yes' },
+  },
 ];
 
-const COMMON: QuestionSection = {
-  title: 'Câu hỏi chung',
+const teamName: Question = { id: 'team_name', type: 'text', label: 'Tên đội là gì?', required: true };
+
+const sampleNameAndNumber: Question[] = [
+  {
+    id: 'sample_name',
+    type: 'text',
+    label: 'Tên in thử trên ảnh mẫu',
+    hint: 'Ví dụ: TUẤN. Tên và số thật của từng người sẽ chốt khi cửa hàng gọi cho bạn.',
+    required: false,
+    placeholder: 'TUẤN',
+  },
+  {
+    id: 'sample_number',
+    type: 'text',
+    label: 'Số in thử trên ảnh mẫu',
+    required: false,
+    placeholder: '10',
+  },
+];
+
+const colours: QuestionSection = {
+  title: 'Màu',
   questions: [
     {
-      id: 'occasion',
-      type: 'choice',
-      label: 'Áo dành cho ai hoặc dịp nào?',
-      required: true,
-      options: [
-        { value: 'personal', label: 'Cá nhân' },
-        { value: 'group', label: 'Nhóm hoặc lớp' },
-        { value: 'team', label: 'Đội' },
-        { value: 'company', label: 'Công ty' },
-        { value: 'event', label: 'Sự kiện' },
-        { value: 'gift', label: 'Quà tặng' },
-      ],
-    },
-    {
-      id: 'style',
-      type: 'choice',
-      label: 'Bạn thích phong cách nào?',
-      required: true,
-      options: [
-        { value: 'minimal', label: 'Tối giản' },
-        { value: 'energetic', label: 'Năng động' },
-        { value: 'bold', label: 'Cá tính' },
-        { value: 'cute', label: 'Dễ thương' },
-        { value: 'classic', label: 'Cổ điển' },
-      ],
-    },
-    {
-      id: 'colours_include',
-      type: 'text',
-      label: 'Những màu nào nên xuất hiện?',
+      id: 'accent_colours',
+      type: 'colours',
+      label: 'Chọn tối đa 3 màu điểm nhấn cho hình in và chi tiết áo',
+      hint: 'Màu vải áo bạn đã chọn ở bước trước.',
       required: false,
-      placeholder: 'Ví dụ: xanh dương và trắng',
+      options: ACCENT_COLOURS,
+      maxPicks: 3,
     },
+  ],
+};
+
+const logo: QuestionSection = {
+  title: 'Logo',
+  questions: [
+    { id: 'has_logo', type: 'choice', label: 'Đội có logo không?', required: true, options: YES_NO },
+    choice(
+      'logo_position',
+      'Logo đặt ở đâu?',
+      [
+        { value: 'left-chest', label: 'Ngực trái (người mặc)' },
+        { value: 'right-chest', label: 'Ngực phải (người mặc)' },
+        { value: 'centre-chest', label: 'Giữa ngực' },
+      ],
+      { visibleWhen: { questionId: 'has_logo', equals: 'yes' } },
+    ),
     {
-      id: 'colours_avoid',
-      type: 'text',
-      label: 'Những màu nào nên tránh?',
+      id: 'logo_upload',
+      type: 'upload',
+      label: 'Tải logo lên',
+      hint: 'Không bắt buộc. Nếu chưa có file, AI sẽ vẽ một huy hiệu đơn giản.',
       required: false,
+      maxFiles: 1,
+      visibleWhen: { questionId: 'has_logo', equals: 'yes' },
     },
-    {
-      id: 'has_text',
-      type: 'choice',
-      label: 'Trên áo có chữ không?',
-      required: true,
-      options: YES_NO,
-    },
-    {
-      id: 'text_content',
-      type: 'text',
-      label: 'Nhập chính xác nội dung chữ',
-      required: true,
-      visibleWhen: { questionId: 'has_text', equals: 'yes' },
-    },
+  ],
+};
+
+const notes: QuestionSection = {
+  title: 'Ghi chú',
+  questions: [
     {
       id: 'unwanted',
       type: 'text',
@@ -89,193 +175,174 @@ const COMMON: QuestionSection = {
     {
       id: 'notes',
       type: 'longText',
-      label: 'Bạn muốn mô tả thêm gì không?',
+      label: 'Bạn muốn dặn thêm gì không?',
       required: false,
     },
   ],
 };
 
-const logoQuestions: Question[] = [
-  {
-    id: 'has_logo',
-    type: 'choice',
-    label: 'Đội có logo không?',
-    required: true,
-    options: YES_NO,
-  },
-  {
-    id: 'logo_position',
-    type: 'choice',
-    label: 'Logo đặt ở đâu?',
-    required: true,
-    options: LOGO_POSITIONS,
-    visibleWhen: { questionId: 'has_logo', equals: 'yes' },
-  },
-  {
-    id: 'logo_upload',
-    type: 'upload',
-    label: 'Tải logo lên',
-    required: false,
-    maxFiles: 1,
-    visibleWhen: { questionId: 'has_logo', equals: 'yes' },
-  },
-];
+const pattern = choice('pattern', 'Bạn muốn họa tiết nào?', [
+  { value: 'plain', label: 'Trơn' },
+  { value: 'vertical-stripes', label: 'Sọc dọc' },
+  { value: 'horizontal-stripes', label: 'Sọc ngang' },
+  { value: 'diagonal-stripes', label: 'Sọc chéo' },
+  { value: 'gradient', label: 'Chuyển màu' },
+]);
 
-const teamName: Question = { id: 'team_name', type: 'text', label: 'Tên đội là gì?', required: true };
-
-const pattern: Question = {
-  id: 'pattern',
-  type: 'choice',
-  label: 'Bạn muốn họa tiết nào?',
-  required: true,
-  options: PATTERNS,
-};
-
-const sampleName: Question = {
-  id: 'sample_name',
-  type: 'text',
-  label: 'Tên mẫu in trên áo',
-  required: false,
-  placeholder: 'Chỉ để hiện trên ảnh mẫu',
-};
-
-const sampleNumber: Question = {
-  id: 'sample_number',
-  type: 'text',
-  label: 'Số áo mẫu',
-  required: false,
-  placeholder: 'Chỉ để hiện trên ảnh mẫu',
-};
-
-const PRINTED: QuestionSection = {
-  title: 'Về hình in',
-  questions: [
+const PRINTED: QuestionSet = {
+  sections: [
+    { title: 'Mẫu áo', questions: [template('PRINTED')] },
     {
-      id: 'main_image',
-      type: 'longText',
-      label: 'Hình chính trên áo là gì?',
-      required: true,
+      title: 'Nội dung in',
+      questions: [
+        occasion,
+        style,
+        choice(
+          'theme',
+          'Hình in về chủ đề gì?',
+          [
+            { value: 'animals', label: 'Động vật' },
+            { value: 'landscape', label: 'Phong cảnh' },
+            { value: 'typography', label: 'Chữ nghệ thuật' },
+            { value: 'emblem', label: 'Biểu tượng lớp hoặc nhóm' },
+            { value: 'character', label: 'Nhân vật hoạt hình' },
+            { value: 'geometric', label: 'Họa tiết hình học' },
+            { value: 'sport', label: 'Thể thao' },
+            { value: 'other', label: 'Ý tưởng khác' },
+          ],
+          { visibleWhen: FROM_SCRATCH },
+        ),
+        {
+          id: 'main_image',
+          type: 'longText',
+          label: 'Mô tả hình bạn muốn',
+          hint: 'Không bắt buộc nếu bạn đã chọn mẫu hoặc chủ đề. Ví dụ: con mèo đội mũ, hoa sen và chữ lớp 12A1.',
+          required: false,
+          requiredWhen: { questionId: 'theme', equals: 'other' },
+        },
+        ...shirtText,
+      ],
     },
+    colours,
     {
-      id: 'image_style',
-      type: 'choice',
-      label: 'Hình theo kiểu nào?',
-      required: true,
-      options: [
-        { value: 'cartoon', label: 'Hoạt hình' },
-        { value: 'hand-drawn', label: 'Vẽ tay' },
-        { value: 'photo', label: 'Giống ảnh chụp' },
-        { value: 'text-only', label: 'Chỉ có chữ' },
+      title: 'Chi tiết áo',
+      questions: [
+        choice('image_style', 'Hình theo kiểu nào?', [
+          { value: 'cartoon', label: 'Hoạt hình' },
+          { value: 'hand-drawn', label: 'Vẽ tay' },
+          { value: 'photo', label: 'Giống ảnh chụp' },
+          { value: 'text-only', label: 'Chỉ có chữ' },
+        ]),
+        choice('print_placement', 'In ở đâu, to hay nhỏ?', [
+          { value: 'large-centre-chest', label: 'To giữa ngực' },
+          { value: 'small-left-chest', label: 'Nhỏ ở ngực trái (người mặc)' },
+          { value: 'full-front', label: 'In kín mặt trước' },
+        ]),
+        choice('back_print', 'Mặt sau để trơn hay có in?', [
+          { value: 'plain', label: 'Để trơn' },
+          { value: 'printed', label: 'Có in' },
+        ]),
+        {
+          id: 'back_description',
+          type: 'text',
+          label: 'Mặt sau in gì?',
+          required: true,
+          visibleWhen: { questionId: 'back_print', equals: 'printed' },
+        },
       ],
     },
     {
-      id: 'print_placement',
-      type: 'choice',
-      label: 'In ở đâu và kích thước thế nào?',
-      required: true,
-      options: [
-        { value: 'large-centre-chest', label: 'To giữa ngực' },
-        { value: 'small-left-chest', label: 'Nhỏ ở ngực trái' },
+      title: 'Ghi chú',
+      questions: [
+        {
+          id: 'reference_upload',
+          type: 'upload',
+          label: 'Ảnh tham khảo (nếu có)',
+          required: false,
+          maxFiles: 3,
+        },
+        ...notes.questions,
       ],
-    },
-    {
-      id: 'back_print',
-      type: 'choice',
-      label: 'Mặt sau để trơn hay có in?',
-      required: true,
-      options: [
-        { value: 'plain', label: 'Để trơn' },
-        { value: 'printed', label: 'Có in' },
-      ],
-    },
-    {
-      id: 'back_description',
-      type: 'text',
-      label: 'Mặt sau in gì?',
-      required: true,
-      visibleWhen: { questionId: 'back_print', equals: 'printed' },
-    },
-    {
-      id: 'reference_upload',
-      type: 'upload',
-      label: 'Tải ảnh tham khảo lên',
-      required: false,
-      maxFiles: 3,
     },
   ],
+  retired: ['colours_include', 'colours_avoid'],
 };
 
-const FOOTBALL: QuestionSection = {
-  title: 'Về áo đá bóng',
-  questions: [
-    teamName,
-    pattern,
+const FOOTBALL: QuestionSet = {
+  sections: [
+    { title: 'Mẫu áo', questions: [template('FOOTBALL')] },
     {
-      id: 'collar',
-      type: 'choice',
-      label: 'Bạn muốn kiểu cổ nào?',
-      required: true,
-      options: [
-        { value: 'round', label: 'Cổ tròn' },
-        { value: 'v-neck', label: 'Cổ tim' },
-        { value: 'polo', label: 'Cổ polo' },
+      title: 'Nội dung in',
+      questions: [
+        occasion,
+        style,
+        teamName,
+        ...sampleNameAndNumber,
+        { id: 'sponsor', type: 'text', label: 'Tên nhà tài trợ (nếu có)', required: false },
+        ...shirtText,
       ],
     },
-    ...logoQuestions,
-    sampleName,
-    sampleNumber,
-    { id: 'sponsor', type: 'text', label: 'Có tên nhà tài trợ không?', required: false },
+    colours,
+    logo,
+    {
+      title: 'Chi tiết áo',
+      questions: [
+        pattern,
+        choice('collar', 'Bạn muốn kiểu cổ nào?', [
+          { value: 'round', label: 'Cổ tròn' },
+          { value: 'v-neck', label: 'Cổ tim' },
+          { value: 'polo', label: 'Cổ polo' },
+        ]),
+      ],
+    },
+    notes,
   ],
+  retired: ['colours_include', 'colours_avoid'],
 };
 
-const VOLLEYBALL: QuestionSection = {
-  title: 'Về áo bóng chuyền',
-  questions: [
-    teamName,
+const VOLLEYBALL: QuestionSet = {
+  sections: [
+    { title: 'Mẫu áo', questions: [template('VOLLEYBALL')] },
     {
-      id: 'sleeve',
-      type: 'choice',
-      label: 'Bạn muốn kiểu tay nào?',
-      required: true,
-      options: [
-        { value: 'sleeveless', label: 'Sát nách' },
-        { value: 'short', label: 'Tay ngắn' },
+      title: 'Nội dung in',
+      questions: [occasion, style, teamName, ...sampleNameAndNumber, ...shirtText],
+    },
+    colours,
+    logo,
+    {
+      title: 'Chi tiết áo',
+      questions: [
+        choice('sleeve', 'Bạn muốn kiểu tay nào?', [
+          { value: 'sleeveless', label: 'Sát nách' },
+          { value: 'short', label: 'Tay ngắn' },
+        ]),
+        pattern,
+        choice('number_position', 'Số áo in ở đâu?', [
+          { value: 'front', label: 'Mặt trước' },
+          { value: 'back', label: 'Mặt sau' },
+          { value: 'both', label: 'Cả hai mặt' },
+        ]),
+        choice(
+          'libero',
+          'Có cần áo libero khác màu không?',
+          [
+            { value: 'no', label: 'Không cần' },
+            { value: 'yes', label: 'Có, thêm áo libero' },
+          ],
+          { hint: 'Libero là cầu thủ chuyên phòng thủ, theo luật phải mặc áo khác màu với cả đội.' },
+        ),
+        {
+          id: 'libero_note',
+          type: 'text',
+          label: 'Áo libero màu gì?',
+          required: false,
+          visibleWhen: { questionId: 'libero', equals: 'yes' },
+        },
       ],
     },
-    pattern,
-    ...logoQuestions,
-    {
-      id: 'number_position',
-      type: 'choice',
-      label: 'Số áo in ở đâu?',
-      required: true,
-      options: [
-        { value: 'front', label: 'Mặt trước' },
-        { value: 'back', label: 'Mặt sau' },
-        { value: 'both', label: 'Cả hai mặt' },
-      ],
-    },
-    sampleName,
-    sampleNumber,
-    {
-      id: 'libero',
-      type: 'choice',
-      label: 'Có cần áo libero khác màu không?',
-      required: true,
-      options: YES_NO,
-    },
-    {
-      id: 'libero_note',
-      type: 'text',
-      label: 'Áo libero màu gì?',
-      required: false,
-      visibleWhen: { questionId: 'libero', equals: 'yes' },
-    },
+    notes,
   ],
+  retired: ['colours_include', 'colours_avoid'],
 };
 
-export const QUESTION_SETS: Record<ShirtType, QuestionSet> = {
-  PRINTED: { sections: [PRINTED, COMMON] },
-  FOOTBALL: { sections: [FOOTBALL, COMMON] },
-  VOLLEYBALL: { sections: [VOLLEYBALL, COMMON] },
-};
+export const QUESTION_SETS: Record<ShirtType, QuestionSet> = { PRINTED, FOOTBALL, VOLLEYBALL };

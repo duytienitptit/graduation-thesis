@@ -206,7 +206,8 @@ All need login except `GET /health`. Role limits in parentheses; `:id` is a UUID
 
 Design:
 - `GET /design/products/:productId/questions`
-- `POST /design/sessions` (customer); `GET /design/sessions` (customer); `GET /design/sessions/:id`
+- `GET /design/templates?shirtType=&occasion=` and `GET /design/templates/:id/image` (public): the gallery of design templates (`apps/api/src/design/templates.data.ts`) and their PNG pictures, which may not exist yet (`image: null`)
+- `POST /design/sessions` (customer), with an optional `templateId` that fills the draft with the template's answers (400 `unknown-template` or `template-mismatch`); `GET /design/sessions` (customer); `GET /design/sessions/:id`
 - `PUT /design/sessions/:id/answers`, `POST /design/sessions/:id/answers/submit` (customer)
 - `POST /design/sessions/:id/images`, `POST /design/sessions/:id/edits` (customer)
 - `GET /design/sessions/:id/workspace`: everything the design screen needs, including the latest whole-shirt task and each view's latest task

@@ -181,6 +181,50 @@ describe('buildFirstImagePrompt', () => {
   });
 });
 
+describe('buildFirstImagePrompt from the gallery', () => {
+  const cat: Answers = {
+    template: 'printed-cute-cat',
+    image_style: 'cartoon',
+    print_placement: 'large-centre-chest',
+    back_print: 'plain',
+    has_text: 'no',
+    accent_colours: ['pink', 'orange'],
+  };
+
+  it('starts from the template image, sent first, and its description', () => {
+    const { prompt, referenceFileIds } = buildFirstImagePrompt(specs('PRINTED'), cat, { templateImage: true });
+    expect(prompt).toContain('Start from the design in the first attached image');
+    expect(prompt).toContain('cute round cartoon cat sitting in a coffee cup');
+    expect(referenceFileIds).toEqual(['template:printed-cute-cat']);
+  });
+
+  it('describes the template in words while it has no image yet', () => {
+    const { prompt, referenceFileIds } = buildFirstImagePrompt(specs('PRINTED'), cat);
+    expect(prompt).toContain('Start from this design idea');
+    expect(prompt).not.toContain('first attached image');
+    expect(referenceFileIds).toEqual([]);
+  });
+
+  it("takes the template's style unless the customer chose one", () => {
+    expect(buildFirstImagePrompt(specs('PRINTED'), cat).prompt).toContain('The overall style is cute.');
+  });
+
+  it('names the accent colours with their exact shade', () => {
+    expect(buildFirstImagePrompt(specs('PRINTED'), cat).prompt).toContain(
+      'Use these accent colours in the print and the details: pink (#ec4899), orange (#ea580c).',
+    );
+  });
+
+  it('adds no template on "Tự thiết kế từ đầu", and follows the chosen theme', () => {
+    const answers: Answers = { ...cat, template: 'none', theme: 'landscape', print_placement: 'full-front' };
+    const { prompt, referenceFileIds } = buildFirstImagePrompt(specs('PRINTED'), answers, { templateImage: true });
+    expect(prompt).not.toContain('Start from');
+    expect(prompt).toContain('The print shows a landscape scene.');
+    expect(prompt).toContain('covering the whole front');
+    expect(referenceFileIds).toEqual([]);
+  });
+});
+
 describe('buildEditPrompt', () => {
   it('asks for only the requested change and protects the rest', () => {
     const prompt = buildEditPrompt('đổi logo sang ngực phải\nlàm to hơn');

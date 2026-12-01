@@ -91,6 +91,7 @@ describe('AI image flow', () => {
           collar: 'polo',
           has_logo: logo ? 'yes' : 'no',
           ...(logo ? { logo_position: 'left-chest', logo_upload: [logo] } : {}),
+          template: 'none',
           occasion: 'team',
           style: 'bold',
           has_text: 'no',

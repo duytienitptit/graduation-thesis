@@ -21,6 +21,7 @@ import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AnswerError, Answers, cleanAnswers, missingRequired, uploadedFileIds } from './answers.js';
 import { QUESTION_SETS } from './question-sets.js';
+import { findTemplate } from './templates.js';
 
 export type { ChosenSpecs };
 
@@ -42,9 +43,25 @@ export class DesignSessionService {
     private readonly files: FilesPort,
   ) {}
 
-  async create(customer: AuthUser, specs: ChosenSpecs) {
-    const specSnapshot = (await this.snapshot(specs)) as unknown as Prisma.InputJsonObject;
-    return this.prisma.designSession.create({ data: { customerId: customer.id, specSnapshot } });
+  /** With a template, its answers fill the draft, so the customer only changes what they want. */
+  async create(customer: AuthUser, specs: ChosenSpecs, templateId?: string) {
+    const snapshot = await this.snapshot(specs);
+    let answers: Answers = {};
+    if (templateId) {
+      const template = findTemplate(templateId);
+      if (!template) throw new BadRequestException({ code: 'unknown-template' });
+      if (template.shirtType !== snapshot.product.shirtType) {
+        throw new BadRequestException({ code: 'template-mismatch' });
+      }
+      answers = { template: template.id, ...template.defaults };
+    }
+    return this.prisma.designSession.create({
+      data: {
+        customerId: customer.id,
+        specSnapshot: snapshot as unknown as Prisma.InputJsonObject,
+        answers: answers as Prisma.InputJsonObject,
+      },
+    });
   }
 
   listOwn(customer: AuthUser) {
