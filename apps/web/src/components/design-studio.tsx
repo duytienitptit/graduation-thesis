@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronDown } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { ErrorNote } from '@/components/error-note';
@@ -8,6 +9,7 @@ import { ProductViews } from '@/components/product-views';
 import { TaskChatPanel } from '@/components/task-chat';
 import { TaskWaiting } from '@/components/task-waiting';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/input';
 import {
   ApiError,
   apiUrl,
@@ -19,6 +21,7 @@ import {
   getWorkspace,
   Workspace,
 } from '@/lib/api';
+import { cn } from '@/lib/utils';
 
 const MAX_REQUEST_LENGTH = 1000;
 
@@ -34,17 +37,24 @@ const resetTime = (iso: string) =>
 /** A designer task that ended without a result: what happened, and the chat to look back at. */
 function EndedTask({ task }: { task: DesignTask }) {
   return (
-    <div className="mb-6 border-l-4 border-magenta pl-3" data-testid="task-ended">
-      <p role="status">
+    <div
+      className="mb-5 rounded-md border border-status-danger-border bg-status-danger-bg p-4 text-sm text-foreground"
+      data-testid="task-ended"
+    >
+      <p role="status" className="leading-relaxed">
         {task.status === 'CLOSED'
           ? `Designer đã đóng yêu cầu với lý do: "${task.closeReason}".`
           : 'Bạn đã hủy yêu cầu designer.'}{' '}
         Bạn có thể sửa tiếp bằng AI hoặc nhờ designer lần nữa.
       </p>
       {task.status === 'CLOSED' && (
-        <details className="mt-2">
-          <summary className="cursor-pointer text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-            Xem lại chat với designer
+        <details className="group mt-3 border-t border-status-danger-border pt-3">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+            <span>Xem lại chat với designer</span>
+            <ChevronDown
+              aria-hidden="true"
+              className="size-4 text-muted-foreground transition-transform duration-150 group-open:rotate-180"
+            />
           </summary>
           <TaskChatPanel taskId={task.id} />
         </details>
@@ -86,7 +96,6 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
 
   useEffect(() => {
     void reload();
-    // Reloading on connect also covers anything missed while offline.
     const socket = io(apiUrl, { withCredentials: true });
     socket.on('connect', () => void reload());
     const onSessionEvent = (event: { sessionId: string }) => {
@@ -121,7 +130,6 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
     event.preventDefault();
     if (!selectedId || !requirement.trim()) return;
     if (await run(() => createTask(sessionId, selectedId, requirement))) {
-      // The form must not come back open if the session later returns to AI editing.
       setAskingDesigner(false);
       setRequirement('');
     }
@@ -134,7 +142,7 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
   }
 
   if (!workspace) {
-    return <p className="mt-8 text-muted-foreground">{error ?? 'Đang tải…'}</p>;
+    return <p className="mt-8 text-sm text-muted-foreground">{error ?? 'Đang tải…'}</p>;
   }
 
   if (workspace.status === 'VIEWS' || workspace.status === 'LOCKED') {
@@ -151,11 +159,17 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
           <OrderPanel lockedProductId={workspace.lockedProductId} />
         )}
         {workspace.task?.status === 'DONE' && (
-          <details className="mt-10 border-t border-mist pt-4">
-            <summary className="cursor-pointer font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-              Xem lại chat với designer
+          <details className="group mt-10 rounded-md border border-border bg-surface-subtle p-4 sm:p-5">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+              <span>Xem lại chat với designer</span>
+              <ChevronDown
+                aria-hidden="true"
+                className="size-4 text-muted-foreground transition-transform duration-150 group-open:rotate-180"
+              />
             </summary>
-            <TaskChatPanel taskId={workspace.task.id} />
+            <div className="mt-4 border-t border-border pt-4">
+              <TaskChatPanel taskId={workspace.task.id} />
+            </div>
           </details>
         )}
       </>
@@ -165,8 +179,10 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
   if (workspace.status === 'DESIGNER' && workspace.task?.status === 'ASSIGNED') {
     return (
       <section aria-label="Làm việc với designer" className="mt-8" data-testid="task-panel">
-        <h2 className="overprint text-3xl font-extrabold">Đã có designer nhận</h2>
-        <p className="mt-3">
+        <h2 className="text-2xl font-medium tracking-tight text-foreground">
+          Đã có designer nhận
+        </h2>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
           {workspace.task.designerName} đã nhận yêu cầu của bạn. Hai bên trao đổi ở đây. Khi ưng một
           mẫu, bạn bấm &quot;Đồng ý mẫu này&quot;.
         </p>
@@ -184,29 +200,66 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
 
   return (
     <section aria-label="Ảnh thiết kế" className="mt-8">
-      <div className="grid gap-8 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <div>
-          <div className="relative flex aspect-square items-center justify-center overflow-hidden border border-mist bg-white">
+      <div className="grid gap-6 md:grid-cols-12 md:items-start lg:gap-8">
+        <div className="md:col-span-7">
+          <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-sm bg-surface-stone">
             {selected ? (
               // eslint-disable-next-line @next/next/no-img-element -- expiring storage link
-              <img src={selected.imageUrl} alt="Ảnh áo đang xem" className="size-full object-contain" />
+              <img
+                src={selected.imageUrl}
+                alt="Ảnh áo đang xem"
+                className="size-full object-contain"
+              />
             ) : (
               !generating && (
-                <p className="px-6 text-center text-muted-foreground">Chưa có ảnh nào.</p>
+                <p className="px-6 text-center text-sm text-muted-foreground">Chưa có ảnh nào.</p>
               )
             )}
             {generating && (
               <p
                 role="status"
-                className="absolute inset-x-0 bottom-0 bg-cobalt px-4 py-3 text-center font-medium text-white motion-safe:animate-pulse"
+                className="absolute inset-x-3 bottom-3 rounded-sm bg-foreground px-4 py-3 text-center text-sm font-medium text-background motion-safe:animate-pulse"
               >
                 Đang tạo ảnh, thường mất khoảng 10 giây…
               </p>
             )}
           </div>
+
+          {versions.length > 1 && (
+            <div className="mt-5">
+              <h2 className="text-sm font-medium text-foreground">Các phiên bản</h2>
+              <ol className="mt-2.5 flex gap-2.5 overflow-x-auto pb-2">
+                {versions.map((version, index) => {
+                  const active = version.id === selectedId;
+                  return (
+                    <li key={version.id} className="w-24 shrink-0">
+                      <button
+                        type="button"
+                        aria-current={active}
+                        aria-label={`Xem phiên bản ${index + 1}`}
+                        onClick={() => setSelectedId(version.id)}
+                        className={cn(
+                          'block size-24 overflow-hidden rounded-sm border bg-surface-stone p-1 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                          active
+                            ? 'border-foreground ring-1 ring-foreground'
+                            : 'border-border hover:border-foreground',
+                        )}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element -- expiring storage link */}
+                        <img src={version.imageUrl} alt="" className="size-full object-contain" />
+                      </button>
+                      <p className="mt-1.5 line-clamp-2 text-xs text-muted-foreground">
+                        {version.editRequest ?? 'Bản đầu tiên'}
+                      </p>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
         </div>
 
-        <div>
+        <div className="rounded-md border border-border bg-card p-5 sm:p-6 md:col-span-5">
           {workspace.status === 'DESIGNER' && workspace.task && (
             <TaskWaiting task={workspace.task} onChange={reload} />
           )}
@@ -216,30 +269,35 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
             )}
 
           {failed && workspace.status !== 'DESIGNER' && (
-            <ErrorNote>
+            <ErrorNote className="mb-4">
               Không tạo được ảnh. Lượt này không bị tính. Hãy thử lại, hoặc đổi cách diễn đạt nếu ảnh
               bị từ chối.
             </ErrorNote>
           )}
-          {error && <ErrorNote>{error}</ErrorNote>}
+          {error && <ErrorNote className="mb-4">{error}</ErrorNote>}
 
           {canWork && !versions.length && !generating && (
-            <Button
-              size="lg"
-              className="mt-4"
-              disabled={sending || outOfCredits}
-              onClick={() => void run(() => createImage(sessionId))}
-            >
-              {failed ? 'Tạo lại ảnh' : 'Tạo ảnh đầu tiên'}
-            </Button>
+            <div className="space-y-3">
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                Hệ thống sẽ dựng mặt trước của áo từ câu trả lời của bạn.
+              </p>
+              <Button
+                size="lg"
+                className="w-full sm:w-auto"
+                disabled={sending || outOfCredits}
+                onClick={() => void run(() => createImage(sessionId))}
+              >
+                {failed ? 'Tạo lại ảnh' : 'Tạo ảnh đầu tiên'}
+              </Button>
+            </div>
           )}
 
           {canWork && versions.length > 0 && !askingDesigner && (
             <form onSubmit={submitEdit}>
-              <label htmlFor="edit-request" className="font-semibold">
+              <label htmlFor="edit-request" className="block text-base font-medium text-foreground">
                 Bạn muốn sửa gì ở ảnh này?
               </label>
-              <textarea
+              <Textarea
                 id="edit-request"
                 rows={4}
                 maxLength={MAX_REQUEST_LENGTH}
@@ -247,9 +305,9 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
                 disabled={generating}
                 onChange={(event) => setEditText(event.target.value)}
                 placeholder="Ví dụ: làm logo to hơn, đổi cổ áo sang cổ tròn"
-                className="mt-3 block w-full border border-mist bg-white px-3 py-2 outline-none disabled:opacity-70 focus-visible:border-cobalt focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="mt-2.5"
               />
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3.5 flex flex-wrap gap-2">
                 <Button
                   type="submit"
                   size="lg"
@@ -275,22 +333,25 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
 
           {canWork && askingDesigner && (
             <form onSubmit={submitTask}>
-              <label htmlFor="task-requirement" className="font-semibold">
+              <label
+                htmlFor="task-requirement"
+                className="block text-base font-medium text-foreground"
+              >
                 Bạn cần designer giúp gì?
               </label>
-              <p className="mt-1 text-sm text-muted-foreground">
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                 Miễn phí. Designer sẽ nhận ảnh đang xem và câu trả lời của bạn. Trong lúc chờ, bạn
                 không sửa bằng AI được.
               </p>
-              <textarea
+              <Textarea
                 id="task-requirement"
                 rows={4}
                 maxLength={2000}
                 value={requirement}
                 onChange={(event) => setRequirement(event.target.value)}
-                className="mt-3 block w-full border border-mist bg-white px-3 py-2 outline-none focus-visible:border-cobalt focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="mt-3"
               />
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3.5 flex flex-wrap gap-2">
                 <Button type="submit" size="lg" disabled={sending || !requirement.trim()}>
                   Gửi cho designer
                 </Button>
@@ -307,14 +368,14 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
           )}
 
           {canWork && versions.length > 0 && !generating && !askingDesigner && (
-            <div className="mt-8 border-t border-mist pt-6">
+            <div className="mt-6 border-t border-border pt-5">
               {confirming ? (
-                <>
-                  <p>
+                <div className="rounded-md bg-surface-subtle p-4">
+                  <p className="text-sm leading-relaxed text-foreground">
                     Sau khi chọn, ảnh này không sửa được nữa. Hệ thống sẽ tạo mặt sau và ảnh cận, dùng
                     2 lượt.
                   </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
+                  <div className="mt-3.5 flex flex-wrap gap-2">
                     <Button
                       disabled={sending || !selected}
                       onClick={() =>
@@ -329,9 +390,14 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
                       Xem lại
                     </Button>
                   </div>
-                </>
+                </div>
               ) : (
-                <Button variant="outline" size="lg" onClick={() => setConfirming(true)}>
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  className="w-full"
+                  onClick={() => setConfirming(true)}
+                >
                   Tôi ưng ảnh này
                 </Button>
               )}
@@ -339,7 +405,7 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
           )}
 
           {canWork && (
-            <p className="mt-6 text-sm text-muted-foreground" data-testid="usage">
+            <p className="mt-5 text-xs text-muted-foreground tabular-nums" data-testid="usage">
               {outOfCredits
                 ? `Bạn đã dùng hết ${usage.limit} lượt hôm nay. Lượt mới có lúc ${resetTime(usage.resetsAt)}. Bạn vẫn có thể nhờ designer.`
                 : `Còn ${usage.remaining} trong ${usage.limit} lượt hôm nay.`}
@@ -347,33 +413,6 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
           )}
         </div>
       </div>
-
-      {versions.length > 1 && (
-        <div className="mt-8">
-          <h2 className="font-semibold">Các phiên bản</h2>
-          <ol className="mt-3 flex gap-3 overflow-x-auto pb-2">
-            {versions.map((version, index) => (
-              <li key={version.id} className="w-28 shrink-0">
-                <button
-                  type="button"
-                  aria-current={version.id === selectedId}
-                  aria-label={`Xem phiên bản ${index + 1}`}
-                  onClick={() => setSelectedId(version.id)}
-                  className={`block size-28 border-2 bg-white outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
-                    version.id === selectedId ? 'border-cobalt' : 'border-mist hover:border-cobalt'
-                  }`}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element -- expiring storage link */}
-                  <img src={version.imageUrl} alt="" className="size-full object-contain" />
-                </button>
-                <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">
-                  {version.editRequest ?? `Bản đầu tiên`}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
     </section>
   );
 }

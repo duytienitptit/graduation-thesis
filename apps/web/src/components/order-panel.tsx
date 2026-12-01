@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { FormEvent, useEffect, useState } from 'react';
 import { ErrorNote } from '@/components/error-note';
+import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { FieldLabel, Input, Textarea } from '@/components/ui/input';
 import {
   ApiError,
   createOrder,
@@ -44,17 +46,33 @@ export function nextStep(order: Order) {
   }
 }
 
+export function orderTone(status: Order['status']) {
+  switch (status) {
+    case 'CONFIRMED':
+    case 'HANDED_OFF':
+    case 'RECEIVED':
+      return 'success' as const;
+    case 'NEGOTIATING':
+      return 'active' as const;
+    case 'WAITING_CONTACT':
+    case 'CALLBACK':
+      return 'pending' as const;
+    case 'CANCELLED':
+      return 'danger' as const;
+  }
+}
+
 export function PriceLine({ quote }: { quote: Quote | null }) {
   if (!quote) return <>Cửa hàng sẽ báo giá khi gọi cho bạn</>;
   return (
-    <>
-      {money(quote.total)}
+    <span className="tabular-nums">
+      <strong className="font-medium text-foreground">{money(quote.total)}</strong>
       <span className="text-muted-foreground">
         {' '}
         ({quote.quantity} áo × {money(quote.unitPrice)}
         {quote.discountPercent ? `, đã giảm ${quote.discountPercent}%` : ''})
       </span>
-    </>
+    </span>
   );
 }
 
@@ -113,30 +131,45 @@ export function OrderPanel({ lockedProductId }: { lockedProductId: string }) {
   if (order === undefined) {
     return (
       <section className="panel mt-10" aria-label="Đặt hàng">
-        {error ? <ErrorNote>{error}</ErrorNote> : <p className="text-muted-foreground">Đang tải…</p>}
+        {error ? (
+          <ErrorNote>{error}</ErrorNote>
+        ) : (
+          <p className="text-sm text-muted-foreground">Đang tải…</p>
+        )}
       </section>
     );
   }
 
   if (order) {
     return (
-      <section className="panel mt-10" aria-label="Đơn hàng" data-testid="order-sent">
-        <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          Đơn hàng · {ORDER_STATUS_LABELS[order.status]}
+      <section
+        className="mt-10 rounded-md border border-border bg-card p-6 sm:p-8"
+        aria-label="Đơn hàng"
+        data-testid="order-sent"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-medium tracking-tight text-foreground sm:text-2xl">
+            {order.status === 'WAITING_CONTACT'
+              ? 'Đã gửi đơn. Bạn chờ cửa hàng gọi nhé.'
+              : ORDER_STATUS_LABELS[order.status]}
+          </h2>
+          <Badge tone={orderTone(order.status)}>{ORDER_STATUS_LABELS[order.status]}</Badge>
+        </div>
+
+        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          {nextStep(order)}
         </p>
-        <h2 className="mt-2 text-2xl font-extrabold">
-          {order.status === 'WAITING_CONTACT' ? 'Đã gửi đơn. Bạn chờ cửa hàng gọi nhé.' : ORDER_STATUS_LABELS[order.status]}
-        </h2>
-        <p className="mt-3">{nextStep(order)}</p>
-        <dl className="mt-4 grid gap-1 text-sm sm:grid-cols-[10rem_1fr]">
+
+        <dl className="mt-5 grid gap-2 rounded-md bg-surface-subtle p-4 text-sm sm:grid-cols-[10rem_1fr]">
           <dt className="text-muted-foreground">Số điện thoại</dt>
-          <dd>{order.phone}</dd>
+          <dd className="font-medium text-foreground tabular-nums">{order.phone}</dd>
           <dt className="text-muted-foreground">Tạm tính</dt>
           <dd>
             <PriceLine quote={order.snapshot.quote} />
           </dd>
         </dl>
-        <div className="mt-5 flex flex-wrap gap-2">
+
+        <div className="mt-6 flex flex-wrap gap-2.5">
           <Link href={`/orders/${order.id}`} className={buttonVariants({ size: 'lg' })}>
             Xem đơn hàng
           </Link>
@@ -149,45 +182,52 @@ export function OrderPanel({ lockedProductId }: { lockedProductId: string }) {
   }
 
   return (
-    <section className="panel mt-10" aria-label="Đặt hàng" data-testid="order-form">
-      <h2 className="text-2xl font-extrabold">Bước cuối: gửi đơn đặt hàng</h2>
-      <p className="mt-2 text-muted-foreground">
+    <section
+      className="mt-10 rounded-md border border-border bg-card p-6 sm:p-8"
+      aria-label="Đặt hàng"
+      data-testid="order-form"
+    >
+      <h2 className="text-xl font-medium tracking-tight text-foreground sm:text-2xl">
+        Bước cuối: gửi đơn đặt hàng
+      </h2>
+      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
         Bạn không cần thanh toán online. Sau khi gửi đơn, cửa hàng sẽ gọi cho bạn để xác nhận kích
         cỡ, số lượng và giá rồi mới chuyển đơn cho xưởng in.
       </p>
-      {error && <ErrorNote>{error}</ErrorNote>}
-      <form onSubmit={submit} className="mt-5 grid max-w-lg gap-4">
-        <label className="grid gap-1.5">
-          <span className="font-semibold">Số điện thoại *</span>
-          <input
+      {error && <ErrorNote className="mt-4">{error}</ErrorNote>}
+      <form onSubmit={submit} className="mt-6 grid max-w-lg gap-4">
+        <FieldLabel className="font-medium">
+          <span>Số điện thoại *</span>
+          <Input
             type="tel"
             required
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="0912 345 678"
             autoComplete="tel"
+            className="tabular-nums"
           />
-        </label>
-        <label className="grid gap-1.5">
-          <span className="font-semibold">Tên người nhận cuộc gọi</span>
-          <input
+        </FieldLabel>
+        <FieldLabel className="font-medium">
+          <span>Tên người nhận cuộc gọi</span>
+          <Input
             value={contactName}
             maxLength={120}
             onChange={(e) => setContactName(e.target.value)}
             autoComplete="name"
           />
-        </label>
-        <label className="grid gap-1.5">
-          <span className="font-semibold">Ghi chú cho cửa hàng</span>
-          <textarea
+        </FieldLabel>
+        <FieldLabel className="font-medium">
+          <span>Ghi chú cho cửa hàng</span>
+          <Textarea
             rows={3}
             value={note}
             maxLength={3000}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Ví dụ: gọi sau 18 giờ, cần áo trước ngày 15"
           />
-        </label>
-        <div>
+        </FieldLabel>
+        <div className="pt-1">
           <Button type="submit" size="lg" disabled={busy || !phone.trim()}>
             {busy ? 'Đang gửi…' : 'Gửi đơn đặt hàng'}
           </Button>

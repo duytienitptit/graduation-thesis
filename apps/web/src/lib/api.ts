@@ -30,7 +30,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 
 export interface AnswerError {
   questionId: string;
-  code: 'unknown' | 'invalid' | 'too-long' | 'too-many-files' | 'required';
+  code: 'unknown' | 'invalid' | 'too-long' | 'too-many-files' | 'too-many-picks' | 'required';
 }
 
 export class ApiError extends Error {
@@ -137,14 +137,21 @@ interface BaseQuestion {
   id: string;
   label: string;
   required: boolean;
+  hint?: string;
   visibleWhen?: { questionId: string; equals: string };
+  /** Required only when another question has this answer. */
+  requiredWhen?: { questionId: string; equals: string };
 }
 
 export type Question = BaseQuestion &
   (
-    | { type: 'choice'; options: { value: string; label: string }[] }
+    /** `image` is a path under this app's public folder; the file may not exist yet. */
+    | { type: 'choice'; options: { value: string; label: string; image?: string }[] }
     | { type: 'text' | 'longText'; placeholder?: string }
     | { type: 'upload'; maxFiles: number }
+    | { type: 'colours'; options: { value: string; label: string; hex: string }[]; maxPicks: number }
+    /** The gallery template, or `none` for "Tự thiết kế từ đầu". */
+    | { type: 'template'; allowed: string[] }
   );
 
 export interface QuestionSet {
@@ -163,8 +170,28 @@ export const getQuestions = (productId: string) =>
 export const getQuote = (specs: ChosenSpecs) =>
   api<Quote>('/catalog/quote', { method: 'POST', body: JSON.stringify(specs) });
 
-export const createSession = (specs: ChosenSpecs) =>
+/** Starts a session; with a gallery template, its answers fill the draft. */
+export const createSession = (specs: ChosenSpecs & { templateId?: string }) =>
   api<DesignSession>('/design/sessions', { method: 'POST', body: JSON.stringify(specs) });
+
+export type Occasion = 'class' | 'team' | 'company' | 'event' | 'friends' | 'family';
+
+export interface DesignTemplate {
+  id: string;
+  shirtType: string;
+  name: string;
+  occasions: Occasion[];
+  style: string;
+  defaults: Answers;
+  /** The API path of the preview image, or null while it does not exist. */
+  image: string | null;
+}
+
+export const listTemplates = () => api<DesignTemplate[]>('/design/templates');
+
+/** Template images are served by the API, so their path needs the API's address. */
+export const templateImageUrl = (template: DesignTemplate) =>
+  template.image ? `${API_URL}${template.image}` : null;
 
 export const saveAnswers = (id: string, answers: Answers) =>
   api<DesignSession>(`/design/sessions/${id}/answers`, {

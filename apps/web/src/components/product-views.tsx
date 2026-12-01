@@ -4,7 +4,9 @@ import { FormEvent, useState } from 'react';
 import { ErrorNote } from '@/components/error-note';
 import { TaskChatPanel } from '@/components/task-chat';
 import { TaskWaiting } from '@/components/task-waiting';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input, Textarea } from '@/components/ui/input';
 import {
   addExtraView,
   ApiError,
@@ -108,25 +110,29 @@ export function ProductViews({
   return (
     <section aria-label="Các góc của sản phẩm" className="mt-8">
       {locked ? (
-        <p role="status" className="border-l-4 border-cobalt pl-3 font-medium">
+        <p
+          role="status"
+          className="rounded-md border border-status-success-border bg-status-success-bg px-4 py-3 text-sm font-medium text-status-success-fg"
+        >
           Sản phẩm đã được chốt. Bạn không thể sửa ảnh nữa.
         </p>
       ) : (
-        <p className="text-muted-foreground">
-          Duyệt từng góc. Góc chưa ưng có thể tạo lại riêng, các góc đã duyệt giữ nguyên.
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Duyệt từng góc của sản phẩm. Góc chưa ưng có thể tạo lại riêng hoặc nhờ designer chỉnh sửa,
+          các góc đã duyệt giữ nguyên.
         </p>
       )}
 
       {hasLogo && logoPosition && (
-        <p className="mt-2 text-sm text-muted-foreground">
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
           Vị trí logo bạn đã chọn: {logoPosition.toLowerCase()}. Ảnh có thể đặt logo khác đi, còn áo
           thật sẽ in theo vị trí bạn đã chọn.
         </p>
       )}
 
-      {error && <ErrorNote>{error}</ErrorNote>}
+      {error && <ErrorNote className="mt-4">{error}</ErrorNote>}
 
-      <ul className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         {views.map((view) => {
           const generating = view.jobStatus === 'QUEUED' || view.jobStatus === 'RUNNING';
           const failed = view.jobStatus === 'FAILED';
@@ -135,8 +141,8 @@ export function ProductViews({
           const canAskDesigner =
             view.type !== 'FRONT' && view.status !== 'APPROVED' && !generating && !designerOpen;
           return (
-            <li key={view.id} data-testid={`view-${view.type}`}>
-              <div className="relative flex aspect-square items-center justify-center overflow-hidden border border-mist bg-white">
+            <li key={view.id} data-testid={`view-${view.type}`} className="flex flex-col">
+              <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-sm bg-surface-stone">
                 {view.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- expiring storage link
                   <img src={view.imageUrl} alt={label} className="size-full object-contain" />
@@ -148,7 +154,7 @@ export function ProductViews({
                 {generating && (
                   <p
                     role="status"
-                    className="absolute inset-x-0 bottom-0 bg-cobalt px-3 py-2 text-center text-sm font-medium text-white motion-safe:animate-pulse"
+                    className="absolute inset-x-2.5 bottom-2.5 rounded-xs bg-foreground px-3 py-2 text-center text-xs font-medium text-background motion-safe:animate-pulse"
                   >
                     Đang tạo ảnh…
                   </p>
@@ -156,33 +162,31 @@ export function ProductViews({
                 {designerOpen && (
                   <p
                     role="status"
-                    className="absolute inset-x-0 bottom-0 bg-ink px-3 py-2 text-center text-sm font-medium text-white"
+                    className="absolute inset-x-2.5 bottom-2.5 rounded-xs bg-foreground px-3 py-2 text-center text-xs font-medium text-background"
                   >
                     {view.task!.status === 'ASSIGNED' ? 'Designer đang làm góc này' : 'Đang tìm designer'}
                   </p>
                 )}
               </div>
 
-              <div className="mt-2 flex items-baseline justify-between gap-3">
-                <h3 className="font-semibold">{label}</h3>
-                {view.status === 'APPROVED' && (
-                  <span className="text-sm text-cobalt">Đã duyệt</span>
-                )}
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <h3 className="text-base font-medium text-foreground">{label}</h3>
+                {view.status === 'APPROVED' && <Badge tone="success">Đã duyệt</Badge>}
               </div>
 
               {failed && !designerOpen && (
-                <p role="alert" className="mt-1 text-sm text-magenta">
+                <p role="alert" className="mt-1.5 text-xs font-medium text-destructive">
                   Không tạo được ảnh. Lượt này không bị tính.
                 </p>
               )}
               {view.task?.status === 'CLOSED' && view.status !== 'APPROVED' && (
-                <p className="mt-1 text-sm text-muted-foreground">
+                <p className="mt-1.5 text-xs text-muted-foreground">
                   Designer đã đóng yêu cầu: {view.task.closeReason}
                 </p>
               )}
 
               {!locked && !generating && !designerOpen && (
-                <div className="mt-2 flex flex-wrap gap-2">
+                <div className="mt-3 flex flex-wrap gap-2">
                   {view.status === 'READY' && (
                     <>
                       <Button
@@ -228,26 +232,37 @@ export function ProductViews({
               )}
 
               {!locked && askingFor === view.id && canAskDesigner && (
-                <form onSubmit={(event) => void submitViewTask(event, view.id)} className="mt-3">
-                  <label htmlFor={`view-task-${view.id}`} className="text-sm font-semibold">
+                <form
+                  onSubmit={(event) => void submitViewTask(event, view.id)}
+                  className="mt-3 rounded-md border border-border bg-surface-subtle p-3.5"
+                >
+                  <label
+                    htmlFor={`view-task-${view.id}`}
+                    className="block text-sm font-medium text-foreground"
+                  >
                     Góc này cần sửa gì?
                   </label>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                     Miễn phí. Designer nhận mặt trước đã chọn và câu trả lời của bạn.
                   </p>
-                  <textarea
+                  <Textarea
                     id={`view-task-${view.id}`}
                     rows={3}
                     maxLength={2000}
                     value={requirement}
                     onChange={(event) => setRequirement(event.target.value)}
-                    className="mt-2 block w-full border border-mist bg-white px-3 py-2 text-sm outline-none focus-visible:border-cobalt focus-visible:ring-3 focus-visible:ring-ring/50"
+                    className="mt-2.5 bg-background"
                   />
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="mt-2.5 flex flex-wrap gap-2">
                     <Button size="sm" type="submit" disabled={busy || !requirement.trim()}>
                       Gửi cho designer
                     </Button>
-                    <Button size="sm" type="button" variant="outline" onClick={() => setAskingFor(null)}>
+                    <Button
+                      size="sm"
+                      type="button"
+                      variant="outline"
+                      onClick={() => setAskingFor(null)}
+                    >
                       Thôi
                     </Button>
                   </div>
@@ -262,7 +277,7 @@ export function ProductViews({
         <section
           key={view.id}
           aria-label={`Designer làm góc ${viewLabel(view, hasLogo).toLowerCase()}`}
-          className="mt-10 border-t border-mist pt-6"
+          className="mt-10 rounded-md border border-border bg-card p-5 sm:p-6"
           data-testid={`view-task-${view.type}`}
         >
           {view.task!.status === 'WAITING' ? (
@@ -273,7 +288,7 @@ export function ProductViews({
             />
           ) : (
             <>
-              <h2 className="overprint text-3xl font-extrabold">
+              <h2 className="text-xl font-medium tracking-tight text-foreground sm:text-2xl">
                 {view.task!.designerName} đang làm {viewLabel(view, hasLogo).toLowerCase()}
               </h2>
               <TaskChatPanel taskId={view.task!.id} />
@@ -285,41 +300,47 @@ export function ProductViews({
       {!locked && (
         <>
           {extras.length < MAX_EXTRA_VIEWS && (
-            <form onSubmit={submitExtra} className="mt-10 max-w-lg">
-              <label htmlFor="extra-view" className="font-semibold">
+            <form onSubmit={submitExtra} className="mt-10 max-w-xl">
+              <label htmlFor="extra-view" className="block text-sm font-medium text-foreground">
                 Thêm góc khác
-                <span className="ml-2 text-sm font-normal text-muted-foreground">
-                  Không bắt buộc, tối đa {MAX_EXTRA_VIEWS} góc, mỗi góc dùng 1 lượt
+                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                  Không bắt buộc · Tối đa {MAX_EXTRA_VIEWS} góc · Mỗi góc dùng 1 lượt
                 </span>
               </label>
-              <div className="mt-3 flex gap-2">
-                <input
+              <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+                <Input
                   id="extra-view"
                   value={extra}
                   maxLength={300}
                   disabled={noCredits}
                   onChange={(event) => setExtra(event.target.value)}
                   placeholder="Ví dụ: cận tay áo"
-                  className="block w-full border border-mist bg-white px-3 py-2 outline-none focus-visible:border-cobalt focus-visible:ring-3 focus-visible:ring-ring/50"
                 />
-                <Button type="submit" variant="outline" disabled={busy || noCredits || !extra.trim()}>
+                <Button
+                  type="submit"
+                  variant="outline"
+                  className="shrink-0"
+                  disabled={busy || noCredits || !extra.trim()}
+                >
                   Thêm góc
                 </Button>
               </div>
             </form>
           )}
 
-          <p className="mt-6 text-sm text-muted-foreground" data-testid="usage">
+          <p className="mt-6 text-xs text-muted-foreground tabular-nums" data-testid="usage">
             {noCredits
               ? `Bạn đã dùng hết ${usage.limit} lượt hôm nay.`
               : `Còn ${usage.remaining} trong ${usage.limit} lượt hôm nay.`}
           </p>
 
-          <div className="mt-8 border-t border-mist pt-6">
+          <div className="mt-8 border-t border-border pt-6">
             {confirmingLock ? (
-              <>
-                <p>Sau khi chốt, ảnh không sửa được nữa. Muốn đổi, bạn phải thiết kế lại từ đầu.</p>
-                <div className="mt-3 flex flex-wrap gap-2">
+              <div className="max-w-xl rounded-md border border-border bg-surface-subtle p-4 sm:p-5">
+                <p className="text-sm leading-relaxed text-foreground">
+                  Sau khi chốt, ảnh không sửa được nữa. Muốn đổi, bạn phải thiết kế lại từ đầu.
+                </p>
+                <div className="mt-3.5 flex flex-wrap gap-2">
                   <Button
                     size="lg"
                     disabled={busy}
@@ -333,7 +354,7 @@ export function ProductViews({
                     Xem lại
                   </Button>
                 </div>
-              </>
+              </div>
             ) : (
               <>
                 <Button
@@ -344,12 +365,12 @@ export function ProductViews({
                   Chốt sản phẩm
                 </Button>
                 {withDesigner.length > 0 && (
-                  <p className="mt-2 text-sm text-muted-foreground">
+                  <p className="mt-2 text-xs text-muted-foreground">
                     Đang có designer làm một góc. Chốt được khi designer làm xong.
                   </p>
                 )}
                 {!allApproved && (
-                  <p className="mt-2 text-sm text-muted-foreground">
+                  <p className="mt-2 text-xs text-muted-foreground">
                     Hãy duyệt đủ mặt trước, mặt sau và ảnh cận để chốt.
                   </p>
                 )}

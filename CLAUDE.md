@@ -4,7 +4,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 0 to 9 of `docs/02-implementation-plan.md` are done, with the real two-account Telegram check deferred to the owner. Phase 10's backend is done: login, products and prices, orders, admin and support from the team's `FaxTech-1/` app now run in `apps/api`. The admin, workshop and customer order screens (step 10.8) are done in a simple look; restyling the design studio (10.7) is on hold by the owner's choice; `FaxTech-1/front-end/src` stays, git-ignored, as their model. The repo is a pnpm workspace (`apps/api` and `apps/web`).
+Phases 0 to 9 of `docs/02-implementation-plan.md` are done, with the real two-account Telegram check deferred to the owner. Phase 10's backend is done: login, products and prices, orders, admin and support from the team's `FaxTech-1/` app now run in `apps/api`. Phase 11 (template gallery and step-by-step questions) is done. The whole web UI was redesigned on 2026-12-01 with Antigravity and the Impeccable skill (section "UI redesign" of the plan). `FaxTech-1/` was deleted on 2026-11-30. The repo is a pnpm workspace (`apps/api` and `apps/web`).
+
+- **UI work:** read `apps/web/PRODUCT.md` and `apps/web/DESIGN.md` first, and follow the Impeccable skill (`.claude/skills/impeccable`). Its scripts run from `apps/web`. Keep the Vietnamese labels and `data-testid`s that `e2e/` reads.
+- **Images:** picture-card and demo images are in `apps/web/public/`; template images are in `apps/api/assets/templates/`. They are WebP; convert any new PNG with `cwebp` before adding it.
 
 - `pnpm install`, then `pnpm dev` starts everything: services, migrations, seed, API on 4000, web on 3000.
 - `pnpm services:up` starts PostgreSQL (port 5433), Redis (6379) and MinIO (9000, console 9001); `pnpm services:down` stops them.
@@ -36,6 +39,8 @@ Planned stack: Next.js, NestJS, PostgreSQL with Prisma, Redis with BullMQ, Socke
 - `docs/02-implementation-plan.md` is the build order, with status per phase.
 - `docs/03-team-integration.md` is the integration guide for Persons 1 and 2 and their AI assistants: interfaces to replace, routes, events, invariants and open contract questions.
 - `docs/04-team-overview-diagrams.md` explains the same part to people, in Vietnamese, with Mermaid diagrams.
+- `docs/05-question-set-redesign.md` is the approved shopping-style question set and template gallery (phase 11); it replaces section 4 of `01` once built.
+- `docs/06-image-prompts.md` lists every picture-card and template image with its file name and prompt. The owner generates them with Antigravity; do not generate them with the paid image API.
 - `docs/00-project-overview.md` covers the whole system. Its sections 5 and 6 show the original assignment, which has since changed.
 - `docs/diagrams/` holds the Mermaid source diagrams and the overview picture, which has Vietnamese labels. 
 

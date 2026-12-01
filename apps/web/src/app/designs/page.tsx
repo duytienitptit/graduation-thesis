@@ -1,10 +1,15 @@
 'use client';
 
+import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ColouredShirtPreview, Heading } from '@/components/common';
 import { ErrorNote } from '@/components/error-note';
+import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
-import { ApiError, DesignSession, listSessions } from '@/lib/api';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ApiError, DesignSession, listSessions, money } from '@/lib/api';
 import { useUser } from '@/lib/use-user';
 
 const STATUS_LABELS: Record<DesignSession['status'], string> = {
@@ -15,7 +20,18 @@ const STATUS_LABELS: Record<DesignSession['status'], string> = {
   DESIGNER: 'Đang làm với designer',
 };
 
-/** The customer's design sessions; the shell's sidebar links here. */
+const STATUS_TONES: Record<
+  DesignSession['status'],
+  'neutral' | 'active' | 'pending' | 'success'
+> = {
+  ANSWERING: 'neutral',
+  ANSWERED: 'active',
+  DESIGNER: 'pending',
+  VIEWS: 'active',
+  LOCKED: 'success',
+};
+
+/** The customer's design sessions; the shell header links here. */
 export default function DesignsPage() {
   const { user, error: userError } = useUser();
   const [sessions, setSessions] = useState<DesignSession[] | null>(null);
@@ -29,52 +45,88 @@ export default function DesignsPage() {
   }, [user]);
 
   return (
-    <div className="mx-auto max-w-4xl">
-      <div>
-        {userError && <ErrorNote>{userError}</ErrorNote>}
+    <div className="mx-auto max-w-5xl pb-16">
+      {userError && <ErrorNote>{userError}</ErrorNote>}
 
-        {user?.role === 'CUSTOMER' && (
-          <>
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <h1 className="overprint text-6xl font-extrabold sm:text-7xl">Áo của bạn</h1>
-              <Link href="/" className={buttonVariants({ size: 'lg' })}>
-                Thiết kế áo mới
-              </Link>
+      {user?.role === 'CUSTOMER' && (
+        <>
+          <Heading
+            title="Áo của bạn"
+            text="Tiếp tục các bản nháp đang thiết kế hoặc xem lại sản phẩm bạn đã chốt."
+          >
+            <Link href="/" className={buttonVariants({ size: 'lg' })}>
+              Thiết kế áo mới
+            </Link>
+          </Heading>
+
+          {error && <ErrorNote className="mb-6">{error}</ErrorNote>}
+
+          {sessions === null && !error && (
+            <div className="space-y-3">
+              {[0, 1, 2].map((slot) => (
+                <Skeleton key={slot} className="h-20 w-full rounded-md" />
+              ))}
             </div>
+          )}
 
-            {error && <ErrorNote>{error}</ErrorNote>}
+          {sessions?.length === 0 && (
+            <EmptyState
+              title="Bạn chưa có thiết kế nào"
+              description="Hãy chọn một loại áo hoặc mẫu có sẵn trong thư viện để bắt đầu."
+              action={
+                <div className="flex flex-wrap gap-2">
+                  <Link href="/" className={buttonVariants()}>
+                    Chọn dòng áo
+                  </Link>
+                  <Link href="/gallery" className={buttonVariants({ variant: 'outline' })}>
+                    Xem thư viện mẫu
+                  </Link>
+                </div>
+              }
+            />
+          )}
 
-            {sessions?.length === 0 && (
-              <p className="mt-8 text-muted-foreground">
-                Bạn chưa có thiết kế nào. Hãy chọn một loại áo để bắt đầu.
-              </p>
-            )}
-
-            {!!sessions?.length && (
-              <ul className="mt-8 divide-y divide-mist border-y border-mist">
-                {sessions.map(({ id, status, specSnapshot: spec }) => (
-                  <li key={id}>
-                    <Link
-                      href={`/design/${id}`}
-                      className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 px-1 py-4 outline-none transition-colors hover:bg-white focus-visible:ring-3 focus-visible:ring-ring/50"
-                    >
-                      <span className="flex items-center gap-3 font-medium">
-                        <span
-                          aria-hidden
-                          className="size-4 rounded-full border border-mist"
-                          style={{ background: spec.colour.hex }}
+          {!!sessions?.length && (
+            <ul className="divide-y divide-border overflow-hidden rounded-md border border-border bg-card">
+              {sessions.map(({ id, status, specSnapshot: spec }) => (
+                <li key={id}>
+                  <Link
+                    href={`/design/${id}`}
+                    className="group flex items-center justify-between gap-4 p-4 transition-colors outline-none hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:px-5"
+                  >
+                    <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
+                      <div className="size-14 shrink-0 overflow-hidden rounded-xs bg-surface-stone">
+                        <ColouredShirtPreview
+                          shirtType={spec.product.shirtType}
+                          colourHex={spec.colour.hex}
+                          compact
                         />
-                        {spec.product.name}, {spec.colour.name.toLowerCase()}
-                      </span>
-                      <span className="text-sm text-muted-foreground">{STATUS_LABELS[status]}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </div>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-base font-medium text-foreground">
+                          {spec.product.name}, {spec.colour.name.toLowerCase()}
+                        </p>
+                        <p className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums sm:text-sm">
+                          {spec.material.name} · Size {spec.size} · SL {spec.quantity}
+                          {spec.quote ? ` · ${money(spec.quote.total)}` : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-3">
+                      <Badge tone={STATUS_TONES[status]}>{STATUS_LABELS[status]}</Badge>
+                      <ChevronRight
+                        aria-hidden="true"
+                        className="hidden size-4 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 sm:block"
+                      />
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
     </div>
   );
 }

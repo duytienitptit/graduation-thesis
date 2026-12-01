@@ -18,10 +18,14 @@ function LoginPanel() {
   }, [user, next, router]);
 
   return (
-    <section className="panel mx-auto max-w-md">
-      <h1 className="mb-2">Chào mừng trở lại</h1>
-      <AuthForm onDone={setUser} />
-    </section>
+    <div className="mx-auto w-full max-w-[420px] py-8 sm:py-14">
+      <h1 className="text-[1.75rem] leading-tight font-medium tracking-tight text-foreground">
+        Nhập email để đăng nhập hoặc tạo tài khoản.
+      </h1>
+      <div className="mt-3">
+        <AuthForm onDone={setUser} />
+      </div>
+    </div>
   );
 }
 

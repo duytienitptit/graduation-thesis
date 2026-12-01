@@ -1,7 +1,23 @@
-export function ErrorNote({ children }: { children: React.ReactNode }) {
+import { AlertCircle } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+export function ErrorNote({
+  children,
+  className,
+}: {
+  children: React.ReactNode;
+  className?: string;
+}) {
   return (
-    <p role="alert" className="mt-4 border-l-4 border-magenta pl-3 text-sm">
-      {children}
-    </p>
+    <div
+      role="alert"
+      className={cn(
+        'mt-4 flex items-start gap-2.5 rounded-md border border-status-danger-border bg-status-danger-bg px-3.5 py-2.5 text-sm font-medium text-status-danger-fg',
+        className,
+      )}
+    >
+      <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
   );
 }

@@ -8,7 +8,7 @@
 
 This part takes a customer from a need to a **locked product with at least 3 images** (front, back, logo close-up), through AI or with a real designer reached by Telegram. Phases 0 to 8 are done:
 
-- Question set for 3 shirt types (`PRINTED`, `FOOTBALL`, `VOLLEYBALL`), saved answers, reference uploads.
+- Question set for 3 shirt types (`PRINTED`, `FOOTBALL`, `VOLLEYBALL`), saved answers, reference uploads. Since phase 11 a customer can start from a template gallery; each section of a set is one step on the web, and question kinds are `choice` (options may carry an `image`), `text`, `longText`, `upload`, `colours` (swatches, up to `maxPicks`) and `template` (see `05-question-set-redesign.md`).
 - AI image creation and editing (Google Nano Banana 2, `gemini-3.1-flash-image`) through a BullMQ queue, with a limit of 20 images per account per Vietnam day.
 - Views from the main image; approve or regenerate each view; lock the product.
 - Designer branch: task, Telegram notice to free designers, atomic claim, web chat, samples, "Agree", final with required back content, "Done", then the views step.
@@ -206,7 +206,8 @@ All need login except `GET /health`. Role limits in parentheses; `:id` is a UUID
 
 Design:
 - `GET /design/products/:productId/questions`
-- `POST /design/sessions` (customer); `GET /design/sessions` (customer); `GET /design/sessions/:id`
+- `GET /design/templates?shirtType=&occasion=` and `GET /design/templates/:id/image` (public): the gallery of design templates (`apps/api/src/design/templates.data.ts`) and their PNG pictures, which may not exist yet (`image: null`)
+- `POST /design/sessions` (customer), with an optional `templateId` that fills the draft with the template's answers (400 `unknown-template` or `template-mismatch`); `GET /design/sessions` (customer); `GET /design/sessions/:id`
 - `PUT /design/sessions/:id/answers`, `POST /design/sessions/:id/answers/submit` (customer)
 - `POST /design/sessions/:id/images`, `POST /design/sessions/:id/edits` (customer)
 - `GET /design/sessions/:id/workspace`: everything the design screen needs, including the latest whole-shirt task and each view's latest task

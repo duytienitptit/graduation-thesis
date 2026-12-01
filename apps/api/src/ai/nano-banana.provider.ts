@@ -66,9 +66,17 @@ export class NanoBananaProvider extends ImageProvider {
     }
 
     if (!res.ok) {
+      const detail = await errorDetail(res);
+      // The project's monthly spend cap also answers 429, but waiting a few seconds will not lift it.
+      const capped = res.status === 429 && /spend(ing)? cap/i.test(detail.message);
       // A rate limit or a server fault may pass; anything else will fail the same way again.
-      const retryable = res.status === 429 || res.status >= 500;
-      throw new ImageProviderError(`Image API returned ${res.status}`, retryable);
+      const retryable = !capped && (res.status === 429 || res.status >= 500);
+      // Only Google's status code goes in the message: its free text could echo the request.
+      const reason = capped ? 'monthly spend cap reached' : detail.status;
+      throw new ImageProviderError(
+        `Image API returned ${res.status}${reason ? ` (${reason})` : ''}`,
+        retryable,
+      );
     }
     return (await res.json()) as GeminiResponse;
   }
@@ -85,5 +93,17 @@ export class NanoBananaProvider extends ImageProvider {
 
     const reason = body.promptFeedback?.blockReason ?? candidate?.finishReason ?? 'unknown';
     throw new ImageProviderError(`Image API returned no image (${reason})`, false);
+  }
+}
+
+/** Google's error status (such as RESOURCE_EXHAUSTED) and message, when the body has them. */
+async function errorDetail(res: Response): Promise<{ status: string; message: string }> {
+  try {
+    const body = (await res.json()) as { error?: { status?: unknown; message?: unknown } };
+    const status = typeof body.error?.status === 'string' ? body.error.status : '';
+    const message = typeof body.error?.message === 'string' ? body.error.message : '';
+    return { status: /^[A-Z_]{1,40}$/.test(status) ? status : '', message };
+  } catch {
+    return { status: '', message: '' };
   }
 }

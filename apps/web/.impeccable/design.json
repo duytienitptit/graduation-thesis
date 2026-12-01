@@ -1,0 +1,244 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T02:47:00Z",
+  "title": "Design System: FaxTech",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Jet Ink",
+        "canonical": "oklch(0.178 0 0)",
+        "tonalRamp": [
+          "oklch(0.14 0 0)",
+          "oklch(0.178 0 0)",
+          "oklch(0.28 0 0)",
+          "oklch(0.42 0 0)",
+          "oklch(0.58 0 0)",
+          "oklch(0.74 0 0)",
+          "oklch(0.88 0 0)",
+          "oklch(0.96 0 0)"
+        ]
+      },
+      "signal-rust": {
+        "role": "primary",
+        "displayName": "Athletic Signal Rust",
+        "canonical": "oklch(0.525 0.195 31)",
+        "tonalRamp": [
+          "oklch(0.25 0.1 31)",
+          "oklch(0.36 0.15 31)",
+          "oklch(0.45 0.18 31)",
+          "oklch(0.525 0.195 31)",
+          "oklch(0.64 0.16 31)",
+          "oklch(0.78 0.1 31)",
+          "oklch(0.89 0.05 31)",
+          "oklch(0.96 0.02 31)"
+        ]
+      },
+      "studio-stone": {
+        "role": "neutral",
+        "displayName": "Studio Stone (#F2F2EE)",
+        "canonical": "oklch(0.96 0.005 102)",
+        "tonalRamp": [
+          "oklch(0.24 0.006 102)",
+          "oklch(0.38 0.006 102)",
+          "oklch(0.52 0.006 102)",
+          "oklch(0.68 0.006 102)",
+          "oklch(0.82 0.005 102)",
+          "oklch(0.91 0.005 102)",
+          "oklch(0.96 0.005 102)",
+          "oklch(0.985 0.003 102)"
+        ]
+      },
+      "utility-cloud": {
+        "role": "neutral",
+        "displayName": "Utility Cloud",
+        "canonical": "oklch(0.97 0 0)",
+        "tonalRamp": [
+          "oklch(0.22 0 0)",
+          "oklch(0.36 0 0)",
+          "oklch(0.52 0 0)",
+          "oklch(0.68 0 0)",
+          "oklch(0.82 0 0)",
+          "oklch(0.915 0 0)",
+          "oklch(0.97 0 0)",
+          "oklch(0.99 0 0)"
+        ]
+      },
+      "muted-graphite": {
+        "role": "neutral",
+        "displayName": "Muted Graphite",
+        "canonical": "oklch(0.49 0.004 265)",
+        "tonalRamp": [
+          "oklch(0.18 0.004 265)",
+          "oklch(0.34 0.004 265)",
+          "oklch(0.49 0.004 265)",
+          "oklch(0.6 0.004 265)",
+          "oklch(0.72 0.003 265)",
+          "oklch(0.84 0.002 265)",
+          "oklch(0.92 0.001 265)",
+          "oklch(0.97 0.001 265)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display (Anton)",
+        "purpose": "Single-line monumental uppercase campaign statement on the storefront hero."
+      },
+      "headline": {
+        "displayName": "Section Headline (Archivo 500)",
+        "purpose": "Calm 24px sentence-case section titles across retail and app surfaces."
+      },
+      "title": {
+        "displayName": "Editorial & Card Title (Archivo 500)",
+        "purpose": "Featured 50/50 banners, occasion cards, and modal headers."
+      },
+      "body": {
+        "displayName": "Retail & UI Body (Archivo 400/500)",
+        "purpose": "16px 4-line product captions, navigation links, forms, and tables."
+      },
+      "label": {
+        "displayName": "Utility & Status Label (Archivo 500)",
+        "purpose": "12px top utility bar, semantic status badges, and table headers."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-sm",
+        "value": "0 2px 8px oklch(0.178 0 0 / 0.05)",
+        "purpose": "Subtle lift for floating controls."
+      },
+      {
+        "name": "shadow-md",
+        "value": "0 8px 24px oklch(0.178 0 0 / 0.08)",
+        "purpose": "Fixed status toast notifications."
+      },
+      {
+        "name": "shadow-dialog",
+        "value": "0 24px 64px oklch(0.178 0 0 / 0.2)",
+        "purpose": "Focus-trapped modal dialogs and slide-over mobile navigation drawers."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out-expo",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Smooth athletic deceleration for garment hover scale, crossfade, and drawers."
+      },
+      {
+        "name": "duration-fast",
+        "value": "150ms",
+        "purpose": "Pill button and input border transitions."
+      },
+      {
+        "name": "duration-base",
+        "value": "220ms",
+        "purpose": "Modal and drawer transitions."
+      }
+    ],
+    "breakpoints": [
+      { "name": "xs", "value": "360px" },
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1440px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Pill Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Compact retail-proportioned solid pill CTA in Archivo Medium.",
+      "html": "<button class=\"ds-btn-primary\">Chọn áo &amp; báo giá</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 22px; border-radius: 9999px; border: 1px solid transparent; background: var(--primary, oklch(0.178 0 0)); color: var(--primary-foreground, oklch(1 0 0)); font-family: 'Archivo', Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 500; cursor: pointer; transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1), transform 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-primary:hover { background: #3a3a3c; } .ds-btn-primary:active { transform: scale(0.99); } .ds-btn-primary:focus-visible { outline: 2px solid oklch(0.178 0 0); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Cloud Pill Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Companion utility-cloud pill CTA for secondary storefront actions.",
+      "html": "<button class=\"ds-btn-secondary\">Xem thư viện mẫu</button>",
+      "css": ".ds-btn-secondary { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 22px; border-radius: 9999px; border: 1px solid transparent; background: var(--surface-subtle, oklch(0.97 0 0)); color: var(--foreground, oklch(0.178 0 0)); font-family: 'Archivo', Helvetica, Arial, sans-serif; font-size: 16px; font-weight: 500; cursor: pointer; transition: background-color 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-secondary:hover { background: #e5e5e5; } .ds-btn-secondary:focus-visible { outline: 2px solid oklch(0.178 0 0); outline-offset: 2px; }"
+    },
+    {
+      "name": "Operate Text Input",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "48px clean credential and specification input field.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Email</span><input class=\"ds-input\" type=\"email\" placeholder=\"ban@lop12a.vn\" /></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 6px; font-family: 'Archivo', Helvetica, Arial, sans-serif; } .ds-field-label { font-size: 14px; font-weight: 500; color: oklch(0.178 0 0); } .ds-input { height: 48px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border-strong, oklch(0.815 0 0)); background: oklch(1 0 0); color: oklch(0.178 0 0); font-family: inherit; font-size: 15px; transition: border-color 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-input::placeholder { color: oklch(0.49 0.004 265); } .ds-input:focus-visible { outline: none; border-color: oklch(0.178 0 0); box-shadow: 0 0 0 2px oklch(0.178 0 0 / 0.15); }"
+    },
+    {
+      "name": "Storefront Top Navigation",
+      "kind": "nav",
+      "refersTo": "panel-default",
+      "description": "Sticky 60px white header with geometric wing mark, Anton wordmark, and 16px Medium links.",
+      "html": "<header class=\"ds-nav\"><span class=\"ds-brand\">FAXTECH</span><nav class=\"ds-links\"><a class=\"ds-link ds-link-active\" href=\"#\">Tạo sản phẩm</a><a class=\"ds-link\" href=\"#\">Thư viện mẫu</a><a class=\"ds-link\" href=\"#\">Đơn hàng của tôi</a></nav></header>",
+      "css": ".ds-nav { display: flex; align-items: center; justify-content: space-between; height: 60px; padding: 0 24px; background: oklch(1 0 0); font-family: 'Archivo', Helvetica, Arial, sans-serif; } .ds-brand { font-family: 'Anton', sans-serif; font-size: 22px; letter-spacing: 0.02em; color: oklch(0.178 0 0); } .ds-links { display: flex; height: 100%; gap: 28px; } .ds-link { position: relative; display: inline-flex; align-items: center; height: 100%; font-size: 16px; font-weight: 500; color: oklch(0.178 0 0); text-decoration: none; } .ds-link::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: transparent; transition: background-color 150ms; } .ds-link:hover::after, .ds-link-active::after { background: oklch(0.178 0 0); } .ds-link:focus-visible { outline: 2px solid oklch(0.178 0 0); outline-offset: -2px; }"
+    },
+    {
+      "name": "Product Wall Card",
+      "kind": "card",
+      "refersTo": "panel-default",
+      "description": "Borderless 1:1 #F2F2EE studio garment plate over a 4-line 16px retail caption.",
+      "html": "<button class=\"ds-kit-tile\"><div class=\"ds-kit-plate\"><svg width=\"96\" height=\"112\" viewBox=\"0 0 240 280\" fill=\"none\"><path d=\"M78 44L99 36C106 50 134 50 141 36L162 44L204 78L182 108L162 94V234H78V94L58 108L36 78L78 44Z\" fill=\"#ffffff\" stroke=\"#111111\" stroke-width=\"4\"/></svg></div><div class=\"ds-kit-meta\"><div class=\"ds-kit-title\">Áo đá bóng</div><div class=\"ds-kit-sub\">Áo đấu sân cỏ · In tên, số &amp; huy hiệu</div><div class=\"ds-kit-sub\">8 màu vải · Size S–3XL</div><div class=\"ds-kit-price\">Từ 120.000 ₫</div></div></button>",
+      "css": ".ds-kit-tile { display: flex; flex-direction: column; width: 240px; padding: 0; border: 0; background: transparent; text-align: left; font-family: 'Archivo', Helvetica, Arial, sans-serif; cursor: pointer; } .ds-kit-tile:focus-visible { outline: 2px solid oklch(0.178 0 0); outline-offset: 4px; } .ds-kit-plate { display: flex; align-items: center; justify-content: center; aspect-ratio: 1 / 1; background: oklch(0.96 0.005 102); overflow: hidden; } .ds-kit-plate svg { transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-kit-tile:hover .ds-kit-plate svg { transform: scale(1.025); } .ds-kit-meta { padding-top: 14px; font-size: 16px; line-height: 24px; } .ds-kit-title { font-weight: 500; color: oklch(0.178 0 0); } .ds-kit-sub { font-weight: 400; color: oklch(0.49 0.004 265); font-variant-numeric: tabular-nums; } .ds-kit-price { margin-top: 8px; font-weight: 500; color: oklch(0.178 0 0); font-variant-numeric: tabular-nums; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Club Kit Launch Floor",
+    "overview": "FaxTech presents custom Vietnamese group shirts with the visual clarity, image-first pacing, and typographic restraint of a flagship sportswear storefront. Seamless #f2f2ee (studio-stone) square garment plates, generous pure-white breathing space, and jet-black neo-grotesque typography keep real shirts — printed class tees, football kits, and volleyball jerseys — as the unmistakable hero on every screen.\n\nPersuade surfaces (/ and /gallery) lead with edge-to-edge studio kit grids, one monumental condensed uppercase campaign lockup (Anton), calm 24px sentence-case section titles (Archivo Medium 500), 50/50 editorial feature pairs, and compact text-only pill buttons. Operate surfaces (/design/[id], /designer, /admin/*, /workshop/*, /login) use the same crisp neo-grotesque Archivo hierarchy (400 Regular / 500 Medium), 1px hairlines, tabular VND numerals, and semantic status pills so group leaders and staff always see what happens next without visual noise.\n\nThe system rejects SaaS clichés and visual clutter: purple-blue gradients, programmer monospace fonts on retail prices, split-column marketing checklists, horizontal <hr> dividers inside product cards, right-aligned metadata tags, small icon tiles stacked above headings, eyebrows/kickers above headings, one-sided accent bars, and ambient drop shadows.",
+    "keyCharacteristics": [
+      "Image-first layout grammar with seamless #f2f2ee (studio-stone) 1:1 garment plates and secondary-look hover crossfades.",
+      "Authentic athletic typography pairing Anton (400 block condensed uppercase) for the single campaign headline with Archivo (400 Regular, 500 Medium) across every section header, product card, nav link, form, and table.",
+      "Calm left-aligned 4-line 16px product captions (#111111 500 name, #606063 400 subtitle & specs, #111111 500 VND price) with zero internal borders or arrows.",
+      "Role-aware dual shell: 36px utility strip + 60px horizontal header for Visitors/Customers; 240px disciplined sidebar for Designer, Admin, and Production staff.",
+      "Full mobile ergonomics: 44px minimum mobile touch targets, WCAG AA contrast (>= 5.7:1 on secondary text and placeholders), and zero horizontal overflow down to 360px."
+    ],
+    "rules": [
+      {
+        "name": "The Shirt-Owns-The-Colour Rule",
+        "body": "Interface chrome stays strictly monochrome (pure-white, utility-cloud, studio-stone, primary ink) so multi-coloured team kits command 100% of chromatic attention.",
+        "section": "colors"
+      },
+      {
+        "name": "The Seamless Stone Plate Rule",
+        "body": "Every shirt render sits full-bleed (object-cover) on studio-stone (#f2f2ee) with zero card border, zero drop shadow, and zero inner frame.",
+        "section": "colors"
+      },
+      {
+        "name": "The Calm Medium Section Rule",
+        "body": "Section headings (h2) and editorial titles (h3) are always set in sentence-case Archivo Medium (500) — never condensed all-caps.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Monospace Retail Rule",
+        "body": "Prices (Từ 95.000 ₫), sizes (Size S–3XL), and discounts (5%–15%) use Archivo with tabular-nums, never a programmer monospace font.",
+        "section": "typography"
+      },
+      {
+        "name": "The No-Kicker Rule",
+        "body": "Headings (h1, h2, h3) never carry an eyebrow or small-caps label above them.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-By-Default Rule",
+        "body": "Product tiles, editorial banners, and Operate panels carry zero box-shadow at rest and never nest bordered cards.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do let large 1:1 seamless #f2f2ee garment photography lead every Persuade section and separate sections with generous white space (80px–96px) rather than <hr> lines.",
+      "Do keep copy concise, factual, and scannable, presenting AI and real Designer paths as equal 50/50 choices.",
+      "Do set section titles (h2) and card titles (h3) in sentence-case Archivo Medium (500) and keep tabular-nums on all prices and counts.",
+      "Do maintain >= 44px mobile touch targets, visible :focus-visible rings, and prefers-reduced-motion support."
+    ],
+    "donts": [
+      "Don't place kickers/eyebrows above headings, one-sided borders (border-l-4) on boxes, or small icon tiles above headings (icon-tile-stack).",
+      "Don't add borders, drop shadows, right-aligned monospace tags, or \"Tùy chỉnh ↗\" clutter inside product cards.",
+      "Don't use Anton on navigation links, section headers, form labels, or buttons — keep Anton strictly for the hero statement and brand wordmark.",
+      "Don't invent customer counts, ratings, testimonials, or unverified claims."
+    ]
+  }
+}

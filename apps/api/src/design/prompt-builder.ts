@@ -1,6 +1,8 @@
 import { ShirtType } from '../integrations/catalog/catalog.port.js';
 import { Answers } from './answers.js';
 import { SpecSnapshot } from './design-session.service.js';
+import { ACCENT_COLOURS } from './question-sets.js';
+import { findTemplate, NO_TEMPLATE, TEMPLATE_REFERENCE } from './templates.js';
 
 // Prompts are English because image models follow it best. What the customer
 // typed stays as typed: "quotes" for words to print, [brackets] for descriptions.
@@ -46,6 +48,17 @@ const IMAGE_STYLES: Record<string, string> = {
 const PLACEMENTS: Record<string, string> = {
   'large-centre-chest': 'large, in the centre of the chest',
   'small-left-chest': "small, on the wearer's left chest, which is the right side of the image",
+  'full-front': 'large, covering the whole front from below the collar to near the hem',
+};
+
+const THEMES: Record<string, string> = {
+  animals: 'an animal illustration',
+  landscape: 'a landscape scene',
+  typography: 'decorative lettering as the main design',
+  emblem: 'an emblem or badge for a class or group',
+  character: 'an original cartoon character, not based on any known character',
+  geometric: 'abstract geometric shapes',
+  sport: 'a sports theme',
 };
 
 const PATTERNS: Record<string, string> = {
@@ -133,10 +146,12 @@ export function printedTextBlock(texts: PrintedText[]) {
 const described = (value: string) => `[${oneLine(value).replace(/[[\]]/g, '')}]`;
 
 function printedLines(a: Answers) {
+  const theme = THEMES[text(a, 'theme') ?? ''];
   const main = text(a, 'main_image');
   const style = IMAGE_STYLES[text(a, 'image_style') ?? ''];
   const placement = PLACEMENTS[text(a, 'print_placement') ?? ''];
   const lines = [
+    theme && `The print shows ${theme}.`,
     main && `The main printed image is: ${described(main)}.`,
     style && `Render it as a ${style}.`,
     placement && `The print is ${placement}.`,
@@ -194,9 +209,34 @@ function frontTexts(a: Answers): PrintedText[] {
   return texts;
 }
 
+/** The accent picks, with their hex so the model gets the exact shade. */
+function accentColours(a: Answers) {
+  const picks = Array.isArray(a.accent_colours) ? a.accent_colours : [];
+  return picks
+    .map((pick) => ACCENT_COLOURS.find((colour) => colour.value === pick))
+    .filter((colour) => colour !== undefined)
+    .map((colour) => `${colour.value} (${colour.hex})`)
+    .join(', ');
+}
+
+/** The template the customer started from, if any. */
+function templateLines(a: Answers, withImage: boolean) {
+  const template = text(a, 'template') === NO_TEMPLATE ? undefined : findTemplate(text(a, 'template'));
+  if (!template) return [];
+  return [
+    withImage
+      ? 'Start from the design in the first attached image: keep its layout, pattern and style, and apply the details below, which win where they differ.'
+      : 'Start from this design idea, and apply the details below, which win where they differ.',
+    `The design: ${template.promptHint}`,
+  ];
+}
+
 function commonLines(a: Answers) {
   const occasion = OCCASIONS[text(a, 'occasion') ?? ''];
-  const style = STYLES[text(a, 'style') ?? ''];
+  const template = findTemplate(text(a, 'template'));
+  const style = STYLES[text(a, 'style') ?? template?.style ?? ''];
+  const accents = accentColours(a);
+  // Sessions from before 2026-11-30 typed their colours.
   const include = text(a, 'colours_include');
   const avoid = text(a, 'colours_avoid');
   const unwanted = text(a, 'unwanted');
@@ -204,6 +244,7 @@ function commonLines(a: Answers) {
   return [
     occasion && `It is made for ${occasion}.`,
     style && `The overall style is ${style}.`,
+    accents && `Use these accent colours in the print and the details: ${accents}.`,
     include && `Use these colours in the design: ${described(include)}.`,
     avoid && `Avoid these colours: ${described(avoid)}.`,
     unwanted && `Do not include: ${described(unwanted)}.`,
@@ -211,8 +252,15 @@ function commonLines(a: Answers) {
   ];
 }
 
-/** The prompt for the first image, which is always the front of the shirt. */
-export function buildFirstImagePrompt(specs: SpecSnapshot, answers: Answers): BuiltPrompt {
+/**
+ * The prompt for the first image, which is always the front of the shirt. With
+ * `templateImage`, the template's picture is sent first as the design to start from.
+ */
+export function buildFirstImagePrompt(
+  specs: SpecSnapshot,
+  answers: Answers,
+  options: { templateImage?: boolean } = {},
+): BuiltPrompt {
   const { shirtType } = specs.product;
   const colour = specs.colour.id;
   const material = MATERIALS[specs.material.id] ?? specs.material.name;
@@ -226,6 +274,7 @@ export function buildFirstImagePrompt(specs: SpecSnapshot, answers: Answers): Bu
   const lines = [
     `Product photo of a single ${colour} ${SHIRTS[shirtType]} made of ${material}, seen from the front.`,
     'Show only the shirt, flat and centred on a plain light grey background, with no person and no mannequin.',
+    ...templateLines(answers, !!options.templateImage),
     ...specific,
     ...commonLines(answers),
     ...printedTextBlock(frontTexts(answers)),
@@ -238,10 +287,16 @@ export function buildFirstImagePrompt(specs: SpecSnapshot, answers: Answers): Bu
   return {
     prompt: lines.join('\n'),
     referenceFileIds: [
+      ...(options.templateImage ? templateReference(answers) : []),
       ...files(answers, 'reference_upload'),
       ...files(answers, 'logo_upload'),
     ],
   };
+}
+
+function templateReference(a: Answers) {
+  const id = text(a, 'template');
+  return id && findTemplate(id) ? [`${TEMPLATE_REFERENCE}${id}`] : [];
 }
 
 /** The prompt for an edit. The attached image is the version being changed. */

@@ -71,6 +71,8 @@ Mandatory rule: **the customer must have at least one AI image** before choosing
 
 ## 4. Question set
 
+> **Replaced (2026-12-01).** The question set below is the original design. The built version is in [05-question-set-redesign.md](05-question-set-redesign.md): a template gallery, then short steps with picture cards. The accent colour step from 05 is hidden on the web at the owner's request. The code is the source of truth: `apps/api/src/design/question-sets.ts`.
+
 Only ask what changes the image. Material, shirt colour, size and quantity are already in Person 1's step, so they are not asked again. Most are quick choices. The wording below is translated; the UI is Vietnamese.
 
 **Common to all 3 shirt types**
