@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 0 to 9 of `docs/02-implementation-plan.md` are done, with the real two-account Telegram check deferred to the owner. Phase 10's backend is done: login, products and prices, orders, admin and support from the team's `FaxTech-1/` app now run in `apps/api`. Phase 11 steps 11.1 to 11.3 are done; 11.4 (docs, a Playwright flow through a template, a browser check) is open. The whole web UI was redesigned on 2026-12-01 with Antigravity and the Impeccable skill (section "UI redesign" of the plan). `FaxTech-1/` was deleted on 2026-11-30. The repo is a pnpm workspace (`apps/api` and `apps/web`).
+Phases 0 to 9 of `docs/02-implementation-plan.md` are done, with the real two-account Telegram check deferred to the owner. Phase 10's backend is done: login, products and prices, orders, admin and support from the team's `FaxTech-1/` app now run in `apps/api`. Phase 11 (template gallery and step-by-step questions) is done. The whole web UI was redesigned on 2026-12-01 with Antigravity and the Impeccable skill (section "UI redesign" of the plan). `FaxTech-1/` was deleted on 2026-11-30. The repo is a pnpm workspace (`apps/api` and `apps/web`).
 
 - **UI work:** read `apps/web/PRODUCT.md` and `apps/web/DESIGN.md` first, and follow the Impeccable skill (`.claude/skills/impeccable`). Its scripts run from `apps/web`. Keep the Vietnamese labels and `data-testid`s that `e2e/` reads.
 - **Images:** picture-card and demo images are in `apps/web/public/`; template images are in `apps/api/assets/templates/`. They are WebP; convert any new PNG with `cwebp` before adding it.

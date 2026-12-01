@@ -8,7 +8,7 @@
 
 This part takes a customer from a need to a **locked product with at least 3 images** (front, back, logo close-up), through AI or with a real designer reached by Telegram. Phases 0 to 8 are done:
 
-- Question set for 3 shirt types (`PRINTED`, `FOOTBALL`, `VOLLEYBALL`), saved answers, reference uploads.
+- Question set for 3 shirt types (`PRINTED`, `FOOTBALL`, `VOLLEYBALL`), saved answers, reference uploads. Since phase 11 a customer can start from a template gallery; each section of a set is one step on the web, and question kinds are `choice` (options may carry an `image`), `text`, `longText`, `upload`, `colours` (swatches, up to `maxPicks`) and `template` (see `05-question-set-redesign.md`).
 - AI image creation and editing (Google Nano Banana 2, `gemini-3.1-flash-image`) through a BullMQ queue, with a limit of 20 images per account per Vietnam day.
 - Views from the main image; approve or regenerate each view; lock the product.
 - Designer branch: task, Telegram notice to free designers, atomic claim, web chat, samples, "Agree", final with required back content, "Done", then the views step.

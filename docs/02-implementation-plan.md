@@ -316,7 +316,13 @@ Approved by the owner on 2026-11-30: `05-question-set-redesign.md`, with images 
   - One step per section, with next and back buttons that check the step's required answers.
   - The template question is hidden, because the gallery fills it.
   - The accent colour step is hidden at the owner's request; the API keeps the question as optional.
-- ⬜ 11.4 Docs (`01` section 4, integration guide), the Playwright flow through a template, and a browser check
+- ✅ 11.4 Docs (`01` section 4, integration guide), the Playwright flow through a template, and a browser check
+
+  Done 2026-12-01.
+  - `01` section 4 now points to `05` and the code.
+  - The integration guide lists the new question kinds.
+  - `e2e/template-flow.spec.ts` goes from the gallery, through the steps, to the first AI image.
+  - The 4 Playwright tests pass.
 
 **Done when:** a customer who does not know what to order can pick a template, answer a few picture questions and get a first AI image based on that template.
 
@@ -331,6 +337,10 @@ The owner had Antigravity redesign every web screen with the Impeccable design s
 - **Impeccable** is installed for Claude Code (`.claude/skills`, `.claude/agents`) and for Antigravity (`.agent/skills`, `.agents/hooks.json`).
 - **New shared primitives** are in `apps/web/src/components/ui/`. The shirt preview recolours model photos with masks in `apps/web/public/demo/`.
 - **Images:** every picture-card, template and demo image is WebP (owner's choice, 2026-12-01). That took 71 files from about 71 MB to 3.3 MB.
+- **After review (2026-12-01):**
+  - The home page's discount line comes from the catalog.
+  - A wrong claim ("Hủy trong 48 giờ" for orders) became the real rule: a design task untaken for 48 hours can be cancelled.
+  - The design docs no longer name a real brand as the model.
 - **Checks:** the redesign did not touch the API. The labels and test ids that the Playwright test reads are kept. The 3 Playwright tests and 391 API tests pass.
 
 ## 4. Data outline
