@@ -56,39 +56,53 @@ export function TaskWaiting({
 
   return (
     <div data-testid="task-waiting">
-      <h2 className="overprint text-3xl font-extrabold">{title}</h2>
-      <p className="mt-3 text-muted-foreground">Designer làm việc từ 9:00 đến 17:00 mỗi ngày.</p>
-      {task.waitReason && <p className="mt-2">{WAIT_NOTES[task.waitReason]}</p>}
+      <h2 className="text-xl font-medium tracking-tight text-foreground sm:text-2xl">{title}</h2>
+      <p className="mt-2 text-sm text-muted-foreground">
+        Designer làm việc từ 9:00 đến 17:00 mỗi ngày.
+      </p>
+      {task.waitReason && (
+        <p className="mt-1.5 text-sm leading-relaxed text-foreground">{WAIT_NOTES[task.waitReason]}</p>
+      )}
       {task.noTakerNotice && (
-        <p role="status" className="mt-3 border-l-4 border-magenta pl-3">
+        <p
+          role="status"
+          className="mt-3 rounded-md border border-status-pending-border bg-status-pending-bg px-3.5 py-2.5 text-sm leading-relaxed text-status-pending-fg"
+        >
           Đã hơn 2 giờ làm việc mà chưa designer nào nhận. Yêu cầu vẫn tiếp tục chờ và được gửi lại
           lúc 9:00 mỗi ngày.
         </p>
       )}
-      <p className="mt-6 text-sm font-semibold">Yêu cầu của bạn</p>
-      <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{task.requirement}</p>
 
-      {error && <ErrorNote>{error}</ErrorNote>}
+      <div className="mt-5 rounded-md bg-surface-subtle p-3.5">
+        <p className="text-xs font-medium text-foreground">Yêu cầu của bạn</p>
+        <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
+          {task.requirement}
+        </p>
+      </div>
 
-      <div className="mt-6">
+      {error && <ErrorNote className="mt-4">{error}</ErrorNote>}
+
+      <div className="mt-5">
         {!canCancel ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
             Nếu đến {when(task.cancellableAt)} vẫn chưa ai nhận, bạn có thể hủy yêu cầu.
           </p>
         ) : confirming ? (
-          <>
-            <p>Hủy yêu cầu này? Bạn có thể quay lại sửa bằng AI hoặc nhờ designer lần nữa.</p>
+          <div className="rounded-md border border-border bg-surface-subtle p-3.5">
+            <p className="text-sm text-foreground">
+              Hủy yêu cầu này? Bạn có thể quay lại sửa bằng AI hoặc nhờ designer lần nữa.
+            </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button disabled={busy} onClick={() => void cancel()}>
+              <Button size="sm" disabled={busy} onClick={() => void cancel()}>
                 Hủy yêu cầu
               </Button>
-              <Button variant="outline" onClick={() => setConfirming(false)}>
+              <Button size="sm" variant="outline" onClick={() => setConfirming(false)}>
                 Tiếp tục chờ
               </Button>
             </div>
-          </>
+          </div>
         ) : (
-          <Button variant="outline" onClick={() => setConfirming(true)}>
+          <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
             Hủy yêu cầu
           </Button>
         )}

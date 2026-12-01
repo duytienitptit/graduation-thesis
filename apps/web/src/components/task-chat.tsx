@@ -2,7 +2,9 @@
 
 import { ChangeEvent, FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { ErrorNote } from '@/components/error-note';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/input';
 import {
   agreeToSample,
   ApiError,
@@ -14,6 +16,7 @@ import {
   uploadChatImage,
 } from '@/lib/api';
 import { TaskRoom, useTaskRoom } from '@/lib/use-task-room';
+import { cn } from '@/lib/utils';
 
 const sentAt = (iso: string) =>
   new Intl.DateTimeFormat('vi-VN', {
@@ -26,9 +29,13 @@ const sentAt = (iso: string) =>
 
 function ChatImage({ url, alt }: { url: string; alt: string }) {
   return (
-    <a href={url} target="_blank" rel="noreferrer" className="mt-2 block">
+    <a href={url} target="_blank" rel="noreferrer" className="mt-2 block overflow-hidden rounded-sm">
       {/* eslint-disable-next-line @next/next/no-img-element -- expiring storage link */}
-      <img src={url} alt={alt} className="max-h-72 w-full border border-mist bg-white object-contain" />
+      <img
+        src={url}
+        alt={alt}
+        className="max-h-72 w-full border border-border bg-surface-stone object-contain"
+      />
     </a>
   );
 }
@@ -42,7 +49,7 @@ function Attachment({ attachment }: { attachment: NonNullable<TaskMessage['attac
       href={attachment.url}
       target="_blank"
       rel="noreferrer"
-      className="mt-2 inline-block font-medium text-cobalt underline underline-offset-2"
+      className="mt-2 inline-flex min-h-9 items-center rounded-sm border border-border-strong bg-surface-subtle px-3 text-xs font-medium text-foreground underline underline-offset-4 hover:border-foreground"
     >
       Mở tệp PDF
     </a>
@@ -68,17 +75,22 @@ function Bubble({ message, task, busy, onAgree }: BubbleProps) {
   return (
     <li
       data-testid={`message-${message.kind}`}
-      className={`max-w-[85%] border px-3 py-2 ${
-        own ? 'ml-auto border-cobalt/40 bg-cobalt/5' : 'mr-auto border-mist bg-white'
-      }`}
+      className={cn(
+        'max-w-[88%] rounded-md border px-3.5 py-2.5 sm:max-w-[82%]',
+        own
+          ? 'ml-auto border-foreground/20 bg-background'
+          : 'mr-auto border-border bg-card',
+      )}
     >
-      <p className="text-xs text-muted-foreground">
-        {message.senderName}, {sentAt(message.createdAt)}
+      <p className="text-xs text-muted-foreground tabular-nums">
+        {message.senderName} · {sentAt(message.createdAt)}
       </p>
 
-      {message.kind === 'SAMPLE' && <p className="mt-1 text-sm font-semibold">Ảnh mẫu</p>}
+      {message.kind === 'SAMPLE' && (
+        <p className="mt-1.5 text-sm font-medium text-foreground">Ảnh mẫu</p>
+      )}
       {final && (
-        <p className="mt-1 text-sm font-semibold">
+        <p className="mt-1.5 text-sm font-medium text-foreground">
           Bản cuối{!current && task.status === 'ASSIGNED' ? ' (đã thay bằng bản khác)' : ''}
         </p>
       )}
@@ -88,24 +100,31 @@ function Bubble({ message, task, busy, onAgree }: BubbleProps) {
       )}
 
       {message.text && (
-        <p className="mt-1 whitespace-pre-wrap break-words">
+        <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
           {final && <span className="font-medium">Mặt sau: </span>}
           {message.text}
         </p>
       )}
 
       {final && message.attachment && (
-        <p className="mt-2 text-sm font-medium">Ảnh mặt sau</p>
+        <p className="mt-2 text-xs font-medium text-foreground">Ảnh mặt sau</p>
       )}
       {message.attachment && <Attachment attachment={message.attachment} />}
 
       {message.kind === 'SAMPLE' && agreed && (
-        <p role="status" className="mt-2 text-sm font-medium text-cobalt">
-          {task.side === 'CUSTOMER' ? 'Bạn đã đồng ý mẫu này' : 'Khách đã đồng ý mẫu này'}
-        </p>
+        <div role="status" className="mt-2.5">
+          <Badge tone="success">
+            {task.side === 'CUSTOMER' ? 'Bạn đã đồng ý mẫu này' : 'Khách đã đồng ý mẫu này'}
+          </Badge>
+        </div>
       )}
       {message.kind === 'SAMPLE' && canAgree && (
-        <Button size="sm" className="mt-2" disabled={busy} onClick={() => onAgree(message.versionId!)}>
+        <Button
+          size="sm"
+          className="mt-2.5"
+          disabled={busy}
+          onClick={() => onAgree(message.versionId!)}
+        >
           Đồng ý mẫu này
         </Button>
       )}
@@ -124,7 +143,6 @@ export function TaskChat({ room }: { room: TaskRoom }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const list = useRef<HTMLOListElement>(null);
-  // Follows the newest message, unless the person has scrolled up to read.
   const following = useRef(true);
   const lastTop = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -173,7 +191,6 @@ export function TaskChat({ room }: { room: TaskRoom }) {
   function onScroll() {
     const box = list.current;
     if (!box) return;
-    // Only moving up stops following: an image loading also leaves the view above the bottom.
     if (box.scrollTop < lastTop.current) following.current = false;
     if (box.scrollHeight - box.scrollTop - box.clientHeight < 80) following.current = true;
     lastTop.current = box.scrollTop;
@@ -218,9 +235,8 @@ export function TaskChat({ room }: { room: TaskRoom }) {
         aria-label="Tin nhắn"
         aria-live="polite"
         onScroll={onScroll}
-        // Images grow the list after it first renders.
         onLoadCapture={follow}
-        className="flex h-[28rem] flex-col gap-3 overflow-y-auto border border-mist bg-background p-3"
+        className="flex h-[28rem] flex-col gap-3 overflow-y-auto rounded-md border border-border bg-surface-subtle p-3.5 sm:p-4"
       >
         {messages.length === 0 && (
           <li className="m-auto text-center text-sm text-muted-foreground">Chưa có tin nhắn nào.</li>
@@ -230,22 +246,21 @@ export function TaskChat({ room }: { room: TaskRoom }) {
         ))}
       </ol>
 
-      {error && <ErrorNote>{error}</ErrorNote>}
+      {error && <ErrorNote className="mt-3">{error}</ErrorNote>}
 
       {open ? (
         <form onSubmit={submit} className="mt-3">
           <label htmlFor="chat-text" className="sr-only">
             Tin nhắn
           </label>
-          <textarea
+          <Textarea
             id="chat-text"
             rows={2}
             maxLength={2000}
             value={text}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={onKeyDown}
-            placeholder={designer ? 'Nhắn cho khách' : 'Nhắn cho designer'}
-            className="block w-full border border-mist bg-white px-3 py-2 outline-none focus-visible:border-cobalt focus-visible:ring-3 focus-visible:ring-ring/50"
+            placeholder={designer ? 'Nhắn cho khách…' : 'Nhắn cho designer…'}
           />
           <input
             ref={fileInput}
@@ -265,7 +280,7 @@ export function TaskChat({ room }: { room: TaskRoom }) {
             className="hidden"
             onChange={onSample}
           />
-          <div className="mt-2 flex flex-wrap items-center gap-2">
+          <div className="mt-2.5 flex flex-wrap items-center gap-2">
             <Button type="submit" disabled={busy || !text.trim()}>
               Gửi
             </Button>
@@ -291,7 +306,7 @@ export function TaskChat({ room }: { room: TaskRoom }) {
           </div>
         </form>
       ) : (
-        <p className="mt-3 text-sm text-muted-foreground">
+        <p className="mt-3 text-xs text-muted-foreground">
           {task.status === 'CLOSED'
             ? 'Chat đã đóng vì designer đã đóng task.'
             : task.status === 'ASSIGNED'
@@ -310,14 +325,20 @@ export function TaskChatPanel({ taskId, withBrief }: { taskId: string; withBrief
 
   const chat = (
     <div>
-      {error && <ErrorNote>{error.message}</ErrorNote>}
+      {error && <ErrorNote className="mb-3">{error.message}</ErrorNote>}
       {task?.status === 'ASSIGNED' && task.targetView && task.finalVersionId && (
-        <p role="status" className="mb-3 border-l-4 border-cobalt pl-3 text-sm">
+        <p
+          role="status"
+          className="mb-3 rounded-md border border-status-active-border bg-status-active-bg px-3.5 py-2.5 text-sm text-status-active-fg"
+        >
           Designer đã gửi ảnh góc này. Khi designer bấm hoàn thành, ảnh sẽ vào góc để bạn duyệt.
         </p>
       )}
       {task?.status === 'ASSIGNED' && !task.targetView && task.agreedVersionId && (
-        <p role="status" className="mb-3 border-l-4 border-cobalt pl-3 text-sm">
+        <p
+          role="status"
+          className="mb-3 rounded-md border border-status-active-border bg-status-active-bg px-3.5 py-2.5 text-sm text-status-active-fg"
+        >
           {task.finalVersionId
             ? 'Designer đã gửi bản cuối. Khi designer bấm hoàn thành, hệ thống sẽ tạo các góc còn lại.'
             : 'Bạn đã đồng ý một mẫu. Designer sẽ gửi bản cuối.'}
@@ -330,18 +351,20 @@ export function TaskChatPanel({ taskId, withBrief }: { taskId: string; withBrief
   if (!withBrief) return <div className="mt-4">{chat}</div>;
 
   return (
-    <div className="mt-6 grid gap-8 md:grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)]">
-      {chat}
+    <div className="mt-6 grid gap-6 md:grid-cols-12 md:items-start lg:gap-8">
+      <div className="md:col-span-8">{chat}</div>
       {task && (
-        <div>
-          {/* eslint-disable-next-line @next/next/no-img-element -- expiring storage link */}
-          <img
-            src={task.referenceImageUrl}
-            alt="Ảnh AI gửi cho designer"
-            className="aspect-square w-full border border-mist bg-white object-contain"
-          />
-          <p className="mt-4 text-sm font-semibold">Yêu cầu của bạn</p>
-          <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">
+        <div className="rounded-md border border-border bg-card p-4 sm:p-5 md:col-span-4">
+          <div className="aspect-square overflow-hidden rounded-sm bg-surface-stone p-1">
+            {/* eslint-disable-next-line @next/next/no-img-element -- expiring storage link */}
+            <img
+              src={task.referenceImageUrl}
+              alt="Ảnh AI gửi cho designer"
+              className="size-full object-contain"
+            />
+          </div>
+          <p className="mt-4 text-xs font-medium text-foreground">Yêu cầu của bạn</p>
+          <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
             {task.requirement}
           </p>
         </div>

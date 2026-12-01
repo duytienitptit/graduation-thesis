@@ -288,7 +288,50 @@ Steps (the owner reviews each one before the next):
 
   Backend part done 2026-11-27: `apps/api/src/whole-path.spec.ts` takes one order through the API from sign-up, catalog and quote, answers, the AI image and views, lock and order, to the admin's confirm and handoff and the workshop's receipt. 332 API tests pass. `FaxTech-1/backend` and its build files are deleted; `FaxTech-1/front-end/src` stays, git-ignored, as the model for 10.8 (owner's choice). Left for when the web screens resume: the Playwright path and deleting `FaxTech-1/`.
 
+  `FaxTech-1/` deleted 2026-11-30 (owner's choice, after 10.8). Its look already lives in `apps/web/src/app/globals.css`, so a later 10.7 restyle starts from there. Still left: the Playwright path from choosing a shirt to the admin's confirm.
+
 **Done when:** one order goes from choosing a shirt to the manager's call in the shared project.
+
+## Phase 11. Shop for a design (question set redesign)
+
+Approved by the owner on 2026-11-30: `05-question-set-redesign.md`, with images from `06-image-prompts.md` that the owner generates with Antigravity. The owner accepted the proposal's own answers to its open points: 18 templates, the gallery one link away from the home page, "Tự thiết kế từ đầu" kept, and text-only cards until the images exist.
+
+- ✅ 11.1 API: picture options and colour swatches in the question types, the new question set (steps, template, theme, accent colours), the templates data file and routes, sessions that start from a template, and the template image as the first reference in the prompt
+
+  Done 2026-11-30.
+  - Each section of a question set is one step; `template` is the first question (an id of that shirt type, or `none`).
+  - New question kinds `colours` (12-colour palette, up to 3 picks) and `template`; options carry `image` paths that match `06-image-prompts.md` exactly (46 files); `requiredWhen` makes the description required only for the theme "other".
+  - `colours_include` and `colours_avoid` are retired: old drafts drop them quietly, and old sessions still feed them to the prompt.
+  - Templates: 18 in `templates.data.ts`; images in `apps/api/assets/templates/`, served at `GET /design/templates/:id/image` with a cross-origin resource policy so the web can show them. A template image is sent to the model as the first reference (`template:<id>` among the job's references, read from disk by the worker); without an image the prompt describes the template in words.
+  - Small differences from the proposal: occasion and style (from scratch only) and the sponsor sit in the "Nội dung in" step, and the image style stays visible but filled in by the template.
+  - Until 11.3, the current question page treats a session without a template as "Tự thiết kế từ đầu", hides the template step and shows the colour swatches.
+  - Also: the image provider now names Google's error status and does not retry a reached monthly spend cap.
+  - 391 API tests (30 suites) and the 3 Playwright tests pass; the question page was checked in a browser.
+- ✅ 11.2 Web: the gallery page and the home-page link; the configure dialog passes the template
+
+  Done 2026-12-01, built together with the UI redesign below.
+- ✅ 11.3 Web: the question page as a stepper with picture cards and swatches
+
+  Done 2026-12-01, built together with the UI redesign below.
+  - One step per section, with next and back buttons that check the step's required answers.
+  - The template question is hidden, because the gallery fills it.
+  - The accent colour step is hidden at the owner's request; the API keeps the question as optional.
+- ⬜ 11.4 Docs (`01` section 4, integration guide), the Playwright flow through a template, and a browser check
+
+**Done when:** a customer who does not know what to order can pick a template, answer a few picture questions and get a first AI image based on that template.
+
+## UI redesign (2026-11-30 to 2026-12-01)
+
+The owner had Antigravity redesign every web screen with the Impeccable design skill. This replaces the on-hold step 10.7.
+
+- **Brief:** `07-antigravity-redesign-prompt.md`.
+- **Product context:** `apps/web/PRODUCT.md`.
+- **Design system as shipped:** `apps/web/DESIGN.md`. Anton for display, Archivo for text, monochrome with a rust signal colour, square studio plates on `#f2f2ee`.
+- **Per-surface direction contracts:** `apps/web/.impeccable/surfaces/`.
+- **Impeccable** is installed for Claude Code (`.claude/skills`, `.claude/agents`) and for Antigravity (`.agent/skills`, `.agents/hooks.json`).
+- **New shared primitives** are in `apps/web/src/components/ui/`. The shirt preview recolours model photos with masks in `apps/web/public/demo/`.
+- **Images:** every picture-card, template and demo image is WebP (owner's choice, 2026-12-01). That took 71 files from about 71 MB to 3.3 MB.
+- **Checks:** the redesign did not touch the API. The labels and test ids that the Playwright test reads are kept. The 3 Playwright tests and 391 API tests pass.
 
 ## 4. Data outline
 

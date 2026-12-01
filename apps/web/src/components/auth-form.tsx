@@ -1,7 +1,9 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
+import { ErrorNote } from '@/components/error-note';
 import { Button } from '@/components/ui/button';
+import { FieldLabel, Input } from '@/components/ui/input';
 import { ApiError, login, register, User } from '@/lib/api';
 
 function message(error: ApiError, signingUp: boolean) {
@@ -42,50 +44,76 @@ export function AuthForm({ onDone }: { onDone: (user: User) => void }) {
   }
 
   return (
-    <>
-      <p className="muted mb-5">Lưu ý tưởng, cộng tác cùng designer và theo dõi từng đơn hàng.</p>
-      <form className="form-stack" onSubmit={submit}>
+    <div>
+      <p className="mb-6 text-[0.9375rem] leading-relaxed text-muted-foreground">
+        Lưu bản thiết kế, làm việc cùng designer và theo dõi tiến độ đơn áo nhóm.
+      </p>
+
+      <form className="flex flex-col gap-4" onSubmit={submit}>
         {signingUp && (
-          <label>
-            Họ và tên
-            <input name="name" autoComplete="name" required minLength={2} maxLength={100} />
-          </label>
+          <FieldLabel className="font-medium">
+            <span>Họ và tên</span>
+            <Input
+              name="name"
+              autoComplete="name"
+              placeholder="Nguyễn Văn A"
+              required
+              minLength={2}
+              maxLength={100}
+              className="h-12 rounded-md"
+            />
+          </FieldLabel>
         )}
-        <label>
-          Email
-          <input name="email" type="email" autoComplete="email" required autoFocus />
-        </label>
-        <label>
-          Mật khẩu
-          <input
+
+        <FieldLabel className="font-medium">
+          <span>Email</span>
+          <Input
+            name="email"
+            type="email"
+            autoComplete="email"
+            placeholder="ban@lop12a.vn"
+            required
+            autoFocus
+            className="h-12 rounded-md"
+          />
+        </FieldLabel>
+
+        <FieldLabel className="font-medium">
+          <span>Mật khẩu</span>
+          <Input
             name="password"
             type="password"
             autoComplete={signingUp ? 'new-password' : 'current-password'}
+            placeholder={signingUp ? 'Tối thiểu 10 kí tự' : '••••••••••'}
             required
             minLength={signingUp ? 10 : undefined}
             maxLength={128}
+            className="h-12 rounded-md"
           />
-          {signingUp && <small>Tối thiểu 10 kí tự.</small>}
-        </label>
-        {error && (
-          <p role="alert" className="error-text">
-            {error}
-          </p>
-        )}
-        <Button type="submit" disabled={busy}>
+          {signingUp && (
+            <span className="text-xs font-normal text-muted-foreground">Tối thiểu 10 kí tự.</span>
+          )}
+        </FieldLabel>
+
+        {error && <ErrorNote className="mt-1">{error}</ErrorNote>}
+
+        <Button type="submit" className="mt-2 h-11 w-full text-[0.9375rem]" disabled={busy}>
           {busy ? 'Đang xử lí…' : signingUp ? 'Tạo tài khoản' : 'Đăng nhập'}
         </Button>
       </form>
-      <button
-        type="button"
-        className="text-link mt-5"
-        onClick={() => {
-          setSigningUp(!signingUp);
-          setError(null);
-        }}
-      >
-        {signingUp ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Đăng kí'}
-      </button>
-    </>
+
+      <div className="mt-5 pt-2">
+        <button
+          type="button"
+          className="inline-flex min-h-11 items-center text-sm font-medium text-foreground underline underline-offset-4 transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          onClick={() => {
+            setSigningUp(!signingUp);
+            setError(null);
+          }}
+        >
+          {signingUp ? 'Đã có tài khoản? Đăng nhập' : 'Chưa có tài khoản? Đăng kí'}
+        </button>
+      </div>
+    </div>
   );
 }
