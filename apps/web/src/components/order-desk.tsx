@@ -2,8 +2,10 @@
 
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
-import { io } from 'socket.io-client';
-import { useEffect } from 'react';
+import { OrderRecipient } from '@/components/order-recipient';
+import { WorkshopBadge, WorkshopNextStep, WorkshopOrderList, WorkshopSpecifications, WORKSHOP_ACTION_HELP } from '@/components/workshop-desk';
+import { ProductionProgress } from '@/components/production-progress';
+import { useOrderEvents } from '@/lib/use-order-events';
 import { Badge, Empty, Loading, PageTitle, Pager, shortId, time, useAction, useLoad } from '@/components/admin-ui';
 import { Modal } from '@/components/common';
 import { ErrorNote } from '@/components/error-note';
@@ -18,13 +20,13 @@ import {
   OrderActionName,
 } from '@/lib/admin-api';
 import {
-  apiUrl,
   listProducts,
   money,
   ORDER_STATUS_LABELS,
   OrderStatus,
   ROLE_LABELS,
   Role,
+  WORKSHOP_STATUSES,
 } from '@/lib/api';
 
 const STATUS_TONE: Partial<Record<OrderStatus, 'green' | 'amber' | 'red'>> = {
@@ -34,6 +36,9 @@ const STATUS_TONE: Partial<Record<OrderStatus, 'green' | 'amber' | 'red'>> = {
   CONFIRMED: 'green',
   HANDED_OFF: 'green',
   RECEIVED: 'green',
+  IN_PRODUCTION: 'amber',
+  PRODUCED: 'green',
+  SHIPPED: 'green',
   CANCELLED: 'red',
 };
 
@@ -45,7 +50,10 @@ const EVENT_LABELS: Record<string, string> = {
   CANCEL: 'Hủy đơn',
   CONFIRM: 'Xác nhận đơn',
   HANDOFF: 'Bàn giao xưởng',
-  RECEIVE: 'Xưởng đã nhận',
+  RECEIVE: 'Đã tiếp nhận đơn',
+  START_PRODUCTION: 'Bắt đầu sản xuất',
+  COMPLETE_PRODUCTION: 'Sản xuất hoàn tất',
+  SHIP: 'Đã gửi hàng',
 };
 
 const VIEW_LABELS: Record<string, string> = { FRONT: 'Mặt trước', BACK: 'Mặt sau', CLOSE_UP: 'Cận cảnh' };
@@ -54,19 +62,12 @@ export function OrderBadge({ status }: { status: OrderStatus }) {
   return <Badge tone={STATUS_TONE[status]}>{ORDER_STATUS_LABELS[status]}</Badge>;
 }
 
-/** Reloads when any order changes; admins and the workshop are in their role rooms. */
-function useOrderEvents(reload: () => void) {
-  useEffect(() => {
-    const socket = io(apiUrl, { withCredentials: true });
-    socket.on('order.changed', reload);
-    return () => {
-      socket.disconnect();
-    };
-  }, [reload]);
+/** The order list: every order for an admin, the handed-off ones for the workshop. */
+export function OrderDeskList(props: { role: Role; basePath: string }) {
+  return props.role === 'PRODUCTION' ? <WorkshopOrderList basePath={props.basePath} /> : <StaffOrderDeskList {...props} />;
 }
 
-/** The order list: every order for an admin, the handed-off ones for the workshop. */
-export function OrderDeskList({ role, basePath }: { role: Role; basePath: string }) {
+function StaffOrderDeskList({ role, basePath }: { role: Role; basePath: string }) {
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState<OrderStatus | ''>('');
   const [search, setSearch] = useState('');
@@ -84,10 +85,10 @@ export function OrderDeskList({ role, basePath }: { role: Role; basePath: string
   return (
     <div className="mx-auto max-w-6xl">
       <PageTitle
-        title={workshop ? 'Đơn cần in' : 'Đơn hàng'}
+        title={workshop ? 'Đơn sản xuất' : 'Đơn hàng'}
         text={
           workshop
-            ? 'Đơn quản trị đã bàn giao. Kiểm tra hồ sơ rồi bấm "Xưởng đã nhận".'
+            ? 'Tiếp nhận hồ sơ đã bàn giao, cập nhật tiến độ sản xuất và xác nhận khi đã gửi hàng.'
             : 'Gọi cho khách, thống nhất thông tin, xác nhận rồi bàn giao cho xưởng.'
         }
       />
@@ -107,7 +108,7 @@ export function OrderDeskList({ role, basePath }: { role: Role; basePath: string
         >
           <option value="">Mọi trạng thái</option>
           {(workshop
-            ? (['HANDED_OFF', 'RECEIVED'] as OrderStatus[])
+            ? WORKSHOP_STATUSES
             : (Object.keys(ORDER_STATUS_LABELS) as OrderStatus[])
           ).map((key) => (
             <option key={key} value={key}>
@@ -117,7 +118,7 @@ export function OrderDeskList({ role, basePath }: { role: Role; basePath: string
         </select>
       </div>
       <Loading error={error} data={data} />
-      {rows?.length === 0 && <Empty>Không có đơn nào phù hợp.</Empty>}
+      {rows?.length === 0 && <Empty>{workshop && !status && !search ? 'Chưa có đơn được bàn giao. Đơn sẽ xuất hiện khi chăm sóc khách hàng xác nhận và chuyển hồ sơ cho xưởng.' : 'Không có đơn nào phù hợp.'}</Empty>}
       {!!rows?.length && (
         <div className="table-wrap">
           <table>
@@ -149,6 +150,7 @@ export function OrderDeskList({ role, basePath }: { role: Role; basePath: string
                     <td>
                       {o.contactName || o.customer?.name}
                       <small className="block text-muted-foreground">{o.phone}</small>
+                      <small className="block whitespace-pre-line text-muted-foreground">{o.deliveryAddress || 'Chưa có địa chỉ nhận hàng'}</small>
                     </td>
                   )}
                   {!workshop && <td>{o.snapshot.quote ? money(o.snapshot.quote.total) : 'Chưa có giá'}</td>}
@@ -171,16 +173,24 @@ export function OrderDeskList({ role, basePath }: { role: Role; basePath: string
 }
 
 /** One order with what to print, its history and the actions the role and status allow. */
-export function OrderDeskDetail({ id, role, basePath }: { id: string; role: Role; basePath: string }) {
+export function OrderDeskDetail({ id, role, basePath, workshopManagement = false }: { id: string; role: Role; basePath: string; workshopManagement?: boolean }) {
   const { data: o, error, reload } = useLoad(() => getDeskOrder(id), [id]);
   const [action, setAction] = useState<OrderActionName | null>(null);
+  const [saved, setSaved] = useState('');
   useOrderEvents(reload);
   const workshop = role === 'PRODUCTION';
+
+  if (workshopManagement && o && !WORKSHOP_STATUSES.includes(o.status)) {
+    return <div className="mx-auto max-w-6xl">
+      <Link href={basePath} className="text-sm underline">← Đơn xưởng</Link>
+      <div className="mt-5"><Empty>Đơn này chưa được bàn giao cho xưởng. <Link className="underline" href={`/admin/orders/${o.id}`}>Xem hồ sơ đơn hàng</Link></Empty></div>
+    </div>;
+  }
 
   return (
     <div className="mx-auto max-w-6xl">
       <Link href={basePath} className="text-sm text-muted-foreground hover:underline">
-        ← {workshop ? 'Đơn cần in' : 'Đơn hàng'}
+        ← {workshop ? 'Đơn sản xuất' : workshopManagement ? 'Đơn xưởng' : 'Đơn hàng'}
       </Link>
       <Loading error={error} data={o} />
       {o && (
@@ -189,10 +199,19 @@ export function OrderDeskDetail({ id, role, basePath }: { id: string; role: Role
             title={`#${shortId(o.id)} · ${o.snapshot.product.name}`}
             text={`Đặt lúc ${time(o.createdAt)}`}
           >
-            <OrderBadge status={o.status} />
+            {workshop || workshopManagement ? <WorkshopBadge status={o.status} /> : <OrderBadge status={o.status} />}
           </PageTitle>
 
-          {!!actionsFor(role, o.status).length && (
+          {workshop && saved && <p role="status" className="mb-4 text-sm font-medium">{saved}</p>}
+          {workshop && <WorkshopNextStep order={o} onAction={name => { setSaved(''); setAction(name); }} />}
+          {workshopManagement && <section className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-md border border-border bg-surface-subtle p-5">
+            <p className="max-w-2xl text-sm">Xưởng cập nhật tiến độ tại từng công đoạn. Xem lịch sử xưởng để biết người xử lí, thời gian và ghi chú gửi hàng.</p>
+            <Link href={`/admin/orders/${o.id}`} className="text-sm font-medium underline underline-offset-4">Xem hồ sơ đơn hàng</Link>
+          </section>}
+          {(workshop || workshopManagement) && <div className="mb-6"><OrderRecipient order={o} /></div>}
+          <ProductionProgress status={o.status} />
+
+          {!workshop && !!actionsFor(role, o.status).length && (
             <div className="mb-6 flex flex-wrap gap-2">
               {actionsFor(role, o.status).map((name) => (
                 <Button
@@ -206,9 +225,9 @@ export function OrderDeskDetail({ id, role, basePath }: { id: string; role: Role
             </div>
           )}
 
-          <div className="grid gap-6 lg:grid-cols-[1fr_22rem]">
+          <div className={`grid min-w-0 gap-6 ${workshop || workshopManagement ? 'xl:grid-cols-[minmax(0,1fr)_19rem]' : 'lg:grid-cols-[1fr_22rem]'}`}>
             <div className="grid gap-6">
-              <section className="panel">
+              {workshop || workshopManagement ? <WorkshopSpecifications order={o} /> : <section className="panel">
                 <h2 className="text-lg font-bold">Thông số in</h2>
                 <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-[9rem_1fr]">
                   <dt className="text-muted-foreground">Loại áo</dt>
@@ -233,36 +252,40 @@ export function OrderDeskDetail({ id, role, basePath }: { id: string; role: Role
                     </>
                   )}
                 </dl>
-              </section>
+              </section>}
 
               <section>
-                <h2 className="text-lg font-bold">Ảnh đã chốt</h2>
+                <h2 className="text-lg font-medium">Ảnh đã chốt</h2>
+                <p className="mt-2 text-sm text-muted-foreground">{workshop ? 'Đối chiếu đủ các góc trước khi in. Mở ảnh để xem chi tiết trong thẻ mới.' : 'Bấm vào ảnh để mở bản đầy đủ.'}</p>
                 <ul className="mt-3 grid gap-4 sm:grid-cols-3">
                   {o.design.views.map((view, i) => (
                     <li key={i} className="panel !p-3">
-                      <a href={view.imageUrl} target="_blank" rel="noreferrer">
+                      <a href={view.imageUrl} target="_blank" rel="noreferrer" aria-label={`Mở ảnh ${VIEW_LABELS[view.type] ?? view.description ?? 'góc thêm'} trong thẻ mới`} className="block rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={view.imageUrl} alt={VIEW_LABELS[view.type] ?? view.description ?? 'Góc thêm'} className="aspect-square w-full object-cover" />
+                        <img src={view.imageUrl} alt={VIEW_LABELS[view.type] ?? view.description ?? 'Góc thêm'} className={`aspect-square w-full ${workshop || workshopManagement ? 'bg-surface-subtle object-contain' : 'object-cover'}`} />
                       </a>
                       <p className="mt-2 text-sm font-medium">{VIEW_LABELS[view.type] ?? view.description ?? 'Góc thêm'}</p>
                     </li>
                   ))}
                 </ul>
-                <p className="mt-2 text-sm text-muted-foreground">Bấm vào ảnh để mở bản đầy đủ.</p>
               </section>
             </div>
 
+            {workshop && <aside className="grid content-start gap-6"><OrderHistory events={o.events} title="Lịch sử sản xuất" /></aside>}
+
             {!workshop && (
               <aside className="grid content-start gap-6">
-                <section className="panel">
-                  <h2 className="text-lg font-bold">Liên hệ</h2>
+                {!workshopManagement && <section className="panel">
+                  <h2 className="text-lg font-medium">Thông tin nhận hàng</h2>
                   <dl className="mt-3 grid gap-1 text-sm">
-                    <dt className="text-muted-foreground">Người nhận cuộc gọi</dt>
+                    <dt className="text-muted-foreground">Tên người nhận</dt>
                     <dd>{o.contactName || '—'}</dd>
                     <dt className="mt-2 text-muted-foreground">Số điện thoại</dt>
                     <dd className="text-base font-semibold">
                       <a href={`tel:${o.phone}`}>{o.phone}</a>
                     </dd>
+                    <dt className="mt-2 text-muted-foreground">Địa chỉ nhận hàng</dt>
+                    <dd className="whitespace-pre-line break-words">{o.deliveryAddress || 'Chưa có địa chỉ nhận hàng'}</dd>
                     <dt className="mt-2 text-muted-foreground">Tài khoản</dt>
                     <dd>
                       {o.customer?.name} · {o.customer?.email}
@@ -280,7 +303,7 @@ export function OrderDeskDetail({ id, role, basePath }: { id: string; role: Role
                       </>
                     )}
                   </dl>
-                </section>
+                </section>}
                 <section className="panel">
                   <h2 className="text-lg font-bold">Giá</h2>
                   {o.snapshot.quote ? (
@@ -303,21 +326,7 @@ export function OrderDeskDetail({ id, role, basePath }: { id: string; role: Role
                           : 'Giá danh mục lúc khách đặt.'}
                   </p>
                 </section>
-                <section className="panel">
-                  <h2 className="text-lg font-bold">Lịch sử</h2>
-                  <ol className="mt-3 grid gap-3 text-sm">
-                    {o.events?.map((event) => (
-                      <li key={event.id}>
-                        <span className="font-medium">{EVENT_LABELS[event.action] ?? event.action}</span>
-                        <small className="block text-muted-foreground">
-                          {time(event.createdAt)}
-                          {event.actor && ` · ${event.actor.name} (${ROLE_LABELS[event.actor.role]})`}
-                        </small>
-                        {event.note && <p className="whitespace-pre-line">{event.note}</p>}
-                      </li>
-                    ))}
-                  </ol>
-                </section>
+                <OrderHistory events={workshopManagement ? o.events?.filter(event => ['HANDOFF', 'RECEIVE', 'START_PRODUCTION', 'COMPLETE_PRODUCTION', 'SHIP'].includes(event.action)) : o.events} title={workshopManagement ? 'Lịch sử xưởng' : 'Lịch sử'} />
               </aside>
             )}
           </div>
@@ -328,6 +337,7 @@ export function OrderDeskDetail({ id, role, basePath }: { id: string; role: Role
               action={action}
               close={() => setAction(null)}
               done={() => {
+                if (workshop) setSaved(`${ACTION_LABELS[action]}: đã lưu cập nhật.`);
                 setAction(null);
                 reload();
               }}
@@ -340,10 +350,29 @@ export function OrderDeskDetail({ id, role, basePath }: { id: string; role: Role
   );
 }
 
+function OrderHistory({ events, title }: { events: DeskOrderDetail['events']; title: string }) {
+  return <section className="panel">
+    <h2 className="text-lg font-medium tracking-tight">{title}</h2>
+    {!events?.length && <p className="mt-3 text-sm text-muted-foreground">Chưa có cập nhật.</p>}
+    <ol className="mt-4 grid gap-5 text-sm">
+      {events?.map(event => <li key={event.id}>
+        <span className="font-medium">{EVENT_LABELS[event.action] ?? event.action}</span>
+        <small className="block text-muted-foreground tabular-nums">
+          {time(event.createdAt)}{event.actor && ` · ${event.actor.name} (${ROLE_LABELS[event.actor.role]})`}
+        </small>
+        {event.note && <p className="mt-1 whitespace-pre-line break-words">{event.note}</p>}
+      </li>)}
+    </ol>
+  </section>;
+}
+
 const CONFIRM_TEXT: Partial<Record<OrderActionName, string>> = {
   CONFIRM: 'Tôi đã gọi và khách đồng ý thiết kế, kích cỡ, số lượng và giá.',
   HANDOFF: 'Tôi đã kiểm tra hồ sơ in và nội dung đã chốt.',
-  RECEIVE: 'Xưởng đã nhận đủ ảnh và thông số để in.',
+  RECEIVE: 'Xưởng đã nhận đủ ảnh và thông số để sản xuất.',
+  START_PRODUCTION: 'Xưởng bắt đầu sản xuất theo đúng mẫu và thông số đã chốt.',
+  COMPLETE_PRODUCTION: 'Xưởng đã sản xuất xong số lượng áo của đơn hàng.',
+  SHIP: 'Xưởng đã gửi hàng cho đơn vị vận chuyển hoặc bàn giao để giao khách.',
 };
 
 function ActionDialog({
@@ -360,6 +389,7 @@ function ActionDialog({
   onStale: () => void;
 }) {
   const { busy, error, run } = useAction();
+  const workshopHelp = WORKSHOP_ACTION_HELP[action];
   const [note, setNote] = useState('');
   const [when, setWhen] = useState('');
   const [size, setSize] = useState(order.snapshot.size);
@@ -367,6 +397,7 @@ function ActionDialog({
   const [unitPrice, setUnitPrice] = useState(String(order.snapshot.quote?.unitPrice ?? ''));
   const [phone, setPhone] = useState(order.phone ?? '');
   const [contactName, setContactName] = useState(order.contactName ?? '');
+  const [deliveryAddress, setDeliveryAddress] = useState(order.deliveryAddress ?? '');
   const { data: products } = useLoad(
     () => (action === 'ADJUST' ? listProducts() : Promise.resolve([])),
     [action],
@@ -375,10 +406,11 @@ function ActionDialog({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     const body: Record<string, unknown> = { action, note, revision: order.revision };
     if (action === 'CALLBACK') body.nextContactAt = new Date(when).toISOString();
     if (action === 'ADJUST') {
-      Object.assign(body, { size, quantity: Number(quantity), phone, contactName });
+      Object.assign(body, { size, quantity: Number(quantity), phone, contactName, ...(deliveryAddress.trim() ? { deliveryAddress: deliveryAddress.trim() } : {}) });
       if (unitPrice !== '' && Number(unitPrice) !== order.snapshot.quote?.unitPrice) {
         body.unitPrice = Number(unitPrice);
       }
@@ -389,8 +421,13 @@ function ActionDialog({
   }
 
   return (
-    <Modal title={ACTION_LABELS[action]} close={close}>
-      <form onSubmit={submit} className="grid gap-4">
+    <Modal title={ACTION_LABELS[action]} close={() => { if (!busy) close(); }}>
+      <form onSubmit={submit} className="grid gap-4" aria-busy={busy}>
+        {workshopHelp && <div>
+          <p className="font-medium">{order.snapshot.product.name} · #{shortId(order.id)}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{order.snapshot.quantity} áo · Size {order.snapshot.size} · {order.snapshot.colour.name}</p>
+          <p className="mt-3 text-sm">{workshopHelp.result}</p>
+        </div>}
         {action === 'CALLBACK' && (
           <label className="grid gap-1.5">
             <span className="font-semibold">Gọi lại lúc</span>
@@ -400,7 +437,7 @@ function ActionDialog({
         {action === 'ADJUST' && (
           <>
             <p className="text-sm text-muted-foreground">
-              Chỉ đổi được kích cỡ, số lượng, đơn giá và liên hệ; loại áo, màu và chất liệu giữ như thiết kế. Sau khi
+              Chỉ đổi được kích cỡ, số lượng, đơn giá và thông tin nhận hàng; loại áo, màu và chất liệu giữ như thiết kế. Sau khi
               điều chỉnh, đơn cần được khách xác nhận lại.
             </p>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -434,8 +471,12 @@ function ActionDialog({
                 <input type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} />
               </label>
               <label className="grid gap-1.5 sm:col-span-2">
-                <span className="font-semibold">Người nhận cuộc gọi</span>
+                <span className="font-semibold">Tên người nhận</span>
                 <input maxLength={120} value={contactName} onChange={(e) => setContactName(e.target.value)} />
+              </label>
+              <label className="grid gap-1.5 sm:col-span-2">
+                <span className="font-semibold">Địa chỉ nhận hàng</span>
+                <textarea required minLength={5} maxLength={500} rows={3} value={deliveryAddress} onChange={event => setDeliveryAddress(event.target.value)} placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố…" />
               </label>
             </div>
           </>
@@ -446,20 +487,22 @@ function ActionDialog({
               ? 'Lý do hủy'
               : action === 'HANDOFF'
                 ? 'Ghi chú cho xưởng'
-                : action === 'RECEIVE'
-                  ? 'Ghi chú của xưởng'
+                : ['RECEIVE', 'START_PRODUCTION', 'COMPLETE_PRODUCTION', 'SHIP'].includes(action)
+                  ? 'Ghi chú của xưởng (bắt buộc)'
                   : 'Nội dung cuộc gọi'}
           </span>
-          <textarea rows={3} required minLength={3} maxLength={3000} value={note} onChange={(e) => setNote(e.target.value)} />
+          <textarea aria-label={['RECEIVE', 'START_PRODUCTION', 'COMPLETE_PRODUCTION', 'SHIP'].includes(action) ? 'Ghi chú của xưởng' : undefined} placeholder={workshopHelp?.example} disabled={busy} rows={3} required minLength={3} maxLength={3000} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
         {CONFIRM_TEXT[action] && (
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" required className="mt-1 !w-auto" />
+            <input type="checkbox" disabled={busy} required className="mt-1 !w-auto" />
             {CONFIRM_TEXT[action]}
           </label>
         )}
+        {workshopHelp && <p className="text-xs text-muted-foreground">Ghi chú được lưu trong lịch sử sản xuất. Nhập từ 3 đến 3.000 ký tự.</p>}
         {error && <ErrorNote>{error}</ErrorNote>}
-        <div>
+        <div className="flex flex-wrap justify-end gap-2">
+          {workshopHelp && <Button type="button" variant="outline" disabled={busy} onClick={close}>Quay lại</Button>}
           <Button type="submit" disabled={busy} variant={action === 'CANCEL' ? 'destructive' : 'default'}>
             {busy ? 'Đang lưu…' : ACTION_LABELS[action]}
           </Button>

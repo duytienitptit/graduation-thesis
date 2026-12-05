@@ -26,7 +26,7 @@ The customer chooses, each time, between designing with AI and hiring a real des
 
 - Customer flow: choose a product and options, see the estimated price, design (AI generate and edit, or designer task with chat and samples), lock the product with 3 views, order with a required phone number, follow the order status.
 - Designer flow: Telegram notice, take the task (first to press wins), chat and send samples, send the final version.
-- Staff flow: admin screens for orders, users, products, tasks, designers, support tickets and logs; workshop screens for production.
+- Staff flow: admin screens for orders, users, products, tasks, designers, support tickets and logs; workshop screens for receiving handed-off orders, starting production, completing production and recording shipment. Managers have a dedicated workshop monitor with global stage counts, search and event history. Orders carry recipient name, phone and delivery address for the workshop. Production steps are sequential and kept in the order history; customers and admins receive live status updates.
 - A customer can cancel within 48 hours.
 - Real-time updates over Socket.IO (chat, task status, order status).
 

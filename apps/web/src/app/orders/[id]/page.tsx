@@ -3,7 +3,9 @@
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useOrderEvents } from '@/lib/use-order-events';
+import { ProductionProgress } from '@/components/production-progress';
 import { ErrorNote } from '@/components/error-note';
 import { nextStep, orderTone, PriceLine } from '@/components/order-panel';
 import { Badge } from '@/components/ui/badge';
@@ -31,14 +33,17 @@ export default function OrderPage() {
   const [order, setOrder] = useState<OrderDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const reload = useCallback(() => {
     if (user?.role !== 'CUSTOMER') return;
+    setError(null);
     getOrder(id)
       .then(setOrder)
       .catch((e: ApiError) =>
         setError(e.status === 404 ? 'Không tìm thấy đơn hàng này.' : e.message),
       );
-  }, [user, id]);
+  }, [user?.id, user?.role, id]);
+  useEffect(reload, [reload]);
+  useOrderEvents(reload, user?.role === 'CUSTOMER');
 
   const time = (value: string) => new Date(value).toLocaleString('vi-VN');
 
@@ -90,6 +95,8 @@ export default function OrderPage() {
             </p>
           </section>
 
+          <ProductionProgress status={order.status} />
+
           <section
             className="mt-6 rounded-md border border-border bg-card p-5 sm:p-6"
             aria-label="Thông tin đơn"
@@ -116,7 +123,10 @@ export default function OrderPage() {
               <dt className="text-muted-foreground">
                 {order.status === 'CONFIRMED' ||
                 order.status === 'HANDED_OFF' ||
-                order.status === 'RECEIVED'
+                order.status === 'RECEIVED' ||
+                order.status === 'IN_PRODUCTION' ||
+                order.status === 'PRODUCED' ||
+                order.status === 'SHIPPED'
                   ? 'Giá đã chốt'
                   : 'Tạm tính'}
               </dt>
@@ -127,10 +137,12 @@ export default function OrderPage() {
               <dd className="font-medium text-foreground tabular-nums">{order.phone}</dd>
               {order.contactName && (
                 <>
-                  <dt className="text-muted-foreground">Người nhận cuộc gọi</dt>
+                  <dt className="text-muted-foreground">Tên người nhận</dt>
                   <dd className="text-foreground">{order.contactName}</dd>
                 </>
               )}
+              <dt className="text-muted-foreground">Địa chỉ nhận hàng</dt>
+              <dd className="whitespace-pre-line break-words text-foreground">{order.deliveryAddress || 'Chưa có địa chỉ nhận hàng'}</dd>
               {order.note && (
                 <>
                   <dt className="text-muted-foreground">Ghi chú</dt>

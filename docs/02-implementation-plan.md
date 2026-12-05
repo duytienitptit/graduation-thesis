@@ -343,6 +343,12 @@ The owner had Antigravity redesign every web screen with the Impeccable design s
   - The design docs no longer name a real brand as the model.
 - **Checks:** the redesign did not touch the API. The labels and test ids that the Playwright test reads are kept. The 3 Playwright tests and 391 API tests pass.
 
+## Workshop production and shipping extension (2026-12-05)
+
+Completed at the owner's request. After customer service confirms and hands off an order, the workshop advances it through `RECEIVED`, `IN_PRODUCTION`, `PRODUCED` and `SHIPPED`. Each transition requires the displayed revision and a note, keeps an event, and notifies the customer, administrators and workshop. The workshop can browse all handed-off orders through shipment and sees a filtered production history. Customer order pages refresh on status updates and reconnect. Confirmed-order dashboard totals include the new stages.
+
+Checks: 53 related API tests across 5 suites pass, including role checks, skipped/repeated stages, concurrent changes, privacy, dashboard totals and the whole path through shipment. API and web production builds pass. The four workshop actions, history and shipped-order filter were exercised in the browser on a temporary fixture; that fixture was removed afterward. See [08-workshop-production.md](08-workshop-production.md).
+
 ## 4. Data outline
 
 Names are not final. The builder decides fields.

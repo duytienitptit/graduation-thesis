@@ -161,10 +161,14 @@ describe('the whole path', () => {
     expect(toPrint.design.views.map((v: { type: string }) => v.type).sort()).toEqual(['BACK', 'CLOSE_UP', 'FRONT']);
     await act(workshop, { action: 'RECEIVE', note: 'Xưởng đã nhận', revision: 3 });
 
-    // The customer sees the order as received.
+    await act(workshop, { action: 'START_PRODUCTION', note: 'Đang sản xuất', revision: 4 });
+    await act(workshop, { action: 'COMPLETE_PRODUCTION', note: 'Đã sản xuất đủ số lượng', revision: 5 });
+    await act(workshop, { action: 'SHIP', note: 'Đã giao đơn vị vận chuyển', revision: 6 });
+
+    // The customer follows the complete production and shipment lifecycle.
     const mine = (await request(server()).get(`/orders/${order.id}`).set(...customer).expect(200)).body;
-    expect(mine.status).toBe('RECEIVED');
-    expect(mine.events.map((e: { action: string }) => e.action)).toEqual(['CREATED', 'CONFIRM', 'HANDOFF', 'RECEIVE']);
+    expect(mine.status).toBe('SHIPPED');
+    expect(mine.events.map((e: { action: string }) => e.action)).toEqual(['CREATED', 'CONFIRM', 'HANDOFF', 'RECEIVE', 'START_PRODUCTION', 'COMPLETE_PRODUCTION', 'SHIP']);
   });
 
   it('lets an admin return a silent designer\'s task and then cancel it', async () => {

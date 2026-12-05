@@ -16,7 +16,7 @@ import { AuthUser } from '../integrations/auth/auth.port.js';
 import { CatalogPort } from '../integrations/catalog/catalog.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
-import { CreateOrderDto, OrderAction, OrderActionDto } from './order.dto.js';
+import { CreateOrderDto, OrderAction, OrderActionDto, WorkshopOrdersQuery, WORKSHOP_STATUSES } from './order.dto.js';
 import { adminQuote, OrderSnapshot, orderSnapshot, printSpecs } from './order-snapshot.js';
 
 export const ORDER_EVENT = 'order.changed';
@@ -24,7 +24,8 @@ export const ORDER_EVENT = 'order.changed';
 /** Still being agreed by phone. */
 const OPEN: OrderStatus[] = ['WAITING_CONTACT', 'CALLBACK', 'NEGOTIATING'];
 /** What production may see. */
-const HANDED: OrderStatus[] = ['HANDED_OFF', 'RECEIVED'];
+const HANDED: OrderStatus[] = [...WORKSHOP_STATUSES];
+const WORKSHOP_ACTIONS: OrderAction[] = ['RECEIVE', 'START_PRODUCTION', 'COMPLETE_PRODUCTION', 'SHIP'];
 
 /** The statuses each action may start from (stage D and E of the overview). */
 const FROM: Record<OrderAction, OrderStatus[]> = {
@@ -34,6 +35,9 @@ const FROM: Record<OrderAction, OrderStatus[]> = {
   CONFIRM: OPEN,
   HANDOFF: ['CONFIRMED'],
   RECEIVE: ['HANDED_OFF'],
+  START_PRODUCTION: ['RECEIVED'],
+  COMPLETE_PRODUCTION: ['IN_PRODUCTION'],
+  SHIP: ['PRODUCED'],
 };
 
 type OrderWithCustomer = Order & { customer: { id: string; name: string; email: string } };
@@ -70,6 +74,7 @@ export class OrdersService {
           customerId: customer.id,
           phone: body.phone,
           contactName: body.contactName ?? '',
+          deliveryAddress: body.deliveryAddress ?? '',
           note: body.note ?? '',
           originalSnapshot: json,
           snapshot: json,
@@ -107,6 +112,54 @@ export class OrdersService {
     return orders.map((order) => this.view(user, order));
   }
 
+  /** Global workshop monitoring for managers, with consistent counts and pagination. */
+  async workshopList(user: AuthUser, page: number, query: WorkshopOrdersQuery) {
+    if (user.role !== Role.ADMIN) throw new ForbiddenException();
+    const text = query.search?.trim();
+    const base: Prisma.OrderWhereInput = {
+      status: { in: HANDED },
+      ...(text ? { OR: [
+        { id: { contains: text, mode: 'insensitive' } },
+        { contactName: { contains: text, mode: 'insensitive' } },
+        { phone: { contains: text } },
+        { deliveryAddress: { contains: text, mode: 'insensitive' } },
+        { customer: { name: { contains: text, mode: 'insensitive' } } },
+        { customer: { email: { contains: text, mode: 'insensitive' } } },
+        { snapshot: { path: ['product', 'name'], string_contains: text, mode: 'insensitive' } },
+      ] } : {}),
+    };
+    const where = query.status ? { ...base, status: query.status } : base;
+    const direction = query.sort === 'newest' ? 'desc' : 'asc';
+    const groupQuery = this.prisma.order.groupBy({ by: ['status'], orderBy: { status: 'asc' }, where: base, _count: { _all: true } });
+    const [orders, total, grouped] = await this.prisma.$transaction([
+      this.prisma.order.findMany({
+        where,
+        orderBy: [{ updatedAt: direction }, { id: 'asc' }],
+        ...pageArgs(page),
+        include: {
+          customer: { select: { id: true, name: true, email: true } },
+          events: {
+            where: { action: { in: ['HANDOFF', ...WORKSHOP_ACTIONS] } },
+            orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+            include: { actor: { select: { name: true, role: true } } },
+          },
+        },
+      }),
+      this.prisma.order.count({ where }),
+      groupQuery,
+    ], { isolationLevel: 'RepeatableRead' });
+    const counts = Object.fromEntries(HANDED.map(status => [status, 0]));
+    for (const group of grouped) counts[group.status] = group._count._all;
+    return {
+      items: orders.map(order => ({
+        ...this.view(user, order),
+        handedOffAt: order.events.find(event => event.action === 'HANDOFF')?.createdAt ?? null,
+        lastWorkshopUpdate: order.events[0] ? this.history(user, [order.events[0]])[0] : null,
+      })),
+      total, page, pageSize: 50, counts,
+    };
+  }
+
   /** One order with its history and the locked product's images, answers and uploads. */
   async get(user: AuthUser, id: string) {
     const order = await this.prisma.order.findUnique({
@@ -122,14 +175,14 @@ export class OrdersService {
     if (!order || !this.canSee(user, order)) throw new NotFoundException();
     return {
       ...this.view(user, order),
-      ...(user.role === Role.PRODUCTION ? {} : { events: this.history(user, order.events) }),
+      events: this.history(user, order.events),
       design: await this.views.handover(order.lockedProductId),
     };
   }
 
-  /** Admins record calls and hand off; production receives. Each step is kept in the history. */
+  /** Admins confirm and hand off; production receives, manufactures and ships in order. */
   async act(user: AuthUser, id: string, body: OrderActionDto) {
-    const allowed = body.action === 'RECEIVE' ? Role.PRODUCTION : Role.ADMIN;
+    const allowed = WORKSHOP_ACTIONS.includes(body.action) ? Role.PRODUCTION : Role.ADMIN;
     if (user.role !== allowed) throw new ForbiddenException();
 
     const before = await this.prisma.order.findUnique({ where: { id } });
@@ -162,6 +215,7 @@ export class OrdersService {
             nextContactAt: null,
             ...(body.phone ? { phone: body.phone } : {}),
             ...(body.contactName !== undefined ? { contactName: body.contactName } : {}),
+            ...(body.deliveryAddress !== undefined ? { deliveryAddress: body.deliveryAddress } : {}),
           });
           break;
         case 'CANCEL':
@@ -186,6 +240,15 @@ export class OrdersService {
           break;
         case 'RECEIVE':
           Object.assign(data, { status: 'RECEIVED' });
+          break;
+        case 'START_PRODUCTION':
+          Object.assign(data, { status: 'IN_PRODUCTION' });
+          break;
+        case 'COMPLETE_PRODUCTION':
+          Object.assign(data, { status: 'PRODUCED' });
+          break;
+        case 'SHIP':
+          Object.assign(data, { status: 'SHIPPED' });
           break;
       }
 
@@ -252,15 +315,18 @@ export class OrdersService {
     return user.role === Role.CUSTOMER && order.customerId === user.id;
   }
 
-  /** Production gets what to print, without the price or the customer's contact. */
+  /** Production gets printing and delivery details, without price or internal call notes. */
   private view(user: AuthUser, order: Order & { customer?: OrderWithCustomer['customer'] }) {
     const snapshot = order.snapshot as unknown as OrderSnapshot;
     if (user.role === Role.PRODUCTION) {
       return {
         id: order.id,
         status: order.status,
-        // Needed to receive the order, which checks the revision like every action.
+        // Every workshop transition checks the revision displayed to the operator.
         revision: order.revision,
+        phone: order.phone,
+        contactName: order.contactName || order.customer?.name || '',
+        deliveryAddress: order.deliveryAddress,
         handoffNote: order.handoffNote,
         createdAt: order.createdAt,
         updatedAt: order.updatedAt,
@@ -275,6 +341,7 @@ export class OrdersService {
       confirmedRevision: order.confirmedRevision,
       phone: order.phone,
       contactName: order.contactName,
+      deliveryAddress: order.deliveryAddress,
       note: order.note,
       nextContactAt: order.nextContactAt,
       handoffNote: order.handoffNote,
@@ -288,6 +355,11 @@ export class OrdersService {
 
   /** Admins see every note; the customer sees what happened and when, not the admins' notes. */
   private history(user: AuthUser, events: EventWithActor[]) {
+    if (user.role === Role.PRODUCTION) {
+      return events
+        .filter(event => event.action === 'HANDOFF' || WORKSHOP_ACTIONS.includes(event.action as OrderAction))
+        .map(event => ({ id: event.id, action: event.action, note: event.note, actor: event.actor, createdAt: event.createdAt }));
+    }
     return events.map((event) =>
       user.role === Role.ADMIN
         ? {

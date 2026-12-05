@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { useOrderEvents } from '@/lib/use-order-events';
 import { ErrorNote } from '@/components/error-note';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -40,7 +41,13 @@ export function nextStep(order: Order) {
     case 'HANDED_OFF':
       return 'Đơn đã được chuyển cho xưởng in.';
     case 'RECEIVED':
-      return 'Xưởng đã nhận đơn và đang in áo của bạn.';
+      return 'Xưởng đã tiếp nhận hồ sơ và sẽ bắt đầu sản xuất áo của bạn.';
+    case 'IN_PRODUCTION':
+      return 'Xưởng đang sản xuất áo theo mẫu và thông số bạn đã chốt.';
+    case 'PRODUCED':
+      return 'Áo đã sản xuất xong. Xưởng đang chuẩn bị gửi hàng.';
+    case 'SHIPPED':
+      return 'Xưởng đã gửi hàng. Bạn có thể liên hệ cửa hàng để biết thêm thông tin giao nhận.';
     case 'CANCELLED':
       return 'Đơn đã bị hủy. Nếu cần, bạn hãy liên hệ cửa hàng.';
   }
@@ -51,7 +58,10 @@ export function orderTone(status: Order['status']) {
     case 'CONFIRMED':
     case 'HANDED_OFF':
     case 'RECEIVED':
+    case 'PRODUCED':
+    case 'SHIPPED':
       return 'success' as const;
+    case 'IN_PRODUCTION':
     case 'NEGOTIATING':
       return 'active' as const;
     case 'WAITING_CONTACT':
@@ -83,14 +93,18 @@ export function OrderPanel({ lockedProductId }: { lockedProductId: string }) {
   const [phone, setPhone] = useState('');
   const [contactName, setContactName] = useState('');
   const [note, setNote] = useState('');
+  const [deliveryAddress, setDeliveryAddress] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const reload = useCallback(() => {
+    if (user?.role !== 'CUSTOMER') return;
     listOrders()
       .then((orders) => setOrder(orders.find((o) => o.lockedProductId === lockedProductId) ?? null))
       .catch((e: ApiError) => setError(e.message));
-  }, [lockedProductId]);
+  }, [lockedProductId, user?.id, user?.role]);
+  useEffect(reload, [reload]);
+  useOrderEvents(reload, user?.role === 'CUSTOMER');
 
   useEffect(() => {
     if (user && !contactName) setContactName(user.name);
@@ -104,6 +118,10 @@ export function OrderPanel({ lockedProductId }: { lockedProductId: string }) {
       setError('Số điện thoại chưa đúng. Hãy nhập 9 đến 15 chữ số, ví dụ 0912 345 678.');
       return;
     }
+    if (contactName.trim().length < 2 || deliveryAddress.trim().length < 5) {
+      setError('Hãy nhập tên người nhận và địa chỉ nhận hàng đầy đủ.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -111,7 +129,8 @@ export function OrderPanel({ lockedProductId }: { lockedProductId: string }) {
         await createOrder({
           lockedProductId,
           phone: phone.trim(),
-          contactName: contactName.trim() || undefined,
+          contactName: contactName.trim(),
+          deliveryAddress: deliveryAddress.trim(),
           note: note.trim() || undefined,
         }),
       );
@@ -161,6 +180,10 @@ export function OrderPanel({ lockedProductId }: { lockedProductId: string }) {
         </p>
 
         <dl className="mt-5 grid gap-2 rounded-md bg-surface-subtle p-4 text-sm sm:grid-cols-[10rem_1fr]">
+          <dt className="text-muted-foreground">Tên người nhận</dt>
+          <dd>{order.contactName || user?.name || 'Chưa có tên người nhận'}</dd>
+          <dt className="text-muted-foreground">Địa chỉ nhận hàng</dt>
+          <dd className="whitespace-pre-line break-words">{order.deliveryAddress || 'Chưa có địa chỉ nhận hàng'}</dd>
           <dt className="text-muted-foreground">Số điện thoại</dt>
           <dd className="font-medium text-foreground tabular-nums">{order.phone}</dd>
           <dt className="text-muted-foreground">Tạm tính</dt>
@@ -209,13 +232,18 @@ export function OrderPanel({ lockedProductId }: { lockedProductId: string }) {
           />
         </FieldLabel>
         <FieldLabel className="font-medium">
-          <span>Tên người nhận cuộc gọi</span>
+          <span>Tên người nhận *</span>
           <Input
+            required minLength={2}
             value={contactName}
             maxLength={120}
             onChange={(e) => setContactName(e.target.value)}
             autoComplete="name"
           />
+        </FieldLabel>
+        <FieldLabel className="font-medium">
+          <span>Địa chỉ nhận hàng *</span>
+          <Textarea required minLength={5} maxLength={500} rows={3} autoComplete="street-address" value={deliveryAddress} onChange={event => setDeliveryAddress(event.target.value)} placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố…" />
         </FieldLabel>
         <FieldLabel className="font-medium">
           <span>Ghi chú cho cửa hàng</span>
@@ -228,7 +256,7 @@ export function OrderPanel({ lockedProductId }: { lockedProductId: string }) {
           />
         </FieldLabel>
         <div className="pt-1">
-          <Button type="submit" size="lg" disabled={busy || !phone.trim()}>
+          <Button type="submit" size="lg" disabled={busy || !phone.trim() || !contactName.trim() || !deliveryAddress.trim()}>
             {busy ? 'Đang gửi…' : 'Gửi đơn đặt hàng'}
           </Button>
         </div>

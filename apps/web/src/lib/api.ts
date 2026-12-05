@@ -477,7 +477,12 @@ export type OrderStatus =
   | 'CONFIRMED'
   | 'CANCELLED'
   | 'HANDED_OFF'
-  | 'RECEIVED';
+  | 'RECEIVED'
+  | 'IN_PRODUCTION'
+  | 'PRODUCED'
+  | 'SHIPPED';
+
+export const WORKSHOP_STATUSES: OrderStatus[] = ['HANDED_OFF', 'RECEIVED', 'IN_PRODUCTION', 'PRODUCED', 'SHIPPED'];
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   WAITING_CONTACT: 'Chờ cửa hàng gọi',
@@ -486,10 +491,13 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   CONFIRMED: 'Đã xác nhận',
   CANCELLED: 'Đã hủy',
   HANDED_OFF: 'Đã chuyển xưởng in',
-  RECEIVED: 'Xưởng đang in',
+  RECEIVED: 'Đã tiếp nhận',
+  IN_PRODUCTION: 'Đang sản xuất',
+  PRODUCED: 'Đã sản xuất xong',
+  SHIPPED: 'Đã gửi hàng',
 };
 
-export type OrderEventAction = 'CREATED' | 'CALLBACK' | 'ADJUST' | 'CANCEL' | 'CONFIRM' | 'HANDOFF' | 'RECEIVE';
+export type OrderEventAction = 'CREATED' | 'CALLBACK' | 'ADJUST' | 'CANCEL' | 'CONFIRM' | 'HANDOFF' | 'RECEIVE' | 'START_PRODUCTION' | 'COMPLETE_PRODUCTION' | 'SHIP';
 
 export const ORDER_EVENT_LABELS: Record<OrderEventAction, string> = {
   CREATED: 'Bạn đã gửi đơn',
@@ -498,7 +506,10 @@ export const ORDER_EVENT_LABELS: Record<OrderEventAction, string> = {
   CANCEL: 'Đơn đã bị hủy',
   CONFIRM: 'Cửa hàng đã xác nhận đơn',
   HANDOFF: 'Đơn đã được chuyển cho xưởng in',
-  RECEIVE: 'Xưởng đã nhận đơn',
+  RECEIVE: 'Xưởng đã tiếp nhận đơn',
+  START_PRODUCTION: 'Xưởng đã bắt đầu sản xuất',
+  COMPLETE_PRODUCTION: 'Xưởng đã sản xuất xong',
+  SHIP: 'Xưởng đã gửi hàng',
 };
 
 export interface Order {
@@ -507,6 +518,7 @@ export interface Order {
   status: OrderStatus;
   phone: string;
   contactName: string;
+  deliveryAddress: string;
   note: string;
   nextContactAt: string | null;
   snapshot: {
@@ -538,5 +550,6 @@ export const createOrder = (body: {
   lockedProductId: string;
   phone: string;
   contactName?: string;
+  deliveryAddress?: string;
   note?: string;
 }) => api<Order>('/orders', { method: 'POST', body: JSON.stringify(body) });

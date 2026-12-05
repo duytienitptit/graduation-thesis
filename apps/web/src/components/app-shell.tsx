@@ -52,6 +52,7 @@ const NAV: Record<Role | 'GUEST', NavItem[]> = {
   ADMIN: [
     { href: '/admin', label: 'Tổng quan', icon: LayoutDashboard },
     { href: '/admin/orders', label: 'Đơn hàng', icon: ShoppingBag },
+    { href: '/admin/workshop', label: 'Đơn xưởng', icon: Printer },
     { href: '/admin/tasks', label: 'Task designer', icon: ClipboardList },
     { href: '/admin/designers', label: 'Designer', icon: Palette },
     { href: '/admin/users', label: 'Tài khoản', icon: Users },
@@ -60,7 +61,7 @@ const NAV: Record<Role | 'GUEST', NavItem[]> = {
     { href: '/admin/support', label: 'Hỗ trợ', icon: LifeBuoy },
   ],
   PRODUCTION: [
-    { href: '/workshop', label: 'Đơn cần in', icon: Printer },
+    { href: '/workshop', label: 'Đơn sản xuất', icon: Printer },
     { href: '/support', label: 'Hỗ trợ', icon: LifeBuoy },
   ],
 };

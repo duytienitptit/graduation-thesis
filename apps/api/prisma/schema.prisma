@@ -265,6 +265,9 @@ enum OrderStatus {
   CANCELLED
   HANDED_OFF
   RECEIVED
+  IN_PRODUCTION
+  PRODUCED
+  SHIPPED
 }
 
 // Person 1's order, one per locked product. No online payment: an admin phones the customer.
@@ -276,6 +279,7 @@ model Order {
   customer          User          @relation(fields: [customerId], references: [id])
   phone             String
   contactName       String        @default("")
+  deliveryAddress   String        @default("")
   note              String        @default("")
   status            OrderStatus   @default(WAITING_CONTACT)
   // Specs and price when ordered, and as they stand after the admin's changes.
@@ -303,7 +307,7 @@ model OrderEvent {
   order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
   actorId   String
   actor     User     @relation(fields: [actorId], references: [id])
-  // CREATED, CALLBACK, ADJUST, CANCEL, CONFIRM, HANDOFF or RECEIVE
+  // Call results, handoff, receipt, production and shipment actions.
   action    String
   note      String
   data      Json?

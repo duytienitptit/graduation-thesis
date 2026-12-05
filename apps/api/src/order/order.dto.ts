@@ -14,6 +14,24 @@ import {
 } from 'class-validator';
 import { trimmed } from '../common/transforms.js';
 
+export const WORKSHOP_STATUSES = ['HANDED_OFF', 'RECEIVED', 'IN_PRODUCTION', 'PRODUCED', 'SHIPPED'] as const;
+
+export class WorkshopOrdersQuery {
+  @IsOptional()
+  @IsIn(WORKSHOP_STATUSES)
+  status?: (typeof WORKSHOP_STATUSES)[number];
+
+  @IsOptional()
+  @Transform(trimmed)
+  @IsString()
+  @MaxLength(120)
+  search?: string;
+
+  @IsOptional()
+  @IsIn(['oldest', 'newest'])
+  sort?: 'oldest' | 'newest';
+}
+
 
 /** Person 1's rule: digits with spaces, dots, dashes or brackets, an optional +, 9 to 15 digits. */
 export function isPhone(value: unknown) {
@@ -45,6 +63,12 @@ export class CreateOrderDto {
   @IsOptional()
   @Transform(trimmed)
   @IsString()
+  @Length(5, 500)
+  deliveryAddress?: string;
+
+  @IsOptional()
+  @Transform(trimmed)
+  @IsString()
   @MaxLength(3000)
   note?: string;
 }
@@ -56,10 +80,13 @@ export const ORDER_ACTIONS = [
   'CONFIRM',
   'HANDOFF',
   'RECEIVE',
+  'START_PRODUCTION',
+  'COMPLETE_PRODUCTION',
+  'SHIP',
 ] as const;
 export type OrderAction = (typeof ORDER_ACTIONS)[number];
 
-/** One call result or step, with a required note for the history. */
+/** One call result, production step or shipment, with a required history note. */
 export class OrderActionDto {
   @IsIn(ORDER_ACTIONS)
   action!: OrderAction;
@@ -90,6 +117,12 @@ export class OrderActionDto {
   @IsString()
   @MaxLength(120)
   contactName?: string;
+
+  @IsOptional()
+  @Transform(trimmed)
+  @IsString()
+  @Length(5, 500)
+  deliveryAddress?: string;
 
   @IsOptional()
   @IsString()

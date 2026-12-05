@@ -90,6 +90,7 @@ describe('orders', () => {
       lockedProductId: await lockedProduct(owner, specs),
       phone: '0912 345 678',
       contactName: 'Chị Lan',
+      deliveryAddress: 'Số 12, đường Kiểm Thử, phường Mẫu, TP. Hồ Chí Minh',
       note: 'Gọi sau 18 giờ',
     }).expect(201);
     return res.body;
@@ -136,6 +137,7 @@ describe('orders', () => {
         revision: 1,
         phone: '0912 345 678',
         contactName: 'Chị Lan',
+        deliveryAddress: 'Số 12, đường Kiểm Thử, phường Mẫu, TP. Hồ Chí Minh',
         note: 'Gọi sau 18 giờ',
       });
       expect(created.snapshot).toEqual({
@@ -238,7 +240,7 @@ describe('orders', () => {
       });
 
       const handed = (await get(production, '/orders').expect(200)).body;
-      expect(handed.every((o: { status: string }) => ['HANDED_OFF', 'RECEIVED'].includes(o.status))).toBe(
+      expect(handed.every((o: { status: string }) => ['HANDED_OFF', 'RECEIVED', 'IN_PRODUCTION', 'PRODUCED', 'SHIPPED'].includes(o.status))).toBe(
         true,
       );
       await get(production, `/orders/${mine.id}`).expect(404);
@@ -281,6 +283,7 @@ describe('orders', () => {
         quantity: 30,
         unitPrice: 85_000,
         phone: '0987 654 321',
+        deliveryAddress: 'Số 25, đường Mẫu, phường Kiểm Thử, Hà Nội',
         colourId: 'black',
       }).expect(200);
       expect(adjusted.body).toMatchObject({
@@ -288,6 +291,7 @@ describe('orders', () => {
         revision: 3,
         nextContactAt: null,
         phone: '0987 654 321',
+        deliveryAddress: 'Số 25, đường Mẫu, phường Kiểm Thử, Hà Nội',
         snapshot: {
           colour: SPECS.colour,
           size: 'XL',
@@ -306,13 +310,17 @@ describe('orders', () => {
       await act(admin, id, { action: 'HANDOFF', note: 'In gấp trước thứ Sáu', revision: 4 }).expect(200);
       expect(toRole).toHaveBeenCalledWith(Role.PRODUCTION, ORDER_EVENT, { orderId: id, status: 'HANDED_OFF' });
 
-      // Production sees what to print, not the price, the customer's contact or the history.
+      // Production sees print specs and handoff/production history, with recipient details, without call notes or prices.
       const printed = (await get(production, `/orders/${id}`).expect(200)).body;
       expect(printed).toEqual({
         id,
         status: 'HANDED_OFF',
         revision: 5,
+        phone: '0987 654 321',
+        contactName: 'Chị Lan',
+        deliveryAddress: 'Số 25, đường Mẫu, phường Kiểm Thử, Hà Nội',
         handoffNote: 'In gấp trước thứ Sáu',
+        events: [expect.objectContaining({ action: 'HANDOFF', note: 'In gấp trước thứ Sáu' })],
         createdAt: expect.any(String),
         updatedAt: expect.any(String),
         snapshot: { product: SPECS.product, colour: SPECS.colour, material: SPECS.material, size: 'XL', quantity: 30 },
@@ -380,4 +388,197 @@ describe('orders', () => {
       });
     });
   });
+
+  describe('workshop production and shipping', () => {
+    async function handedOrder() {
+      const created = await order();
+      await act(admin, created.id, { action: 'CONFIRM', note: 'Chăm sóc khách hàng trao đổi riêng', revision: 1 }).expect(200);
+      return (await act(admin, created.id, { action: 'HANDOFF', note: 'In đúng mẫu đã duyệt', revision: 2 }).expect(200)).body;
+    }
+
+    it('receives, manufactures, completes and ships; all roles retain the final status and history', async () => {
+      const toUser = jest.spyOn(app.get(RealtimeGateway), 'emitToUser');
+      const toRole = jest.spyOn(app.get(RealtimeGateway), 'emitToRole');
+      let current = await handedOrder();
+      const stats = (await get(admin, '/admin/stats').expect(200)).body;
+      const steps = [
+        ['RECEIVE', 'RECEIVED'],
+        ['START_PRODUCTION', 'IN_PRODUCTION'],
+        ['COMPLETE_PRODUCTION', 'PRODUCED'],
+        ['SHIP', 'SHIPPED'],
+      ];
+      for (const [action, status] of steps) {
+        current = (await act(production, current.id, { action, note: `Xưởng cập nhật ${status}`, revision: current.revision }).expect(200)).body;
+        expect(current.status).toBe(status);
+        expect(current.snapshot).not.toHaveProperty('quote');
+        const monitored = (await get(admin, `/orders/workshop?search=${current.id}`).expect(200)).body;
+        expect(monitored.total).toBe(1);
+        expect(monitored.counts[status]).toBe(1);
+        expect(monitored.items[0]).toMatchObject({
+          id: current.id, status,
+          handedOffAt: expect.any(String),
+          lastWorkshopUpdate: { action, actor: { role: 'PRODUCTION' }, note: `Xưởng cập nhật ${status}` },
+        });
+        for (const viewer of [customer, admin, production]) {
+          const detail = (await get(viewer, `/orders/${current.id}`).expect(200)).body;
+          expect(detail.status).toBe(status);
+        }
+        const list = (await get(production, '/orders').expect(200)).body;
+        expect(list).toEqual(expect.arrayContaining([expect.objectContaining({ id: current.id, status })]));
+        expect(toUser).toHaveBeenCalledWith(customer.id, ORDER_EVENT, { orderId: current.id, status });
+        expect(toRole).toHaveBeenCalledWith(Role.ADMIN, ORDER_EVENT, { orderId: current.id, status });
+        expect(toRole).toHaveBeenCalledWith(Role.PRODUCTION, ORDER_EVENT, { orderId: current.id, status });
+        const after = (await get(admin, '/admin/stats').expect(200)).body;
+        expect(after.confirmedOrders).toBe(stats.confirmedOrders);
+        expect(after.revenue).toBe(stats.revenue);
+      }
+      const workshop = (await get(production, `/orders/${current.id}`).expect(200)).body;
+      expect(workshop.events.map((event: { action: string }) => event.action)).toEqual(['HANDOFF', ...steps.map(([action]) => action)]);
+      expect(workshop).toHaveProperty('phone', '0912 345 678');
+      expect(workshop).toHaveProperty('contactName', 'Chị Lan');
+      expect(workshop).toHaveProperty('deliveryAddress', 'Số 12, đường Kiểm Thử, phường Mẫu, TP. Hồ Chí Minh');
+      expect(workshop).not.toHaveProperty('customer');
+      expect(workshop).not.toHaveProperty('originalSnapshot');
+      expect(JSON.stringify(workshop)).not.toContain('Chăm sóc khách hàng trao đổi riêng');
+      for (const event of workshop.events) {
+        expect(event).toHaveProperty('note');
+        expect(event).toHaveProperty('createdAt');
+        expect(event).not.toHaveProperty('data');
+      }
+      const mine = (await get(customer, `/orders/${current.id}`).expect(200)).body;
+      expect(mine.events.map((event: { action: string }) => event.action)).toEqual(['CREATED', 'CONFIRM', 'HANDOFF', ...steps.map(([action]) => action)]);
+      expect(mine.events.every((event: object) => !('note' in event) && !('actor' in event))).toBe(true);
+      for (const [action] of steps) {
+        await act(production, current.id, { action, note: 'Không được xử lí lại', revision: current.revision }).expect(409);
+      }
+      await get(otherCustomer, `/orders/${current.id}`).expect(404);
+    });
+
+    it('allows only production staff to update the workshop stages', async () => {
+      const current = await handedOrder();
+      for (const who of [admin, customer, designer]) {
+        for (const action of ['RECEIVE', 'START_PRODUCTION', 'COMPLETE_PRODUCTION', 'SHIP']) {
+          await act(who, current.id, { action, note: 'Sai vai trò', revision: current.revision }).expect(403);
+        }
+      }
+      await request(server()).post(`/orders/${current.id}/actions`).send({ action: 'RECEIVE', note: 'Chưa đăng nhập', revision: current.revision }).expect(401);
+      expect((await get(admin, `/orders/${current.id}`).expect(200)).body.status).toBe('HANDED_OFF');
+    });
+
+    it('blocks skipped stages, blank notes and changes before handoff', async () => {
+      let current = await order();
+      for (const action of ['RECEIVE', 'START_PRODUCTION', 'COMPLETE_PRODUCTION', 'SHIP']) {
+        await act(production, current.id, { action, note: 'Chưa được bàn giao', revision: 1 }).expect(404);
+      }
+      current = await handedOrder();
+      for (const action of ['START_PRODUCTION', 'COMPLETE_PRODUCTION', 'SHIP']) {
+        await act(production, current.id, { action, note: 'Chưa tiếp nhận', revision: current.revision }).expect(409);
+      }
+      await act(production, current.id, { action: 'RECEIVE', note: '  ', revision: current.revision }).expect(400);
+      current = (await act(production, current.id, { action: 'RECEIVE', note: 'Đã nhận hồ sơ', revision: current.revision }).expect(200)).body;
+      await act(production, current.id, { action: 'SHIP', note: 'Chưa sản xuất', revision: current.revision }).expect(409);
+      current = (await act(production, current.id, { action: 'START_PRODUCTION', note: 'Bắt đầu in áo', revision: current.revision }).expect(200)).body;
+      await act(production, current.id, { action: 'SHIP', note: 'Chưa hoàn thành', revision: current.revision }).expect(409);
+    });
+
+    it('allows just one concurrent transition and refuses a stale revision', async () => {
+      let current = await handedOrder();
+      current = (await act(production, current.id, { action: 'RECEIVE', note: 'Tiếp nhận hồ sơ', revision: current.revision }).expect(200)).body;
+      const stale = await act(production, current.id, { action: 'START_PRODUCTION', note: 'Trang cũ', revision: current.revision - 1 });
+      expect(stale.status).toBe(409);
+      expect(stale.body.code).toBe('stale-revision');
+      const concurrent = await Promise.all([1, 2].map(() => act(production, current.id, { action: 'START_PRODUCTION', note: 'Bắt đầu sản xuất', revision: current.revision })));
+      expect(concurrent.map(response => response.status).sort()).toEqual([200, 409]);
+      const detail = (await get(production, `/orders/${current.id}`).expect(200)).body;
+      expect(detail.status).toBe('IN_PRODUCTION');
+      expect(detail.revision).toBe(current.revision + 1);
+      expect(detail.events.filter((event: { action: string }) => event.action === 'START_PRODUCTION')).toHaveLength(1);
+    });
+  });
+
+  describe('delivery information', () => {
+    it('preserves legacy blank addresses and validates a supplied address', async () => {
+      const lockedProductId = await lockedProduct(customer);
+      await post(customer, '/orders', { lockedProductId, phone: '0912345678', deliveryAddress: 'abc' }).expect(400);
+      await post(customer, '/orders', { lockedProductId, phone: '0912345678', deliveryAddress: 'x'.repeat(501) }).expect(400);
+      const legacy = await post(customer, '/orders', { lockedProductId, phone: '0912345678' }).expect(201);
+      expect(legacy.body.deliveryAddress).toBe('');
+      const address = 'Số 88, đường Kiểm Thử, phường Mẫu, Hà Nội';
+      const adjusted = await act(admin, legacy.body.id, { action: 'ADJUST', note: 'Khách cung cấp địa chỉ nhận hàng', revision: 1, deliveryAddress: `  ${address}  ` }).expect(200);
+      expect(adjusted.body.deliveryAddress).toBe(address);
+      const own = (await get(customer, `/orders/${legacy.body.id}`).expect(200)).body;
+      expect(own.deliveryAddress).toBe(address);
+      await get(otherCustomer, `/orders/${legacy.body.id}`).expect(404);
+    });
+  });
+
+  describe('manager workshop monitoring', () => {
+    it('requires an administrator, including for counts and customer information', async () => {
+      await request(server()).get('/orders/workshop').expect(401);
+      for (const who of [customer, otherCustomer, designer, production]) {
+        await get(who, '/orders/workshop').expect(403);
+      }
+      await get(admin, '/orders/workshop?status=WAITING_CONTACT').expect(400);
+      await get(admin, '/orders/workshop?sort=unknown').expect(400);
+      await get(admin, `/orders/workshop?search=${'x'.repeat(121)}`).expect(400);
+    });
+
+    it('filters before pagination, counts all matching stages, and excludes orders not handed off', async () => {
+      const marker = `monitor-${crypto.randomUUID()}`;
+      const statuses = [
+        ...Array.from({ length: 51 }, () => 'HANDED_OFF' as const),
+        'RECEIVED', 'IN_PRODUCTION', 'PRODUCED', 'SHIPPED',
+        'WAITING_CONTACT', 'CONFIRMED', 'CANCELLED',
+      ] as const;
+      const fixtures = statuses.map((status, i) => ({
+        id: crypto.randomUUID(), sessionId: crypto.randomUUID(), lockedId: crypto.randomUUID(), status,
+        updatedAt: new Date(Date.UTC(2020, 0, 1, 0, i)),
+      }));
+      const snapshot = { ...SPECS, priceSource: 'SAVED' };
+      await prisma.$transaction(async tx => {
+        await tx.designSession.createMany({ data: fixtures.map(row => ({ id: row.sessionId, customerId: customer.id, status: 'LOCKED', specSnapshot: SPECS as never })) });
+        await tx.lockedProduct.createMany({ data: fixtures.map(row => ({ id: row.lockedId, sessionId: row.sessionId })) });
+        await tx.order.createMany({ data: fixtures.map(row => ({
+          id: row.id, lockedProductId: row.lockedId, customerId: customer.id, status: row.status,
+          contactName: marker, phone: '0000000000', snapshot: snapshot as never, originalSnapshot: snapshot as never, updatedAt: row.updatedAt,
+        })) });
+      });
+      const first = (await get(admin, `/orders/workshop?search=${marker}`).expect(200)).body;
+      const second = (await get(admin, `/orders/workshop?search=${marker}&page=2`).expect(200)).body;
+      expect(first).toMatchObject({ total: 55, page: 1, pageSize: 50, counts: { HANDED_OFF: 51, RECEIVED: 1, IN_PRODUCTION: 1, PRODUCED: 1, SHIPPED: 1 } });
+      expect(first.items).toHaveLength(50);
+      expect(second.items).toHaveLength(5);
+      expect(first.items[0].id).toBe(fixtures[0].id);
+      const ids = [...first.items, ...second.items].map((row: { id: string }) => row.id);
+      expect(new Set(ids).size).toBe(55);
+      expect(ids).toEqual(fixtures.slice(0, 55).map(row => row.id));
+      const handed = (await get(admin, `/orders/workshop?search=${marker}&status=HANDED_OFF&page=2`).expect(200)).body;
+      expect(handed.total).toBe(51);
+      expect(handed.items).toHaveLength(1);
+      expect(handed.counts).toEqual(first.counts);
+      const received = (await get(admin, `/orders/workshop?search=${marker}&status=RECEIVED`).expect(200)).body;
+      expect(received.items.map((row: { id: string }) => row.id)).toEqual([fixtures[51].id]);
+      expect(received.items[0]).toHaveProperty('phone');
+      const newest = (await get(admin, `/orders/workshop?search=${marker}&sort=newest`).expect(200)).body;
+      expect(newest.items[0].id).toBe(fixtures[54].id);
+      const empty = (await get(admin, `/orders/workshop?search=${marker}-missing`).expect(200)).body;
+      expect(empty.total).toBe(0);
+      expect(Object.values(empty.counts).every(value => value === 0)).toBe(true);
+    });
+
+    it('searches product names without case sensitivity, and also accepts order IDs and phone numbers', async () => {
+      const marker = `WorkshopProduct-${crypto.randomUUID()}`;
+      const created = await order(customer, { ...SPECS, product: { ...SPECS.product, name: marker } });
+      await act(admin, created.id, { action: 'CONFIRM', note: 'Khách xác nhận', revision: 1 }).expect(200);
+      await act(admin, created.id, { action: 'HANDOFF', note: 'Đủ hồ sơ', revision: 2 }).expect(200);
+      for (const term of [marker.toUpperCase(), created.id]) {
+        const result = (await get(admin, `/orders/workshop?search=${term}`).expect(200)).body;
+        expect(result.total).toBe(1);
+        expect(result.items[0].id).toBe(created.id);
+      }
+      const phone = (await get(admin, '/orders/workshop?search=0912%20345%20678').expect(200)).body;
+      expect(phone.items.map((row: { id: string }) => row.id)).toContain(created.id);
+    });
+  });
+
 });

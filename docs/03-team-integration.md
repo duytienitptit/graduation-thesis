@@ -164,7 +164,7 @@ Connected 2026-11-27 (plan step 10.4), ported from `FaxTech-1/backend/src/orders
 | `RECEIVE` | Production | handed off | `RECEIVED` | |
 
 - `revision` must be the order's current one (`stale-revision`, 409), so two admins never overwrite each other. Every step goes into `OrderEvent` with its note and changes.
-- `GET /orders?page=` (50 a page, newest first) and `GET /orders/:id`: customers see their own, admins all, production only handed-off and received orders. The detail adds `events` and `design` (the locked product format above). Production gets what to print: specs, quantity, handoff note, `revision` (needed to receive) and `design`, without the price, the customer's contact or the history. The customer's history shows actions and times, not the admins' notes.
+- `GET /orders?page=` (50 a page, newest first) and `GET /orders/:id`: customers see their own, admins all, production only orders at the handed-off, received, in-production, produced and shipped stages. The detail adds `events` and `design` (the locked product format above). Production gets printing specs, quantity, handoff note, `revision`, `design`, recipient name/phone/`deliveryAddress`, and handoff/production history. Prices, customer account details and private call notes remain hidden. The customer's history shows actions and times, not the admins' notes.
 
 ### 4.5b Person 1: admin and support
 
@@ -268,3 +268,10 @@ There is no shared project yet. A proposal for the team:
 - Telegram with two real linked accounts: first press wins, the second is refused, messages change to "already taken". Covered by a test with real handlers and PostgreSQL and a fake Telegram.
 - Real Telegram messages: the link after a claim, the notice for a customer message, the "cancelled" edit.
 - A real back image made from a designer's content with Nano Banana 2.
+
+
+### Manager workshop overview and delivery address
+
+Administrators use `GET /orders/workshop?page=&status=&search=&sort=` for cross-page filtering, stage counts and the most recent workshop update. This static route precedes `/orders/:id` and rejects non-admin roles. The web entry is `/admin/workshop`. See `08-workshop-production.md` for the response behavior and production permissions.
+
+Orders now include `deliveryAddress` (5–500 characters when supplied). New customer forms require recipient name, phone and address; older API clients may omit the address, and existing orders default to an empty string. Admin ADJUST can correct the address before confirmation/handoff. The additive migration is `20261205060000_order_delivery_address`; regenerate Prisma Client after deploying it.

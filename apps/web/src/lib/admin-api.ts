@@ -7,7 +7,7 @@ const page = (n: number) => (n > 1 ? `page=${n}` : '');
 
 /* Orders, for admins and the workshop. */
 
-export type OrderActionName = 'CALLBACK' | 'ADJUST' | 'CANCEL' | 'CONFIRM' | 'HANDOFF' | 'RECEIVE';
+export type OrderActionName = 'CALLBACK' | 'ADJUST' | 'CANCEL' | 'CONFIRM' | 'HANDOFF' | 'RECEIVE' | 'START_PRODUCTION' | 'COMPLETE_PRODUCTION' | 'SHIP';
 
 export const ACTION_LABELS: Record<OrderActionName, string> = {
   CALLBACK: 'Hẹn gọi lại',
@@ -15,12 +15,23 @@ export const ACTION_LABELS: Record<OrderActionName, string> = {
   CONFIRM: 'Xác nhận đơn',
   CANCEL: 'Hủy đơn',
   HANDOFF: 'Bàn giao xưởng',
-  RECEIVE: 'Xưởng đã nhận',
+  RECEIVE: 'Tiếp nhận đơn',
+  START_PRODUCTION: 'Bắt đầu sản xuất',
+  COMPLETE_PRODUCTION: 'Hoàn tất sản xuất',
+  SHIP: 'Xác nhận đã gửi hàng',
 };
 
 /** The actions each status allows, as the API's rules. */
 export function actionsFor(role: Role, status: OrderStatus): OrderActionName[] {
-  if (role === 'PRODUCTION') return status === 'HANDED_OFF' ? ['RECEIVE'] : [];
+  if (role === 'PRODUCTION') {
+    const next: Partial<Record<OrderStatus, OrderActionName>> = {
+      HANDED_OFF: 'RECEIVE',
+      RECEIVED: 'START_PRODUCTION',
+      IN_PRODUCTION: 'COMPLETE_PRODUCTION',
+      PRODUCED: 'SHIP',
+    };
+    return next[status] ? [next[status]!] : [];
+  }
   if (role !== 'ADMIN') return [];
   if (['WAITING_CONTACT', 'CALLBACK', 'NEGOTIATING'].includes(status)) {
     return ['CALLBACK', 'ADJUST', 'CONFIRM', 'CANCEL'];
@@ -28,7 +39,7 @@ export function actionsFor(role: Role, status: OrderStatus): OrderActionName[] {
   return status === 'CONFIRMED' ? ['HANDOFF', 'CANCEL'] : [];
 }
 
-/** An admin sees everything; the workshop sees what to print, without price or contact. */
+/** An admin sees everything; the workshop sees printing and recipient details, without price or account information. */
 export interface DeskOrder {
   id: string;
   status: OrderStatus;
@@ -36,6 +47,7 @@ export interface DeskOrder {
   confirmedRevision?: number | null;
   phone?: string;
   contactName?: string;
+  deliveryAddress?: string;
   note?: string;
   nextContactAt?: string | null;
   handoffNote: string | null;
@@ -66,6 +78,25 @@ export interface DeskOrderDetail extends DeskOrder {
 }
 
 export const listDeskOrders = (n: number) => api<DeskOrder[]>(`/orders?${page(n)}`);
+
+export interface WorkshopOverview {
+  items: (DeskOrder & {
+    handedOffAt: string | null;
+    lastWorkshopUpdate: NonNullable<DeskOrderDetail['events']>[number] | null;
+  })[];
+  total: number;
+  page: number;
+  pageSize: number;
+  counts: Partial<Record<OrderStatus, number>>;
+}
+
+export function listWorkshopOrders(filters: { page: number; status: OrderStatus | ''; search: string; sort: string }) {
+  const query = new URLSearchParams({ page: String(filters.page), sort: filters.sort });
+  if (filters.status) query.set('status', filters.status);
+  if (filters.search) query.set('search', filters.search);
+  return api<WorkshopOverview>(`/orders/workshop?${query}`);
+}
+
 export const getDeskOrder = (id: string) => api<DeskOrderDetail>(`/orders/${id}`);
 export const actOnOrder = (id: string, body: Record<string, unknown>) =>
   send<DeskOrder>(`/orders/${id}/actions`, 'POST', body);

@@ -2,7 +2,8 @@
 
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useOrderEvents } from '@/lib/use-order-events';
 import { ColouredShirtPreview, Heading } from '@/components/common';
 import { ErrorNote } from '@/components/error-note';
 import { orderTone } from '@/components/order-panel';
@@ -19,12 +20,15 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const reload = useCallback(() => {
     if (user?.role !== 'CUSTOMER') return;
+    setError(null);
     listOrders()
       .then(setOrders)
       .catch((e: ApiError) => setError(e.message));
-  }, [user]);
+  }, [user?.id, user?.role]);
+  useEffect(reload, [reload]);
+  useOrderEvents(reload, user?.role === 'CUSTOMER');
 
   return (
     <div className="mx-auto max-w-5xl pb-16">
