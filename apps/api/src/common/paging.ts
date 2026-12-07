@@ -13,5 +13,5 @@ class AtLeastOnePipe implements PipeTransform<number, number> {
 export const Page = () =>
   Query('page', new DefaultValuePipe(1), ParseIntPipe, AtLeastOnePipe);
 
-/** Prisma's skip and take for a 50-row page. */
-export const pageArgs = (page: number) => ({ skip: (page - 1) * PAGE_SIZE, take: PAGE_SIZE });
+/** Prisma paging; staff lists may opt into a smaller page. */
+export const pageArgs = (page: number, pageSize = PAGE_SIZE) => ({ skip: (page - 1) * pageSize, take: pageSize });

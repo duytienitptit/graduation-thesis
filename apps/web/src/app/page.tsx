@@ -73,7 +73,7 @@ const COMMITMENTS = [
   },
   {
     title: '3. Gọi điện xác nhận',
-    body: 'Không thanh toán online. Quản lí gọi chốt đơn rồi mới bàn giao xưởng.',
+    body: 'Nhận đủ cọc 30%, đơn tự gửi tới quản lí xác nhận rồi bàn giao xưởng.',
   },
   {
     title: '4. Không phải chờ mãi',

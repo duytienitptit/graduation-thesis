@@ -4,9 +4,10 @@ import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { OrderRecipient } from '@/components/order-recipient';
 import { WorkshopBadge, WorkshopNextStep, WorkshopOrderList, WorkshopSpecifications, WORKSHOP_ACTION_HELP } from '@/components/workshop-desk';
+import { DepositReceipt } from '@/components/deposit-panel';
 import { ProductionProgress } from '@/components/production-progress';
 import { useOrderEvents } from '@/lib/use-order-events';
-import { Badge, Empty, Loading, PageTitle, Pager, shortId, time, useAction, useLoad } from '@/components/admin-ui';
+import { Badge, Empty, Loading, PageTitle, Pager, time, useAction, useLoad } from '@/components/admin-ui';
 import { Modal } from '@/components/common';
 import { ErrorNote } from '@/components/error-note';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ import {
 } from '@/lib/admin-api';
 import {
   listProducts,
+  orderCode,
   money,
   ORDER_STATUS_LABELS,
   OrderStatus,
@@ -77,7 +79,7 @@ function StaffOrderDeskList({ role, basePath }: { role: Role; basePath: string }
   const rows = data?.filter(
     (o) =>
       (!status || o.status === status) &&
-      `${o.id} ${o.phone ?? ''} ${o.contactName ?? ''} ${o.customer?.name ?? ''} ${o.snapshot.product.name}`
+      `${o.id} ${o.code ?? ''} ${o.phone ?? ''} ${o.contactName ?? ''} ${o.customer?.name ?? ''} ${o.snapshot.product.name}`
         .toLowerCase()
         .includes(search.toLowerCase()),
   );
@@ -137,7 +139,7 @@ function StaffOrderDeskList({ role, basePath }: { role: Role; basePath: string }
                 <tr key={o.id}>
                   <td>
                     <Link href={`${basePath}/${o.id}`} className="font-semibold underline">
-                      #{shortId(o.id)}
+                      {orderCode(o)}
                     </Link>
                   </td>
                   <td>
@@ -196,7 +198,7 @@ export function OrderDeskDetail({ id, role, basePath, workshopManagement = false
       {o && (
         <>
           <PageTitle
-            title={`#${shortId(o.id)} · ${o.snapshot.product.name}`}
+            title={`${orderCode(o)} · ${o.snapshot.product.name}`}
             text={`Đặt lúc ${time(o.createdAt)}`}
           >
             {workshop || workshopManagement ? <WorkshopBadge status={o.status} /> : <OrderBadge status={o.status} />}
@@ -275,6 +277,8 @@ export function OrderDeskDetail({ id, role, basePath, workshopManagement = false
 
             {!workshop && (
               <aside className="grid content-start gap-6">
+                {o.snapshot.coupon&&<p className="text-sm">Mã <strong className="break-all font-medium">{o.snapshot.coupon.code}</strong>: giảm {money(o.snapshot.coupon.discountAmount)} trên {money(o.snapshot.coupon.subtotal)}</p>}
+                <DepositReceipt amount={o.depositAmount} total={o.snapshot.quote?.total} paidAt={o.depositPaidAt} transactionId={o.depositTransId} />
                 {!workshopManagement && <section className="panel">
                   <h2 className="text-lg font-medium">Thông tin nhận hàng</h2>
                   <dl className="mt-3 grid gap-1 text-sm">
@@ -424,7 +428,7 @@ function ActionDialog({
     <Modal title={ACTION_LABELS[action]} close={() => { if (!busy) close(); }}>
       <form onSubmit={submit} className="grid gap-4" aria-busy={busy}>
         {workshopHelp && <div>
-          <p className="font-medium">{order.snapshot.product.name} · #{shortId(order.id)}</p>
+          <p className="font-medium">{order.snapshot.product.name} · {orderCode(order)}</p>
           <p className="mt-1 text-sm text-muted-foreground">{order.snapshot.quantity} áo · Size {order.snapshot.size} · {order.snapshot.colour.name}</p>
           <p className="mt-3 text-sm">{workshopHelp.result}</p>
         </div>}
@@ -440,6 +444,7 @@ function ActionDialog({
               Chỉ đổi được kích cỡ, số lượng, đơn giá và thông tin nhận hàng; loại áo, màu và chất liệu giữ như thiết kế. Sau khi
               điều chỉnh, đơn cần được khách xác nhận lại.
             </p>
+            {order.depositPaidAt && <p className="text-sm text-muted-foreground">Đơn đã nhận cọc. Tổng tiền được giữ theo giá lúc thanh toán; bạn có thể chỉnh thông tin nhận hàng.</p>}
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="grid gap-1.5">
                 <span className="font-semibold">Kích cỡ</span>
@@ -453,12 +458,13 @@ function ActionDialog({
               </label>
               <label className="grid gap-1.5">
                 <span className="font-semibold">Số lượng</span>
-                <input type="number" min={1} max={100000} required value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+                <input type="number" disabled={!!order.depositPaidAt} min={1} max={100000} required value={quantity} onChange={(e) => setQuantity(e.target.value)} />
               </label>
               <label className="grid gap-1.5">
                 <span className="font-semibold">Đơn giá thống nhất (đ)</span>
                 <input
                   type="number"
+                  disabled={!!order.depositPaidAt}
                   min={0}
                   max={100000000}
                   value={unitPrice}

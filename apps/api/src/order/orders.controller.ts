@@ -16,11 +16,18 @@ export class OrdersController {
     return this.orders.create(user, body);
   }
 
-  /** 50 a page, newest first. */
+  /** Newest first: 20 per production page, 50 for other roles. */
   @Roles(Role.CUSTOMER, Role.ADMIN, Role.PRODUCTION)
   @Get()
   list(@CurrentUser() user: AuthUser, @Page() page: number) {
     return this.orders.list(user, page);
+  }
+
+  /** Workshop queue: 20 per page, with global filters and counts. */
+  @Roles(Role.PRODUCTION)
+  @Get('production')
+  production(@CurrentUser() user: AuthUser, @Page() page: number, @Query() query: WorkshopOrdersQuery) {
+    return this.orders.workshopList(user, page, query);
   }
 
   /** Staff overview: filter and count handed-off orders across all pages. */

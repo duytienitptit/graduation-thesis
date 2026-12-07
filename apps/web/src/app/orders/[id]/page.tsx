@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { useOrderEvents } from '@/lib/use-order-events';
+import { DepositReceipt } from '@/components/deposit-panel';
 import { ProductionProgress } from '@/components/production-progress';
 import { ErrorNote } from '@/components/error-note';
 import { nextStep, orderTone, PriceLine } from '@/components/order-panel';
@@ -14,6 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   ApiError,
   getOrder,
+  orderCode,
   ORDER_EVENT_LABELS,
   ORDER_STATUS_LABELS,
   OrderDetail,
@@ -81,6 +83,7 @@ export default function OrderPage() {
               Xem lại thiết kế
             </Link>
           </div>
+          <p className="mt-2 break-words text-sm text-muted-foreground">Mã đơn: <strong className="font-medium text-foreground tabular-nums">{orderCode(order)}</strong></p>
 
           <section
             className="mt-6 rounded-md border border-border bg-surface-subtle p-5 sm:p-6"
@@ -95,6 +98,7 @@ export default function OrderPage() {
             </p>
           </section>
 
+          <DepositReceipt amount={order.depositAmount} total={order.snapshot.quote?.total} paidAt={order.depositPaidAt} transactionId={order.depositTransId} />
           <ProductionProgress status={order.status} />
 
           <section
@@ -131,7 +135,7 @@ export default function OrderPage() {
                   : 'Tạm tính'}
               </dt>
               <dd>
-                <PriceLine quote={order.snapshot.quote} />
+                <PriceLine quote={order.snapshot.quote} coupon={order.snapshot.coupon} />
               </dd>
               <dt className="text-muted-foreground">Số điện thoại</dt>
               <dd className="font-medium text-foreground tabular-nums">{order.phone}</dd>

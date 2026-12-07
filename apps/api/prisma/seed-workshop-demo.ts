@@ -5,6 +5,8 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { config } from 'dotenv';
 import { Prisma, PrismaClient } from '../src/generated/prisma/client.js';
+import { orderSnapshot } from '../src/order/order-snapshot.js';
+import type { SpecSnapshot } from '../src/design/design-session.service.js';
 import type { Product } from '../src/integrations/catalog/catalog.port.js';
 
 config({ path: resolve(import.meta.dirname, '../../../.env'), quiet: true });
@@ -74,7 +76,7 @@ async function report() {
     if (!design || !order) throw new Error(`Demo ${i + 1} is incomplete`);
     if (design.views.filter(v => v.status === 'APPROVED').length !== 3) throw new Error(`Demo ${i + 1}: missing approved views`);
     if (!['CONFIRM', 'HANDOFF'].every(action => order.events.some(e => e.action === action))) throw new Error(`Demo ${i + 1}: missing confirmation or handoff`);
-    rows.push({ sample: String(i + 1).padStart(2, '0'), id: order.id, status: order.status, quantity: cases[i][4], size: cases[i][3] });
+    rows.push({ sample: String(i + 1).padStart(2, '0'), id: order.id, code: order.code, status: order.status, quantity: cases[i][4], size: cases[i][3] });
   }
   console.table(rows);
   console.log(`Verified ${rows.length} demo orders, 30 approved illustration views, ${cases.reduce((total, row) => total + row[4], 0)} shirts.`);
@@ -130,10 +132,19 @@ try {
       }
       if (!design.locked) throw new Error(`Demo ${number}: missing locked product`);
       const deliveryAddress = `Địa chỉ mẫu ${number}: Số ${number}, đường Kiểm Thử, phường Mẫu, TP. Hồ Chí Minh (dữ liệu giả)`;
-      let order: DemoOrder = design.locked.order ?? await request<DemoOrder>('/orders', customer.cookie, {
-        lockedProductId: design.locked.id, deliveryAddress, phone: '0000000000', contactName: `Khách mẫu ${number} — ${group}`,
-        note: `DỮ LIỆU MẪU ${number}/10 — ${group}. Số điện thoại giả. Chỉ dùng kiểm thử hệ thống.`,
-      });
+      // Local demo fixtures represent legacy orders, never fictitious MoMo receipts.
+      let order: DemoOrder;
+      if (design.locked.order) order = design.locked.order;
+      else {
+        const snapshot = orderSnapshot(design.specSnapshot as unknown as SpecSnapshot, await request<Product>(`/catalog/products/${productId}`));
+        order = await db.order.create({ data: {
+          lockedProductId: design.locked.id, customerId: customer.user.id,
+          deliveryAddress, phone: '0000000000', contactName: `Khách mẫu ${number} — ${group}`,
+          note: `DỮ LIỆU MẪU ${number}/10 — đơn cũ mô phỏng, không có thanh toán MoMo.`,
+          snapshot: snapshot as unknown as Prisma.InputJsonObject, originalSnapshot: snapshot as unknown as Prisma.InputJsonObject,
+          events: { create: { actorId: customer.user.id, action: 'CREATED', note: 'Đơn mẫu trước quy định cọc MoMo', data: snapshot as unknown as Prisma.InputJsonObject } },
+        } });
+      }
       await db.order.updateMany({ where: { id: order.id, customerId: customer.user.id, deliveryAddress: '' }, data: { deliveryAddress, revision: { increment: 1 } } });
       order = await request<DemoOrder>(`/orders/${order.id}`, admin.cookie);
       if (order.status === 'WAITING_CONTACT') order = await request<DemoOrder>(`/orders/${order.id}/actions`, admin.cookie, {

@@ -25,6 +25,8 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
 const ERRORS: Record<string, string> = {
   'stale-revision': 'Đơn vừa được người khác cập nhật. Trang đã tải lại, hãy kiểm tra rồi làm lại.',
   'wrong-status': 'Trạng thái đơn không cho phép thao tác này nữa.',
+  'deposit-required': 'Đơn cần được đặt cọc 30% trước khi gửi.',
+  'deposit-price-locked': 'Đơn đã nhận cọc. Tổng tiền được giữ theo giá lúc thanh toán; chỉ chỉnh thông tin nhận hàng.',
   'no-price': 'Đơn chưa có giá. Hãy điều chỉnh đơn và nhập đơn giá trước khi xác nhận.',
   'not-confirmed': 'Đơn đã thay đổi sau khi xác nhận. Hãy xác nhận lại với khách trước khi bàn giao.',
   'callback-time': 'Thời gian hẹn gọi lại phải ở tương lai.',
@@ -86,20 +88,39 @@ export function Empty({ children }: { children: React.ReactNode }) {
   return <p className="panel text-muted-foreground">{children}</p>;
 }
 
-/** 50 rows a page, as the API pages. */
-export function Pager({ page, setPage, count }: { page: number; setPage: (p: number) => void; count: number }) {
-  if (page === 1 && count < 50) return null;
+/** Match the API page size; most admin screens use 50 rows. */
+export function Pager({ page, setPage, count, pageSize = 50 }: { page: number; setPage: (p: number) => void; count: number; pageSize?: number }) {
+  if (page === 1 && count < pageSize) return null;
   return (
     <div className="mt-4 flex items-center gap-3">
       <Button variant="outline" disabled={page === 1} onClick={() => setPage(page - 1)}>
         Trước
       </Button>
       <span className="text-sm">Trang {page}</span>
-      <Button variant="outline" disabled={count < 50} onClick={() => setPage(page + 1)}>
+      <Button variant="outline" disabled={count < pageSize} onClick={() => setPage(page + 1)}>
         Tiếp
       </Button>
     </div>
   );
+}
+
+/** Exact numbered navigation for server-counted lists; stays visible on one page. */
+export function NumberedPager({ page, pages, total, setPage, disabled = false }: {
+  page: number; pages: number; total: number; setPage: (page: number) => void; disabled?: boolean;
+}) {
+  const numbers = Array.from(new Set([1, pages, page - 1, page, page + 1]))
+    .filter(value => value >= 1 && value <= pages).sort((a, b) => a - b);
+  return <nav aria-label="Các trang đơn sản xuất" className="mt-6 flex flex-wrap items-center gap-2">
+    <p className="w-full text-sm text-muted-foreground">Trang {page}/{pages} · {total} đơn · 20 đơn/trang</p>
+    <Button variant="outline" disabled={disabled || page <= 1} onClick={() => setPage(page - 1)}>Trước</Button>
+    {numbers.map((number, index) => <span key={number} className="contents">
+      {index > 0 && number - numbers[index - 1] > 1 && <span aria-hidden className="px-1 text-muted-foreground">…</span>}
+      <Button size="icon" variant={page === number ? 'default' : 'outline'} aria-label={`Trang ${number}`}
+        aria-current={page === number ? 'page' : undefined} disabled={disabled}
+        onClick={() => setPage(number)}>{number}</Button>
+    </span>)}
+    <Button variant="outline" disabled={disabled || page >= pages} onClick={() => setPage(page + 1)}>Tiếp</Button>
+  </nav>;
 }
 
 export function Badge({ tone, children }: { tone?: 'green' | 'amber' | 'red'; children: React.ReactNode }) {

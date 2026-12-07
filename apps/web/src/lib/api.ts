@@ -485,7 +485,7 @@ export type OrderStatus =
 export const WORKSHOP_STATUSES: OrderStatus[] = ['HANDED_OFF', 'RECEIVED', 'IN_PRODUCTION', 'PRODUCED', 'SHIPPED'];
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
-  WAITING_CONTACT: 'Chờ cửa hàng gọi',
+  WAITING_CONTACT: 'Chờ quản lí xác nhận',
   CALLBACK: 'Hẹn gọi lại',
   NEGOTIATING: 'Đang trao đổi',
   CONFIRMED: 'Đã xác nhận',
@@ -512,13 +512,20 @@ export const ORDER_EVENT_LABELS: Record<OrderEventAction, string> = {
   SHIP: 'Xưởng đã gửi hàng',
 };
 
+export interface AppliedDiscount { id:string; code:string; kind:'PERCENT'|'FIXED'; value:number; subtotal:number; discountAmount:number }
+
 export interface Order {
   id: string;
+  code: string;
   lockedProductId: string;
   status: OrderStatus;
   phone: string;
   contactName: string;
   deliveryAddress: string;
+  depositAmount?: number;
+  depositPaidAt?: string | null;
+  depositTransId?: string | null;
+  balanceDue?: number;
   note: string;
   nextContactAt: string | null;
   snapshot: {
@@ -529,10 +536,14 @@ export interface Order {
     quantity: number;
     quote: Quote | null;
     priceSource: 'CATALOG' | 'SAVED' | 'NONE' | 'ADMIN';
+    coupon?: AppliedDiscount;
   };
   createdAt: string;
   updatedAt: string;
 }
+
+/** Internal reference for display; UUIDs remain the route and relationship identifiers. */
+export const orderCode = (order: {id:string;code?:string|null}) => order.code || order.id.slice(0,8);
 
 export interface OrderDetail extends Order {
   events: { id: string; action: OrderEventAction; createdAt: string }[];
@@ -553,3 +564,26 @@ export const createOrder = (body: {
   deliveryAddress?: string;
   note?: string;
 }) => api<Order>('/orders', { method: 'POST', body: JSON.stringify(body) });
+
+
+export interface CheckoutDetails {
+  contactName: string; phone: string; deliveryAddress: string; note?: string;
+}
+export interface DepositState {
+  coupon: AppliedDiscount | null; couponCode:string|null; couponIssue:string|null; canChangeCoupon:boolean;
+  total?: number; percent: number; deposit?: number; remaining?: number;
+  provider: 'MOMO' | 'SEPAY'; available: boolean; automaticConfirmation: boolean; environment: string;
+  status: 'UNPAID' | 'CREATING' | 'PENDING' | 'PAID' | 'FAILED';
+  payUrl: string | null; qrUrl: string | null; paymentCode: string | null;
+  bankDetails: { bankCode: string; bankGateway: string; accountNumber: string; accountName: string } | null;
+  checkoutDetails: CheckoutDetails | null;
+  paymentId: string | null; paidAt: string | null; received: number;
+  orderId: string | null; canPay: boolean; needsDetails: boolean;
+}
+export const getDeposit = (id: string) => api<DepositState>(`/deposits/${id}`);
+export const beginDeposit = (id: string, expectedTotal: number, details: CheckoutDetails) => api<DepositState>(`/deposits/${id}/start`, { method: 'POST', body: JSON.stringify({ expectedTotal, ...details }) });
+export const completeDepositCheckout = (id: string, details: CheckoutDetails) => api<DepositState>(`/deposits/${id}/checkout`, { method: 'POST', body: JSON.stringify(details) });
+export const checkDeposit = (id: string) => api<DepositState>(`/deposits/${id}/check`, { method: 'POST', body: '{}' });
+
+export const applyDiscount = (id:string,code:string) => api<DepositState>(`/deposits/${id}/coupon`,{method:'POST',body:JSON.stringify({code})});
+export const removeDiscount = (id:string) => api<DepositState>(`/deposits/${id}/coupon`,{method:'DELETE'});

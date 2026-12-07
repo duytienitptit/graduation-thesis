@@ -42,12 +42,17 @@ export function actionsFor(role: Role, status: OrderStatus): OrderActionName[] {
 /** An admin sees everything; the workshop sees printing and recipient details, without price or account information. */
 export interface DeskOrder {
   id: string;
+  code: string;
   status: OrderStatus;
   revision?: number;
   confirmedRevision?: number | null;
   phone?: string;
   contactName?: string;
   deliveryAddress?: string;
+  depositAmount?: number;
+  depositPaidAt?: string | null;
+  depositTransId?: string | null;
+  balanceDue?: number;
   note?: string;
   nextContactAt?: string | null;
   handoffNote: string | null;
@@ -90,11 +95,11 @@ export interface WorkshopOverview {
   counts: Partial<Record<OrderStatus, number>>;
 }
 
-export function listWorkshopOrders(filters: { page: number; status: OrderStatus | ''; search: string; sort: string }) {
+export function listWorkshopOrders(filters: { page: number; status: OrderStatus | ''; search: string; sort: string }, production = false) {
   const query = new URLSearchParams({ page: String(filters.page), sort: filters.sort });
   if (filters.status) query.set('status', filters.status);
   if (filters.search) query.set('search', filters.search);
-  return api<WorkshopOverview>(`/orders/workshop?${query}`);
+  return api<WorkshopOverview>(`/orders/${production ? 'production' : 'workshop'}?${query}`);
 }
 
 export const getDeskOrder = (id: string) => api<DeskOrderDetail>(`/orders/${id}`);

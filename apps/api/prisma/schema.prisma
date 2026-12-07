@@ -35,9 +35,12 @@ model User {
   tasks          Task[]
   taskMessages   TaskMessage[]
   orders         Order[]
+  depositPayments DepositPayment[]
   orderEvents    OrderEvent[]
   auditLogs      AuditLog[]
   tickets        Ticket[]
+  createdDiscountCodes DiscountCode[]
+  discountReservations DiscountReservation[]
 }
 
 enum ShirtType {
@@ -255,6 +258,10 @@ model LockedProduct {
   lockedAt  DateTime      @default(now())
 
   order Order?
+  depositPayments DepositPayment[]
+  discountCodeId String?
+  discountCode DiscountCode? @relation(fields: [discountCodeId], references: [id], onDelete: SetNull)
+  discountReservation DiscountReservation?
 }
 
 enum OrderStatus {
@@ -270,9 +277,11 @@ enum OrderStatus {
   SHIPPED
 }
 
-// Person 1's order, one per locked product. No online payment: an admin phones the customer.
+// One order per locked product, automatically created after verified deposit; an admin confirms it.
 model Order {
   id                String        @id @default(uuid())
+  // Assigned by the database insert trigger, including webhook and seed inserts.
+  code              String        @unique @default(dbgenerated())
   lockedProductId   String        @unique
   lockedProduct     LockedProduct @relation(fields: [lockedProductId], references: [id])
   customerId        String
@@ -280,6 +289,11 @@ model Order {
   phone             String
   contactName       String        @default("")
   deliveryAddress   String        @default("")
+  depositId         String?       @unique
+  deposit           DepositPayment? @relation(fields: [depositId], references: [id])
+  depositAmount     Int           @default(0)
+  depositPaidAt     DateTime?
+  depositTransId    String?
   note              String        @default("")
   status            OrderStatus   @default(WAITING_CONTACT)
   // Specs and price when ordered, and as they stand after the admin's changes.
@@ -487,4 +501,94 @@ model Ticket {
 
   @@index([userId, createdAt])
   @@index([status, createdAt])
+}
+
+
+enum DepositStatus {
+  CREATING
+  PENDING
+  PAID
+  FAILED
+}
+
+model DepositPayment {
+  id              String @id @default(uuid())
+  lockedProductId String
+  lockedProduct   LockedProduct @relation(fields: [lockedProductId], references: [id], onDelete: Cascade)
+  customerId      String
+  customer        User @relation(fields: [customerId], references: [id])
+  status          DepositStatus @default(CREATING)
+  amount          Int
+  total           Int
+  snapshot        Json
+  provider        String @default("MOMO")
+  checkoutDetails Json?
+  paymentCode     String? @unique
+  bankDetails     Json?
+  qrUrl           String?
+  partnerCode     String
+  environment     String
+  payUrl          String?
+  resultCode      Int?
+  transId         String? @unique
+  paidAt          DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  order           Order?
+
+  @@index([lockedProductId, createdAt])
+  @@index([customerId, status])
+}
+
+// Signed incoming transfers are retained, including unmatched or incorrect amounts.
+model BankWebhookReceipt {
+  id          String @id
+  fingerprint String
+  payload     Json
+  outcome     String
+  reason      String?
+  paymentId   String?
+  createdAt   DateTime @default(now())
+  @@index([outcome, createdAt])
+}
+
+enum DiscountKind {
+  PERCENT
+  FIXED
+}
+
+model DiscountCode {
+  id String @id @default(uuid())
+  code String @unique
+  kind DiscountKind
+  value Int
+  minimumTotal Int @default(0)
+  maxUses Int @default(1)
+  expiresAt DateTime?
+  active Boolean @default(true)
+  note String @default("")
+  createdById String
+  createdBy User @relation(fields: [createdById], references: [id])
+  createdAt DateTime @default(now())
+  selections LockedProduct[]
+  reservations DiscountReservation[]
+}
+
+model DiscountReservation {
+  id String @id @default(uuid())
+  discountCodeId String
+  discountCode DiscountCode @relation(fields: [discountCodeId], references: [id], onDelete: Cascade)
+  lockedProductId String @unique
+  lockedProduct LockedProduct @relation(fields: [lockedProductId], references: [id], onDelete: Cascade)
+  customerId String
+  customer User @relation(fields: [customerId], references: [id])
+  createdAt DateTime @default(now())
+  redeemedAt DateTime?
+  @@unique([discountCodeId, customerId])
+}
+
+// Atomic daily counter for internal order codes, using Vietnam business dates.
+model OrderCodeCounter {
+  day String @id
+  lastValue Int
 }

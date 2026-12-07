@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ApiError, listOrders, money, Order, ORDER_STATUS_LABELS } from '@/lib/api';
+import { ApiError, listOrders, money, orderCode, Order, ORDER_STATUS_LABELS } from '@/lib/api';
 import { useUser } from '@/lib/use-user';
 
 /** The customer's orders, newest first; the shell header links here. */
@@ -84,6 +84,7 @@ export default function OrdersPage() {
                         />
                       </div>
                       <div className="min-w-0">
+                        <p className="mb-1 break-words text-sm font-medium tabular-nums">{orderCode(order)}</p>
                         <p className="truncate text-base font-medium text-foreground tabular-nums">
                           {order.snapshot.product.name}, {order.snapshot.colour.name.toLowerCase()},
                           size {order.snapshot.size} × {order.snapshot.quantity}

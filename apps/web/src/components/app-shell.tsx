@@ -17,6 +17,8 @@ import {
   ShoppingBag,
   Sparkles,
   Users,
+  Wallet,
+  TicketPercent,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -52,6 +54,8 @@ const NAV: Record<Role | 'GUEST', NavItem[]> = {
   ADMIN: [
     { href: '/admin', label: 'Tổng quan', icon: LayoutDashboard },
     { href: '/admin/orders', label: 'Đơn hàng', icon: ShoppingBag },
+    { href: '/admin/deposits', label: 'Tiền cọc', icon: Wallet },
+    { href: '/admin/discount-codes', label: 'Mã giảm giá', icon: TicketPercent },
     { href: '/admin/workshop', label: 'Đơn xưởng', icon: Printer },
     { href: '/admin/tasks', label: 'Task designer', icon: ClipboardList },
     { href: '/admin/designers', label: 'Designer', icon: Palette },
@@ -280,13 +284,13 @@ function Frame({ children }: { children: React.ReactNode }) {
             <span aria-hidden="true" className="text-border-strong">
               |
             </span>
-            <span>Không thanh toán online</span>
+            <span>Đặt cọc 30%</span>
             <span aria-hidden="true" className="text-border-strong">
               |
             </span>
             <span>Gọi điện xác nhận trước khi in</span>
           </div>
-          <span className="shrink-0 sm:hidden">Duyệt 3 góc · Không cọc online</span>
+          <span className="shrink-0 sm:hidden">Duyệt 3 góc · Cọc 30%</span>
         </div>
       </div>
 
@@ -398,7 +402,7 @@ function Frame({ children }: { children: React.ReactNode }) {
               <p className="text-sm font-medium text-foreground">Quy tắc minh bạch</p>
               <ul className="mt-3 space-y-2.5 text-xs text-muted-foreground">
                 <li>Duyệt đủ 3 góc trước khi khóa mẫu</li>
-                <li>Không thu tiền trực tuyến trên web</li>
+                <li>Nhận cọc 30%, tự gửi đơn cho quản lí</li>
                 <li>Quản lí gọi xác nhận trước khi in</li>
               </ul>
             </div>

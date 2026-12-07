@@ -14,7 +14,7 @@ web
 
 ## Product Purpose
 
-FaxTech lets a group turn an idea into printed shirts without already having a design. The customer picks a shirt, answers a short question set for that shirt type, then designs it with AI or with a real designer, approves the result as 3 required views (front, back, logo close-up), and sends an order request. There is no online payment: a manager phones the customer to confirm each order, then hands it to production.
+FaxTech lets a group turn an idea into printed shirts without already having a design. The customer picks a shirt, answers a short question set for that shirt type, then designs it with AI or with a real designer, approves the result as 3 required views (front, back, logo close-up), and sends an order request. Customers enter recipient details and pay a 30% deposit. A verified bank webhook automatically creates the order in WAITING_CONTACT, even when the customer closes the page; no separate submit is needed. A manager then phones the customer to confirm fulfilment details and hands the order to production. Bank QR uses SePay with a linked bank account and signed public HTTPS webhook. Payment remains unavailable until configured. The optional MoMo merchant integration is retained.
 
 Success: a group leader goes from idea to a confirmed order with a design they approved, and staff can move each order and design task forward without confusion. FaxTech is meant to run as a real shop after the graduation defense.
 
@@ -28,6 +28,7 @@ The customer chooses, each time, between designing with AI and hiring a real des
 - Designer flow: Telegram notice, take the task (first to press wins), chat and send samples, send the final version.
 - Staff flow: admin screens for orders, users, products, tasks, designers, support tickets and logs; workshop screens for receiving handed-off orders, starting production, completing production and recording shipment. Managers have a dedicated workshop monitor with global stage counts, search and event history. Orders carry recipient name, phone and delivery address for the workshop. Production steps are sequential and kept in the order history; customers and admins receive live status updates.
 - A customer can cancel within 48 hours.
+- Discount flow: managers create custom percentage/fixed codes with limits and copy them for customers. Customers apply a code before generating a QR; the deposit is 30% of the discounted total. Issued payment requests retain their price.
 - Real-time updates over Socket.IO (chat, task status, order status).
 
 ## Capabilities and Constraints

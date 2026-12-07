@@ -156,7 +156,7 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
           reload={reload}
         />
         {workspace.status === 'LOCKED' && workspace.lockedProductId && (
-          <OrderPanel lockedProductId={workspace.lockedProductId} />
+          <OrderPanel key={workspace.lockedProductId} lockedProductId={workspace.lockedProductId} />
         )}
         {workspace.task?.status === 'DONE' && (
           <details className="group mt-10 rounded-md border border-border bg-surface-subtle p-4 sm:p-5">

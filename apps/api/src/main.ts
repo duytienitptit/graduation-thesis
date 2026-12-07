@@ -7,8 +7,9 @@ import { webOrigins } from './common/web-origins.js';
 import { RealtimeAdapter } from './realtime/realtime.adapter.js';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { rawBody: true });
   const config = app.get(ConfigService);
+  // Bank QR display and signed payment confirmation have separate configuration checks.
 
   // Stops the bot and workers cleanly, so a restart does not fight the old process.
   app.enableShutdownHooks();

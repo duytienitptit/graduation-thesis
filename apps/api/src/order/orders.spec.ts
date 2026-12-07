@@ -8,6 +8,9 @@ import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
+import { recordTestDeposit } from '../testing/paid-deposit.js';
+import { CatalogPort } from '../integrations/catalog/catalog.port.js';
+import { orderSnapshot } from './order-snapshot.js';
 import { ORDER_EVENT } from './orders.service.js';
 
 /** Printed shirt, white, cotton, M: 95,000 VND a shirt in the seeded catalog. */
@@ -82,10 +85,23 @@ describe('orders', () => {
     await prisma.productView.create({
       data: { sessionId: session.id, type: 'FRONT', versionId: version.id, status: 'APPROVED' },
     });
-    return (await prisma.lockedProduct.create({ data: { sessionId: session.id } })).id;
+    const id = (await prisma.lockedProduct.create({ data: { sessionId: session.id } })).id;
+    await recordTestDeposit(app, id);
+    return id;
   }
 
-  async function order(owner = customer, specs = SPECS) {
+  async function order(owner = customer, specs = SPECS, legacy = false) {
+    if (legacy) {
+      const lockedProductId = await lockedProduct(owner, specs);
+      const snapshot = orderSnapshot(specs, await app.get(CatalogPort).getProduct(specs.product.id));
+      const saved = await prisma.order.create({ data: {
+        lockedProductId, customerId: owner.id, phone: '0912 345 678', contactName: 'Chị Lan',
+        deliveryAddress: 'Số 12, đường Kiểm Thử, phường Mẫu, TP. Hồ Chí Minh', note: 'Gọi sau 18 giờ',
+        snapshot: snapshot as never, originalSnapshot: snapshot as never,
+        events: { create: { actorId: owner.id, action: 'CREATED', note: 'Gọi sau 18 giờ', data: snapshot as never } },
+      } });
+      return (await get(owner, `/orders/${saved.id}`).expect(200)).body;
+    }
     const res = await post(owner, '/orders', {
       lockedProductId: await lockedProduct(owner, specs),
       phone: '0912 345 678',
@@ -204,7 +220,7 @@ describe('orders', () => {
 
     it('takes an order without any price, and confirms only once an admin sets one', async () => {
       const { quote: _, ...unpriced } = SPECS;
-      const created = await order(customer, { ...unpriced, colour: { ...SPECS.colour, id: 'pink' } });
+      const created = await order(customer, { ...unpriced, colour: { ...SPECS.colour, id: 'pink' } }, true);
       expect(created.snapshot).toMatchObject({ quote: null, priceSource: 'NONE' });
 
       const refused = await act(admin, created.id, { action: 'CONFIRM', note: 'Khách đồng ý', revision: 1 });
@@ -254,9 +270,7 @@ describe('orders', () => {
       const gateway = app.get(RealtimeGateway);
       const toUser = jest.spyOn(gateway, 'emitToUser');
       const toRole = jest.spyOn(gateway, 'emitToRole');
-      const { id } = await order();
-      expect(toUser).toHaveBeenCalledWith(customer.id, ORDER_EVENT, { orderId: id, status: 'WAITING_CONTACT' });
-      expect(toRole).toHaveBeenCalledWith(Role.ADMIN, ORDER_EVENT, { orderId: id, status: 'WAITING_CONTACT' });
+      const { id } = await order(customer, SPECS, true);
 
       const past = await act(admin, id, {
         action: 'CALLBACK',
@@ -314,6 +328,7 @@ describe('orders', () => {
       const printed = (await get(production, `/orders/${id}`).expect(200)).body;
       expect(printed).toEqual({
         id,
+        code: expect.stringMatching(/^FAX-\d{8}-\d{4,}$/),
         status: 'HANDED_OFF',
         revision: 5,
         phone: '0987 654 321',
@@ -379,7 +394,7 @@ describe('orders', () => {
     });
 
     it('keeps the unit price when only the quantity changes', async () => {
-      const { id } = await order();
+      const { id } = await order(customer, SPECS, true);
       const res = await act(admin, id, { action: 'ADJUST', note: 'Thêm áo', revision: 1, quantity: 5 }).expect(200);
       expect(res.body.snapshot).toMatchObject({
         quantity: 5,

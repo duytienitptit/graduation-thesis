@@ -1,13 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ArrowRight, CheckCircle2, PackageOpen, Search } from 'lucide-react';
-import { Badge, PageTitle, Pager, shortId, time, useLoad } from '@/components/admin-ui';
+import { Badge, PageTitle, NumberedPager, time } from '@/components/admin-ui';
 import { ErrorNote } from '@/components/error-note';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { ACTION_LABELS, actionsFor, DeskOrderDetail, listDeskOrders, OrderActionName } from '@/lib/admin-api';
-import { OrderStatus, WORKSHOP_STATUSES } from '@/lib/api';
+import { ACTION_LABELS, actionsFor, DeskOrderDetail, listWorkshopOrders, WorkshopOverview, OrderActionName } from '@/lib/admin-api';
+import { orderCode, OrderStatus, WORKSHOP_STATUSES } from '@/lib/api';
 import { useOrderEvents } from '@/lib/use-order-events';
 
 const STAGES: Partial<Record<OrderStatus, { label: string; title: string; help: string; next: string; tone: 'amber' | 'green' }>> = {
@@ -35,17 +35,28 @@ export function WorkshopOrderList({ basePath }: { basePath: string }) {
   const [status, setStatus] = useState<OrderStatus | ''>('');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('oldest');
-  const { data, error, reload } = useLoad(() => listDeskOrders(page), [page]);
+  const [data, setData] = useState<WorkshopOverview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refresh, setRefresh] = useState(0);
+  const reload = useCallback(() => setRefresh(value => value + 1), []);
   useOrderEvents(reload);
-  const query = search.trim().toLocaleLowerCase('vi');
-  const rows = data?.filter(o => (!status || o.status === status) &&
-    `${o.id} ${o.contactName ?? ''} ${o.phone ?? ''} ${o.deliveryAddress ?? ''} ${o.snapshot.product.name} ${o.snapshot.colour.name} ${o.snapshot.size}`.toLocaleLowerCase('vi').includes(query))
-    .sort((a, b) => {
-      if (sort === 'newest') return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
-      // Keep unfinished work ahead of shipped orders, then show the oldest update first.
-      return Number(a.status === 'SHIPPED') - Number(b.status === 'SHIPPED') || Date.parse(a.updatedAt) - Date.parse(b.updatedAt);
-    });
-  const filtered = !!status || !!query;
+  useEffect(() => {
+    let current = true;
+    setLoading(true); setError(null);
+    listWorkshopOrders({ page, status, search: search.trim(), sort }, true).then(result => {
+      if (!current) return;
+      const last = Math.max(1, Math.ceil(result.total / result.pageSize));
+      if (page > last) { setPage(last); return; }
+      setData(result);
+    }).catch((failure: Error) => { if (current) setError(failure.message); })
+      .finally(() => { if (current) setLoading(false); });
+    return () => { current = false; };
+  }, [page, status, search, sort, refresh]);
+  const rows = data?.items;
+  const filtered = !!status || !!search.trim();
+  const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const all = WORKSHOP_STATUSES.reduce((sum, key) => sum + (data?.counts[key] ?? 0), 0);
 
   return <div className="mx-auto max-w-6xl">
     <PageTitle title="Đơn sản xuất" text="Mở đơn để kiểm tra mẫu in, tiếp nhận và cập nhật từng công đoạn cho đến khi gửi hàng." />
@@ -54,12 +65,12 @@ export function WorkshopOrderList({ basePath }: { basePath: string }) {
       <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc theo công đoạn">
         {(['', ...WORKSHOP_STATUSES] as const).map(key => <Button
           key={key} variant={status === key ? 'default' : 'outline'} size="sm" aria-pressed={status === key}
-          onClick={() => setStatus(key)}>
+          onClick={() => { setStatus(key); setPage(1); }}>
           {key ? STAGES[key]?.label : 'Tất cả'}
-          {data && <span className="tabular-nums">{key ? data.filter(o => o.status === key).length : data.length}</span>}
+          {data && <span className="tabular-nums">{key ? data.counts[key] ?? 0 : all}</span>}
         </Button>)}
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">Số đơn và bộ lọc áp dụng cho trang {page} đang xem.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Mỗi trang tối đa 20 đơn. Tìm kiếm và bộ lọc áp dụng trên toàn bộ đơn của xưởng.</p>
     </div>
 
     <div className="mb-5 flex flex-wrap items-end gap-3">
@@ -67,51 +78,48 @@ export function WorkshopOrderList({ basePath }: { basePath: string }) {
         <span className="text-sm font-medium">Tìm đơn</span>
         <span className="relative">
           <Search aria-hidden className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" />
-          <input className="!pl-10" type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Mã đơn, khách hàng, điện thoại hoặc sản phẩm…" />
+          <input className="!pl-10" type="search" value={search} maxLength={120} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Mã đơn, khách hàng, điện thoại hoặc sản phẩm…" />
         </span>
       </label>
       <label className="grid gap-2 max-sm:w-full">
-        <span className="text-sm font-medium">Sắp xếp trong trang</span>
-        <select value={sort} onChange={e => setSort(e.target.value)}>
-          <option value="oldest">Đơn cần xử lí lâu nhất trước</option>
+        <span className="text-sm font-medium">Sắp xếp</span>
+        <select value={sort} onChange={e => { setSort(e.target.value); setPage(1); }}>
+          <option value="oldest">Cập nhật lâu nhất trước</option>
           <option value="newest">Cập nhật mới nhất trước</option>
         </select>
       </label>
     </div>
 
     {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote><Button className="mt-3" variant="outline" onClick={reload}>Thử tải lại</Button></div>}
-    {data === null && !error && <div role="status" aria-label="Đang tải đơn sản xuất" className="grid gap-3">
+    {loading && !error && <div role="status" aria-label="Đang tải đơn sản xuất" className="grid gap-3">
       {[1, 2, 3].map(i => <div key={i} className="h-28 animate-pulse rounded-md bg-surface-subtle motion-reduce:animate-none" />)}
       <span className="sr-only">Đang tải đơn sản xuất…</span>
     </div>}
 
-    {rows?.length === 0 && !error && <section className="rounded-md border border-border px-6 py-12 text-center">
+    {!loading && rows?.length === 0 && !error && <section className="rounded-md border border-border px-6 py-12 text-center">
       <PackageOpen aria-hidden className="mx-auto mb-4 size-8 text-muted-foreground" />
       <h2 className="text-lg font-medium">{filtered ? 'Không tìm thấy đơn phù hợp' : 'Chưa có đơn ở trang này'}</h2>
       <p className="mx-auto mt-2 max-w-lg text-sm text-muted-foreground">{filtered
-        ? 'Thử từ khóa khác hoặc bỏ bộ lọc để xem lại các đơn trong trang.'
+        ? 'Thử từ khóa khác hoặc bỏ bộ lọc để xem lại các đơn của xưởng.'
         : 'Khi chăm sóc khách hàng xác nhận và bàn giao hồ sơ, đơn sẽ xuất hiện ở mục Chờ tiếp nhận. Xưởng mở đơn, kiểm tra mẫu và bắt đầu xử lí từ đó.'}</p>
-      {filtered && <Button className="mt-5" variant="outline" onClick={() => { setSearch(''); setStatus(''); }}>Bỏ bộ lọc</Button>}
+      {filtered && <Button className="mt-5" variant="outline" onClick={() => { setSearch(''); setStatus(''); setPage(1); }}>Bỏ bộ lọc</Button>}
     </section>}
 
-    {!!rows?.length && <>
-      <p role="status" className="mb-3 text-sm text-muted-foreground">Hiển thị {rows.length}/{data?.length} đơn trong trang {page}</p>
+    {!!rows?.length && !loading && !error && <>
+      <p role="status" className="mb-3 text-sm text-muted-foreground">Hiển thị {rows.length}/{data?.total} đơn · Trang {page}/{pages}</p>
       <ul className="divide-y divide-border rounded-md border border-border">
         {rows.map(o => <li key={o.id} className="grid items-center gap-4 p-5 lg:grid-cols-[minmax(0,1fr)_5rem_14rem_auto]">
           <div className="min-w-0">
-            <Link href={`${basePath}/${o.id}`} className="font-medium break-words underline-offset-4 hover:underline">{o.snapshot.product.name} <span className="text-muted-foreground">#{shortId(o.id)}</span></Link>
-            <p className="mt-1 text-sm text-muted-foreground">{o.snapshot.colour.name} · {o.snapshot.material.name} · Size {o.snapshot.size}</p>
-            <p className="mt-2 text-sm font-medium">{o.contactName || 'Chưa có tên người nhận'} · {o.phone || 'Chưa có số điện thoại'}</p>
-            <p className="mt-1 text-sm text-muted-foreground break-words">{o.deliveryAddress || 'Chưa có địa chỉ nhận hàng'}</p>
+            <Link href={`${basePath}/${o.id}`} className="font-medium break-words underline-offset-4 hover:underline">{orderCode(o)}</Link>
             <p className="mt-2 text-xs text-muted-foreground tabular-nums">Cập nhật {time(o.updatedAt)}</p>
           </div>
           <p className="text-sm"><span className="font-medium tabular-nums">{o.snapshot.quantity}</span> áo</p>
-          <div><WorkshopBadge status={o.status} /><p className="mt-2 text-sm text-muted-foreground">{STAGES[o.status]?.next}</p></div>
-          <Link href={`${basePath}/${o.id}`} aria-label={`Xem đơn ${shortId(o.id)}`} className={buttonVariants({ variant: 'outline', className: 'max-lg:justify-self-start' })}>Xem đơn <ArrowRight aria-hidden /></Link>
+          <div><WorkshopBadge status={o.status} /></div>
+          <Link href={`${basePath}/${o.id}`} aria-label={`Xem đơn ${orderCode(o)}`} className={buttonVariants({ variant: 'outline', className: 'max-lg:justify-self-start' })}>Xem đơn <ArrowRight aria-hidden /></Link>
         </li>)}
       </ul>
     </>}
-    <Pager page={page} setPage={setPage} count={data?.length ?? 0} />
+    {data && !error && <NumberedPager page={page} pages={pages} total={data.total} setPage={setPage} disabled={loading} />}
   </div>;
 }
 

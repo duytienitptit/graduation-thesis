@@ -17,6 +17,7 @@ import { CatalogPort } from '../integrations/catalog/catalog.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { CreateOrderDto, OrderAction, OrderActionDto, WorkshopOrdersQuery, WORKSHOP_STATUSES } from './order.dto.js';
+import { depositBreakdown } from './deposit-math.js';
 import { adminQuote, OrderSnapshot, orderSnapshot, printSpecs } from './order-snapshot.js';
 
 export const ORDER_EVENT = 'order.changed';
@@ -63,26 +64,37 @@ export class OrdersService {
     if (locked.session.customerId !== customer.id) throw new ForbiddenException();
     if (locked.order) throw new ConflictException({ code: 'order-exists' });
 
-    const specs = locked.session.specSnapshot as unknown as SpecSnapshot;
-    const snapshot = orderSnapshot(specs, await this.catalog.getProduct(specs.product.id));
+    const payment = await this.prisma.depositPayment.findFirst({
+      where: { lockedProductId: locked.id, customerId: customer.id, status: 'PAID' }, orderBy: { paidAt: 'asc' },
+    });
+    if (!payment || !payment.paidAt || !payment.transId) throw new ConflictException({ code: 'deposit-required' });
+    const snapshot = payment.snapshot as unknown as OrderSnapshot;
+    if (!snapshot.quote || payment.total !== snapshot.quote.total || depositBreakdown(snapshot.quote.total).deposit !== payment.amount) throw new ConflictException({ code: 'deposit-amount-mismatch' });
     const json = snapshot as unknown as Prisma.InputJsonObject;
     let order: OrderWithCustomer;
     try {
-      order = await this.prisma.order.create({
-        data: {
-          lockedProductId: locked.id,
-          customerId: customer.id,
-          phone: body.phone,
-          contactName: body.contactName ?? '',
-          deliveryAddress: body.deliveryAddress ?? '',
-          note: body.note ?? '',
-          originalSnapshot: json,
-          snapshot: json,
-          events: {
-            create: { actorId: customer.id, action: 'CREATED', note: body.note ?? '', data: json },
+      order = await this.prisma.$transaction(async tx => {
+        await tx.$queryRaw`SELECT "id" FROM "LockedProduct" WHERE "id" = ${locked.id} FOR UPDATE`;
+        if (await tx.order.findUnique({ where: { lockedProductId: locked.id } })) throw new ConflictException({ code: 'order-exists' });
+        const saved = await tx.order.create({
+          data: {
+            lockedProductId: locked.id,
+            customerId: customer.id,
+            depositId: payment.id, depositAmount: payment.amount, depositPaidAt: payment.paidAt, depositTransId: payment.transId,
+            phone: body.phone,
+            contactName: body.contactName ?? '',
+            deliveryAddress: body.deliveryAddress ?? '',
+            note: body.note ?? '',
+            originalSnapshot: json,
+            snapshot: json,
+            events: {
+              create: { actorId: customer.id, action: 'CREATED', note: body.note ?? '', data: json },
+            },
           },
-        },
-        include: { customer: { select: { id: true, name: true, email: true } } },
+          include: { customer: { select: { id: true, name: true, email: true } } },
+        });
+        await tx.discountReservation.updateMany({where:{lockedProductId:locked.id,redeemedAt:null},data:{redeemedAt:payment.paidAt}});
+        return saved;
       });
     } catch (error) {
       // Two submits at once: the unique locked product lets only one through.
@@ -105,8 +117,8 @@ export class OrdersService {
           : { customerId: user.id };
     const orders = await this.prisma.order.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
-      ...pageArgs(page),
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      ...pageArgs(page, user.role === Role.PRODUCTION ? 20 : 50),
       include: { customer: { select: { id: true, name: true, email: true } } },
     });
     return orders.map((order) => this.view(user, order));
@@ -114,12 +126,14 @@ export class OrdersService {
 
   /** Global workshop monitoring for managers, with consistent counts and pagination. */
   async workshopList(user: AuthUser, page: number, query: WorkshopOrdersQuery) {
-    if (user.role !== Role.ADMIN) throw new ForbiddenException();
+    if (user.role !== Role.ADMIN && user.role !== Role.PRODUCTION) throw new ForbiddenException();
+    const pageSize = user.role === Role.PRODUCTION ? 20 : 50;
     const text = query.search?.trim();
     const base: Prisma.OrderWhereInput = {
       status: { in: HANDED },
       ...(text ? { OR: [
         { id: { contains: text, mode: 'insensitive' } },
+        { code: { contains: text, mode: 'insensitive' } },
         { contactName: { contains: text, mode: 'insensitive' } },
         { phone: { contains: text } },
         { deliveryAddress: { contains: text, mode: 'insensitive' } },
@@ -135,7 +149,7 @@ export class OrdersService {
       this.prisma.order.findMany({
         where,
         orderBy: [{ updatedAt: direction }, { id: 'asc' }],
-        ...pageArgs(page),
+        ...pageArgs(page, pageSize),
         include: {
           customer: { select: { id: true, name: true, email: true } },
           events: {
@@ -156,7 +170,7 @@ export class OrdersService {
         handedOffAt: order.events.find(event => event.action === 'HANDOFF')?.createdAt ?? null,
         lastWorkshopUpdate: order.events[0] ? this.history(user, [order.events[0]])[0] : null,
       })),
-      total, page, pageSize: 50, counts,
+      total, page, pageSize, counts,
     };
   }
 
@@ -188,7 +202,12 @@ export class OrdersService {
     const before = await this.prisma.order.findUnique({ where: { id } });
     if (!before || !this.canSee(user, before)) throw new NotFoundException();
     // Read outside the transaction; the revision check below catches any change meanwhile.
+    const paidSnapshot=before.snapshot as unknown as OrderSnapshot;
+    if(before.depositId && body.action==='ADJUST' && ((body.quantity!==undefined && body.quantity!==paidSnapshot.quantity) || (body.unitPrice!==undefined && body.unitPrice!==paidSnapshot.quote?.unitPrice)))throw new ConflictException({code:'deposit-price-locked'});
     const adjusted = body.action === 'ADJUST' ? await this.adjusted(before, body) : null;
+    if (before.depositId && adjusted?.quote?.total !== undefined && adjusted.quote.total !== (before.snapshot as unknown as OrderSnapshot).quote?.total) {
+      throw new ConflictException({ code: 'deposit-price-locked' });
+    }
 
     const order = await this.prisma.$transaction(async (tx) => {
       const current = await tx.order.findUniqueOrThrow({ where: { id } });
@@ -292,6 +311,7 @@ export class OrdersService {
       }
     }
     const quantity = body.quantity ?? snapshot.quantity;
+    if(order.depositId && quantity===snapshot.quantity && (body.unitPrice===undefined || body.unitPrice===snapshot.quote?.unitPrice))return {...snapshot,size:body.size??snapshot.size};
     if (body.unitPrice !== undefined) {
       return {
         ...snapshot,
@@ -321,6 +341,7 @@ export class OrdersService {
     if (user.role === Role.PRODUCTION) {
       return {
         id: order.id,
+        code: order.code,
         status: order.status,
         // Every workshop transition checks the revision displayed to the operator.
         revision: order.revision,
@@ -335,6 +356,7 @@ export class OrdersService {
     }
     return {
       id: order.id,
+      code: order.code,
       lockedProductId: order.lockedProductId,
       status: order.status,
       revision: order.revision,
@@ -342,6 +364,10 @@ export class OrdersService {
       phone: order.phone,
       contactName: order.contactName,
       deliveryAddress: order.deliveryAddress,
+      depositAmount: order.depositAmount,
+      depositPaidAt: order.depositPaidAt,
+      depositTransId: order.depositTransId,
+      balanceDue: Math.max(0, (snapshot.quote?.total ?? 0) - order.depositAmount),
       note: order.note,
       nextContactAt: order.nextContactAt,
       handoffNote: order.handoffNote,

@@ -377,3 +377,21 @@ All features in the design are required. The owner decided on 2026-11-06 that no
 | Thesis deadline | Any time, to plan the pace |
 
 Keys go in a local `.env` file that is never committed.
+
+
+## MoMo 30% deposit (2026-12-06)
+
+Implemented pre-order payment verification, immutable paid quotes, receipt fields, customer checkout and admin reconciliation. Migration applied locally. 83 related API tests and web TypeScript validation passed. Browser checkout verified without merchant credentials; live sandbox/UAT remains pending the owner’s MoMo Business keys and public HTTPS IPN endpoint. Details: `09-momo-deposits.md`.
+
+### Bank QR and automatic order submission (2026-12-06)
+
+- Recipient details are stored before payment; verified receipt atomically creates one WAITING_CONTACT order and notifies the customer and managers. Managers still confirm before handoff.
+- SePay QR and raw-body HMAC webhook integration added with durable incoming-transfer reconciliation. Real account linking and provider testing remain pending owner configuration.
+
+### Manager-created discount codes (2026-12-06)
+
+Implemented custom percentage/fixed codes, optional expiry/minimum order, usage limits, copy/share text and customer code entry before payment. Discounted quotes determine the 30% deposit. Transactional reservations prevent oversubscription and issued payment requests remain immutable. Migration applied locally. 118 related API tests, API build, web TypeScript and browser checks passed. See `11-discount-codes.md`.
+
+### Internal order references and production pagination (2026-12-06)
+
+Implemented database-assigned immutable `FAX-YYYYMMDD-NNNN` references using Vietnam dates and transactional daily counters. Backfilled 13 local existing orders with all original fields preserved. Workshop rows now show code, quantity, status and update time, with details behind Xem đơn. Server-side filtering, numbered pages and 20 orders per production page are implemented. 127 related API tests passed in an isolated QA database; API build and web TypeScript passed. See `12-internal-order-codes.md`.

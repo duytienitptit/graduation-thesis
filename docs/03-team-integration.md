@@ -275,3 +275,16 @@ There is no shared project yet. A proposal for the team:
 Administrators use `GET /orders/workshop?page=&status=&search=&sort=` for cross-page filtering, stage counts and the most recent workshop update. This static route precedes `/orders/:id` and rejects non-admin roles. The web entry is `/admin/workshop`. See `08-workshop-production.md` for the response behavior and production permissions.
 
 Orders now include `deliveryAddress` (5–500 characters when supplied). New customer forms require recipient name, phone and address; older API clients may omit the address, and existing orders default to an empty string. Admin ADJUST can correct the address before confirmation/handoff. The additive migration is `20261205060000_order_delivery_address`; regenerate Prisma Client after deploying it.
+
+
+### Deposit policy
+
+New POST /orders requests require a verified 30% deposit for the locked product. Client payment flags are ignored. Existing orders remain legacy records. See `09-momo-deposits.md` for the payment routes, frozen pricing, reconciliation, migration and merchant configuration. This supersedes earlier no-online-payment descriptions.
+
+Deposit update: use `POST /deposits/:lockedId/start` with `expectedTotal`, `contactName`, `phone`, `deliveryAddress`, optional `note`. The signed payment webhook creates the order automatically; do not ask the customer to POST /orders after paying. Read `orderId` from deposit status and refresh on `order.changed`. See `10-bank-qr-auto-orders.md`.
+
+Discount codes: managers use `/discount-codes`; customers POST/DELETE `/deposits/:lockedId/coupon` before starting a payment. Always use the returned discounted total for `expectedTotal`. The code, reduction and subtotal are retained in the paid snapshot. Existing QR amounts are not recalculated when campaigns change. See `11-discount-codes.md` for reservation rules and migration.
+
+### Internal references and production pages
+
+Order responses include `code` (`FAX-YYYYMMDD-NNNN`); keep UUIDs for API routes and bank transfer memos. Apply the internal-order-codes migration to install the allocation/immutability trigger. Production clients use `GET /orders/production?page=&status=&search=&sort=` for `{items,total,page,pageSize:20,counts}` and numbered page navigation. The admin-only `/orders/workshop` route stays at 50 rows per page. See `12-internal-order-codes.md`.

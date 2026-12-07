@@ -3,12 +3,12 @@
 import Link from 'next/link';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { PageTitle, shortId, time } from '@/components/admin-ui';
+import { PageTitle, time } from '@/components/admin-ui';
 import { ErrorNote } from '@/components/error-note';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { WorkshopBadge } from '@/components/workshop-desk';
 import { listWorkshopOrders, WorkshopOverview } from '@/lib/admin-api';
-import { OrderStatus, WORKSHOP_STATUSES } from '@/lib/api';
+import { orderCode, OrderStatus, WORKSHOP_STATUSES } from '@/lib/api';
 import { useOrderEvents } from '@/lib/use-order-events';
 
 const LABELS: Partial<Record<OrderStatus, string>> = {
@@ -100,7 +100,7 @@ export function AdminWorkshop() {
         {data.items.map(order => <li key={order.id} className="grid items-start gap-5 p-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto]">
           <div className="min-w-0">
             <Link href={`/admin/workshop/${order.id}`} className="font-medium break-words underline-offset-4 hover:underline">{order.snapshot.product.name}</Link>
-            <p className="mt-1 text-sm text-muted-foreground">#{shortId(order.id)} · {order.snapshot.quantity} áo · Size {order.snapshot.size}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{orderCode(order)} · {order.snapshot.quantity} áo · Size {order.snapshot.size}</p>
             <p className="mt-1 text-sm text-muted-foreground">{order.snapshot.colour.name} · {order.snapshot.material.name}</p>
             <p className="mt-2 text-xs text-muted-foreground tabular-nums">Bàn giao: {time(order.handedOffAt) || 'Chưa ghi nhận thời gian'}</p>
           </div>
@@ -115,7 +115,7 @@ export function AdminWorkshop() {
             {order.lastWorkshopUpdate?.actor && <p className="mt-1 text-sm">{order.lastWorkshopUpdate.actor.name}</p>}
             {order.lastWorkshopUpdate?.note && <p className="mt-1 line-clamp-2 break-words text-sm text-muted-foreground">{order.lastWorkshopUpdate.note}</p>}
           </div>
-          <Link className={buttonVariants({ variant: 'outline', className: 'justify-self-start' })} href={`/admin/workshop/${order.id}`} aria-label={`Theo dõi đơn ${shortId(order.id)}`}>Theo dõi</Link>
+          <Link className={buttonVariants({ variant: 'outline', className: 'justify-self-start' })} href={`/admin/workshop/${order.id}`} aria-label={`Theo dõi đơn ${orderCode(order)}`}>Theo dõi</Link>
         </li>)}
       </ul>}
       {(pages > 1 || page > 1) && <nav className="mt-5 flex flex-wrap items-center gap-3" aria-label="Phân trang đơn xưởng">

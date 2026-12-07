@@ -10,7 +10,8 @@
     "db:seed": "pnpm --filter api prisma:seed",
     "test": "pnpm --filter api test",
     "test:e2e": "playwright test",
-    "build": "pnpm -r build"
+    "build": "pnpm -r build",
+    "webhook:proxy": "node --env-file=.env scripts/sepay-webhook-proxy.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",

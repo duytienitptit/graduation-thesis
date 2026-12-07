@@ -15,12 +15,12 @@ The workshop keeps access to every handed-off order through shipment. Its histor
 
 The existing RECEIVED state now explicitly means accepted by the workshop. Existing orders remain at their recorded stage. The migration only adds the three new enum values. Regenerate Prisma Client after deploying the migration. Dashboard confirmed-order totals and revenue include all production and shipping states.
 
-No courier API, delivery-confirmed state or payment step is introduced. Shipment notes may include the carrier or tracking reference when available.
+This workshop workflow introduces no courier API or delivery-confirmed state. Customer deposits are described separately in `09-momo-deposits.md`. Shipment notes may include the carrier or tracking reference when available.
 
 
 ## Workshop interface
 
-The workshop list uses stage filters with counts, search by order ID/product/colour/size, explicit order links and next-step guidance. Search, counts, filters and sorting apply to the current API page (50 orders maximum), as stated beside the controls. Default sorting keeps unfinished orders before shipped orders, then uses the oldest update first; staff can switch to newest updates.
+The workshop list shows only internal order code, shirt quantity, status, last update time and **Xem đơn**. It uses server-side stage filters, search and sorting across all handed-off orders. `GET /orders/production` is production-only and returns accurate totals with 20 orders per page. Numbered page buttons and Trước/Tiếp are always visible; changing filters resets to page one. Product and recipient details remain in the detail view. See `12-internal-order-codes.md`.
 
 Order details show one permitted next action with a short checklist, production progress, prominent quantity and size, handoff notes, uncropped approved images and the workshop history. Confirmations identify the order and quantity, explain the resulting stage and require a note plus acknowledgement. Submission shows a busy state and success feedback. Layouts reflow on narrow screens with 44px mobile controls.
 

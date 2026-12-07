@@ -19,6 +19,7 @@ export interface OrderSnapshot {
   quantity: number;
   quote: Quote | null;
   priceSource: PriceSource;
+  coupon?: { id:string; code:string; kind:'PERCENT'|'FIXED'; value:number; subtotal:number; discountAmount:number };
 }
 
 /** The locked product's specs, priced when ordered (stage C of the overview). */
@@ -50,7 +51,7 @@ export function orderSnapshot(specs: SpecSnapshot, product: Product | null): Ord
 }
 
 /** What production sees: what to print, without the price. */
-export function printSpecs({ quote: _, priceSource: __, ...specs }: OrderSnapshot) {
+export function printSpecs({ quote: _, priceSource: __, coupon: ___, ...specs }: OrderSnapshot) {
   return specs;
 }
 

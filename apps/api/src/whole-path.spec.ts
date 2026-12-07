@@ -1,3 +1,4 @@
+import { recordTestDeposit } from './testing/paid-deposit.js';
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -133,7 +134,10 @@ describe('the whole path', () => {
     }
     const locked = (await request(server()).post(`${base}/lock`).set(...customer).expect(201)).body;
 
-    // The order, at today's price.
+    // Verified test-only deposit; gateway signature handling has its own integration suite.
+    await recordTestDeposit(app, locked.id);
+
+    // The order uses the paid quote.
     const order = (
       await request(server())
         .post('/orders')
