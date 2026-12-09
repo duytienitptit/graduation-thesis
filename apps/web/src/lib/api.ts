@@ -150,31 +150,6 @@ export interface DesignSession {
   };
 }
 
-interface BaseQuestion {
-  id: string;
-  label: string;
-  required: boolean;
-  hint?: string;
-  visibleWhen?: { questionId: string; equals: string };
-  /** Required only when another question has this answer. */
-  requiredWhen?: { questionId: string; equals: string };
-}
-
-export type Question = BaseQuestion &
-  (
-    /** `image` is a path under this app's public folder; the file may not exist yet. */
-    | { type: 'choice'; options: { value: string; label: string; image?: string }[] }
-    | { type: 'text' | 'longText'; placeholder?: string }
-    | { type: 'upload'; maxFiles: number }
-    | { type: 'colours'; options: { value: string; label: string; hex: string }[]; maxPicks: number }
-    /** The gallery template, or `none` for "Tự thiết kế từ đầu". */
-    | { type: 'template' }
-  );
-
-export interface QuestionSet {
-  sections: { title: string; questions: Question[] }[];
-}
-
 export const listProducts = () => api<Product[]>('/catalog/products');
 
 export const listSessions = () => api<DesignSession[]>('/design/sessions');
@@ -184,15 +159,8 @@ export const getSession = (id: string) => api<DesignSession>(`/design/sessions/$
 /** "Xóa bản nháp": hides a draft that is not locked and has no task waiting or in progress. */
 export const hideSession = (id: string) => api<void>(`/design/sessions/${id}`, { method: 'DELETE' });
 
-export const getQuestions = (productId: string) =>
-  api<QuestionSet>(`/design/products/${productId}/questions`);
-
 export const getQuote = (specs: ChosenSpecs) =>
   api<Quote>('/catalog/quote', { method: 'POST', body: JSON.stringify(specs) });
-
-/** Starts a session; with a gallery template, its answers fill the draft. */
-export const createSession = (specs: ChosenSpecs & { templateId?: string }) =>
-  api<DesignSession>('/design/sessions', { method: 'POST', body: JSON.stringify(specs) });
 
 /** A studio draft: size and quantity come later, in the order list. */
 export const startDraft = (body: { productId: string; colourId?: string; templateId?: string }) =>
@@ -451,12 +419,6 @@ export const regenerateView = (id: string, viewId: string, note = '') =>
   });
 export const approveView = viewAction('approve');
 
-export const addExtraView = (id: string, description: string) =>
-  api<unknown>(`/design/sessions/${id}/views`, {
-    method: 'POST',
-    body: JSON.stringify({ description }),
-  });
-
 export const lockProduct = (id: string) =>
   api<unknown>(`/design/sessions/${id}/lock`, { method: 'POST' });
 
@@ -572,6 +534,8 @@ export interface Order {
   id: string;
   code: string;
   lockedProductId: string;
+  /** The approved front view; only the customer's own list carries it. */
+  imageUrl?: string | null;
   status: OrderStatus;
   phone: string;
   contactName: string;
@@ -614,14 +578,6 @@ export interface OrderDetail extends Order {
 export const listOrders = () => api<Order[]>('/orders');
 
 export const getOrder = (id: string) => api<OrderDetail>(`/orders/${id}`);
-
-export const createOrder = (body: {
-  lockedProductId: string;
-  phone: string;
-  contactName?: string;
-  deliveryAddress?: string;
-  note?: string;
-}) => api<Order>('/orders', { method: 'POST', body: JSON.stringify(body) });
 
 
 export interface CheckoutDetails {

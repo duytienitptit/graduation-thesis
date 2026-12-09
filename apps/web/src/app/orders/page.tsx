@@ -7,6 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useOrderEvents } from '@/lib/use-order-events';
 import { ColouredShirtPreview, Heading } from '@/components/common';
 import { ErrorNote } from '@/components/error-note';
+import { RoleGate } from '@/components/role-gate';
 import { orderTone } from '@/components/order-panel';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -16,8 +17,26 @@ import { ApiError, colourFromDesign, listOrders, money, orderCode, Order, ORDER_
 import { useUser } from '@/lib/use-user';
 
 /** The customer's orders, newest first; the shell header links here. */
-export default function OrdersPage() {
-  const { user, error: userError } = useUser();
+/** The approved front of the design, or the plain shirt when it has none or its link fails. */
+function OrderThumb({ order }: { order: Order }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <div className="size-14 shrink-0 overflow-hidden rounded-xs bg-surface-stone">
+      {order.imageUrl && !broken ? (
+        // eslint-disable-next-line @next/next/no-img-element -- expiring storage link
+        <img src={order.imageUrl} alt="" onError={() => setBroken(true)} className="size-full object-contain" />
+      ) : (
+        <ColouredShirtPreview
+          shirtType={order.snapshot.product.shirtType}
+          colourHex={colourFromDesign(order.snapshot) ? '#e7e5e4' : order.snapshot.colour.hex}
+        />
+      )}
+    </div>
+  );
+}
+
+function CustomerOrders() {
+  const { user } = useUser();
   const [orders, setOrders] = useState<Order[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,7 +52,6 @@ export default function OrdersPage() {
 
   return (
     <div className="mx-auto max-w-5xl pb-16">
-      {userError && <ErrorNote>{userError}</ErrorNote>}
 
       {user?.role === 'CUSTOMER' && (
         <>
@@ -73,13 +91,7 @@ export default function OrdersPage() {
                     className="group flex flex-wrap items-center justify-between gap-4 p-4 transition-colors outline-none hover:bg-surface-subtle focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:flex-nowrap sm:px-5"
                   >
                     <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
-                      <div className="size-14 shrink-0 overflow-hidden rounded-xs bg-surface-stone">
-                        <ColouredShirtPreview
-                          shirtType={order.snapshot.product.shirtType}
-                          colourHex={colourFromDesign(order.snapshot) ? '#e7e5e4' : order.snapshot.colour.hex}
-                          compact
-                        />
-                      </div>
+                      <OrderThumb order={order} />
                       <div className="min-w-0">
                         <p className="mb-1 break-words text-sm font-medium tabular-nums">{orderCode(order)}</p>
                         <p className="truncate text-base font-medium text-foreground tabular-nums">
@@ -111,4 +123,8 @@ export default function OrdersPage() {
       )}
     </div>
   );
+}
+
+export default function OrdersPage() {
+  return <RoleGate roles={['CUSTOMER']}>{() => <CustomerOrders />}</RoleGate>;
 }

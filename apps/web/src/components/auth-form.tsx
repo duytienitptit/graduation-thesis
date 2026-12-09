@@ -93,7 +93,9 @@ export function AuthForm({
           <label htmlFor="auth-password" className="text-sm font-medium text-foreground">
             Mật khẩu
           </label>
+          {/* A new key on a mode change clears the typed password and hides it again. */}
           <PasswordInput
+            key={signingUp ? 'sign-up' : 'log-in'}
             id="auth-password"
             name="password"
             autoComplete={signingUp ? 'new-password' : 'current-password'}

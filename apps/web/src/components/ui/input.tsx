@@ -42,18 +42,4 @@ function FieldLabel({ className, ...props }: React.ComponentProps<'label'>) {
   );
 }
 
-function FieldError({ className, children, ...props }: React.ComponentProps<'p'>) {
-  if (!children) return null;
-  return (
-    <p
-      role="alert"
-      data-slot="field-error"
-      className={cn('text-xs font-medium text-destructive', className)}
-      {...props}
-    >
-      {children}
-    </p>
-  );
-}
-
-export { Input, Textarea, FieldLabel, FieldError };
+export { Input, Textarea, FieldLabel };

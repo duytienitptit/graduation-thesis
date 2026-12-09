@@ -567,7 +567,7 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
                       options={[{ value: '1', label: 'Một dòng' }, { value: '2', label: 'Hai dòng' }]} />
                   </div>
                 )}
-                {(values.back !== 'none' || values.text.trim()) && (
+                {values.back !== 'none' && (
                   <div className="space-y-1.5">
                     <p className="text-sm font-semibold">Kiểu chữ</p>
                     <Chips label="Kiểu chữ" value={FONTS.includes(values.font) ? values.font : ''} onChange={v => set({ font: v })}

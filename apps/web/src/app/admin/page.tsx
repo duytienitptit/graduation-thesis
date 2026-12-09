@@ -35,11 +35,16 @@ function Overview() {
   const [range, setRange] = useState<{ from?: string; to?: string }>({});
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [rangeError, setRangeError] = useState('');
   const daily = useLoad(() => getDaily(range.from, range.to), [range]);
   const designers = useLoad(() => getDesignerFigures(range.from, range.to), [range]);
 
   function apply(event: FormEvent) {
     event.preventDefault();
+    // The API refuses these too; checking here gives one clear note instead of an error per table.
+    if (from && to && from > to) return setRangeError('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.');
+    if (from && to && (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 > 366) return setRangeError('Khoảng ngày tối đa một năm.');
+    setRangeError('');
     setRange({ from: from || undefined, to: to || undefined });
   }
 
@@ -81,6 +86,11 @@ function Overview() {
         <span className="text-sm text-muted-foreground">
           {daily.data && `${daily.data.from} → ${daily.data.to} (mặc định 30 ngày gần nhất)`}
         </span>
+        {rangeError && (
+          <p role="alert" className="w-full text-sm font-medium text-destructive">
+            {rangeError}
+          </p>
+        )}
       </form>
 
       <h2 className="mt-6 text-xl font-bold">Theo designer</h2>

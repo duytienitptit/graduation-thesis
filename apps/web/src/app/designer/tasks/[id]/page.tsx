@@ -53,9 +53,17 @@ export default function DesignerTaskPage() {
         <>
           <header className="mt-3 border-b border-border pb-5">
             <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">{task.product.name}</h1>
-            <p className="mt-1.5 text-sm text-muted-foreground">
-              Khách: {task.customerName} · {task.product.colour} · {task.product.material} · size {task.product.size} ·{' '}
-              <span className="tabular-nums">{task.product.quantity} áo</span>
+            <p className="mt-1.5 text-sm text-muted-foreground tabular-nums">
+              {/* Size and count stay empty until the customer fills in the order list. */}
+              {[
+                `Khách: ${task.customerName}`,
+                task.product.colour,
+                task.product.material,
+                task.product.size && `size ${task.product.size}`,
+                task.product.quantity > 0 && `${task.product.quantity} áo`,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
 
             {task.targetView && (
@@ -128,7 +136,7 @@ export default function DesignerTaskPage() {
 
             <div>
               <TaskChat room={room} />
-              {task.status === 'ASSIGNED' && <TaskFinish task={task} reload={room.reloadTask} />}
+              {task.status === 'ASSIGNED' && task.side === 'DESIGNER' && <TaskFinish task={task} reload={room.reloadTask} />}
             </div>
           </div>
         </>

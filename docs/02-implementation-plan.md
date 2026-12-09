@@ -334,7 +334,7 @@ The owner had Antigravity redesign every web screen with the Impeccable design s
 - **Product context:** `apps/web/PRODUCT.md`.
 - **Design system as shipped:** `apps/web/DESIGN.md`. Anton for display, Archivo for text, monochrome with a rust signal colour, square studio plates on `#f2f2ee`.
 - **Per-surface direction contracts:** `apps/web/.impeccable/surfaces/`.
-- **Impeccable** is installed for Claude Code (`.claude/skills`, `.claude/agents`) and for Antigravity (`.agent/skills`, `.agents/hooks.json`).
+- **Impeccable** is installed for Claude Code (`.claude/skills`, `.claude/agents`) and for Antigravity (`.agent/skills`, `.agents/hooks.json`). Since 2026-12-09 these folders are git-ignored and live on each machine only.
 - **New shared primitives** are in `apps/web/src/components/ui/`. The shirt preview recolours model photos with masks in `apps/web/public/demo/`.
 - **Images:** every picture-card, template and demo image is WebP (owner's choice, 2026-12-01). That took 71 files from about 71 MB to 3.3 MB.
 - **After review (2026-12-01):**
@@ -702,3 +702,29 @@ Wave 4 (templates in the database):
   - The filters live in the address (`?loai=&tim=&dip=`, written with `history.replaceState` and read with `useSearchParams`), so a link can carry them and "Back" from the studio keeps them. Unknown values are ignored.
   - `lib/template-labels.ts` holds the occasion and style words, `fold` and `matchesWords`, shared with `/admin/templates`, whose search now matches word by word too and also looks in the card line.
   - Playwright `gallery-filters.spec.ts`: a search without marks, an occasion with no match and "Xóa bộ lọc", and the filters kept after going to the studio and back. API tests: 601 pass. Playwright: 9 pass. `pnpm --filter web build` passes. Checked in the browser on desktop and at 375 px.
+
+## Code cleanup (2026-12-09)
+
+From the clean-code audit of 2026-12-09.
+
+- ✅ Safe cleanup. Deleted the unused web components `question-field.tsx`, `ui/picture-card.tsx`, `ui/swatch.tsx`, `ui/panel.tsx` and `ui/table.tsx`; the dead web helpers `getQuestions`, `createSession`, `addExtraView`, `createOrder`, the old question types and `ColourPicker`; `Heading`'s `eyebrow` and the template toggle (`templateSrc`, `compact`) of `ColouredShirtPreview`; `DesignersService.listFree` and its test; 16 unused colour tokens and 8 dead classes in `globals.css`. `ts-node` was removed from the API, and `shadcn` moved to the web's dev dependencies. The team kit's font question no longer looks at the printed shirt's text. The `.impeccable/` caches were already ignored by git.
+- ✅ Old question route and picture cards. Removed `GET /design/products/:productId/questions`, the options' `image` field and the 41 pictures in `apps/web/public/design-options/`. `QUESTION_SETS` stays. Docs `03`, `05` and `06` updated.
+- ✅ AI skill folders out of git. Owner's choice of 2026-12-09: the two Impeccable copies (Claude Code: `.claude/skills/impeccable`, `.claude/agents`; Antigravity: `.agent/`, `.agents/hooks.json`) leave git but stay on the owner's machine, ignored in `.gitignore`. The 11 Prisma skills in `apps/api` (`.agents/skills`, its links in `.claude/skills` and `.windsurf/skills`, and `skills-lock.json`) were deleted; `npx skills add prisma/skills` installs them again. `.claude/launch.json` stays in git.
+- ✅ Small leftovers from a second scan: unused `reloadWorkspace` (design page), `orderSnapshot` import, `React` imports in `ui/stepper.tsx` and `ui/tabs.tsx`, `FieldError`, two unused test locals, the `.muted` class and the `--shadow-sm`, `--duration-base` and `--font-heading` tokens (also dropped from `.impeccable/design.json`). `shadcn` left the web's packages; run `pnpm dlx shadcn` to add a primitive. A type check with `--noUnusedLocals --noUnusedParameters` is now clean in both apps.
+
+## QA report fixes (2026-12-09)
+
+From the owner's functional test report of 2026-12-09 (10 findings; the owner asked to fix them all in one go).
+
+- ✅ BUG-01: step 2 of a locked design rendered the editable list and saved it after 600 ms, which the API refused with 409 and the price went blank. A locked design now shows `LockedOrderList` (in `order-list-step.tsx`): the saved list through `MemberList`, the saved price, and the buttons back and on; it never saves.
+- ✅ BUG-02: the discount code `pattern` had an unescaped `-` in its class, which the browser's `v`-flag check refuses; now `[A-Z0-9_\-]`, like the product id field.
+- ✅ BUG-03: the studio's fixed bottom bar covered the shop footer; the footer now ends with `pb-[var(--bottom-bar,0px)]`.
+- ✅ BUG-04, BUG-05: `/designs`, `/orders` (customers) and `/designer` (designers) now sit in `RoleGate`, so another role sees "Tài khoản của bạn không có quyền xem trang này." instead of an empty page.
+- ✅ BUG-06: the task page shows "Bản cuối", "Hoàn thành" and "Đóng task" only when `task.side` is `DESIGNER`; a manager only reads.
+- ✅ BUG-07: the task header leaves out the size and the count while the customer has not filled in the order list.
+- ✅ BUG-08: `useLoad` explains API error codes like `useAction` does, and `/admin` checks the date order and the one-year limit before asking the API, so one note replaces two untranslated errors.
+- ✅ BUG-09: the password field gets a new `key` when the form switches between log in and sign up, so the typed password and its shown state are cleared.
+- ✅ BUG-10a: `GET /orders` for a customer adds `imageUrl` (the approved front view), and `/orders` shows it with the plain shirt as fallback.
+- Not changed, BUG-10b: the order and task pages reload when their socket connects, which also covers events missed while offline; on a missing id that only repeats one 404.
+- Tests: `orders.spec.ts` checks the list's `imageUrl` for the customer and its absence for admins. Playwright `designer-branch.spec.ts` opens step 2 of the locked design (no `PUT …/roster`, no inputs, on to step 3) and checks the role note on `/designs` and `/designer`.
+

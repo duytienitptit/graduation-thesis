@@ -28,7 +28,9 @@
 
 ## A. Picture-card images (46)
 
-Folder: `apps/web/public/design-options/<question id>/`. File name: `<option value>.webp`.
+**Removed on 2026-12-09.** The studio no longer shows picture cards, so these files and their folder `apps/web/public/design-options/` were deleted. The prompts stay below for reference.
+
+Folder (old): `apps/web/public/design-options/<question id>/`. File name: `<option value>.webp`.
 
 ### A1. `logo_position` (3), football and volleyball
 
@@ -196,7 +198,6 @@ Folder: `apps/api/assets/templates/`. File name: `<template id>.webp`.
 
 ## C. Checklist after generating
 
-- [ ] 46 files under `apps/web/public/design-options/`, in 12 folders (A1–A12).
 - [ ] 18 files under `apps/api/assets/templates/`.
 - [ ] Every logo and print marked "wearer's left" is on the right side of the image.
 - [ ] No person or mannequin in [PRODUCT] images; no real brand, club crest or known character anywhere.

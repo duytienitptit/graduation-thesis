@@ -104,11 +104,6 @@
     },
     "shadows": [
       {
-        "name": "shadow-sm",
-        "value": "0 2px 8px oklch(0.178 0 0 / 0.05)",
-        "purpose": "Subtle lift for floating controls."
-      },
-      {
         "name": "shadow-md",
         "value": "0 8px 24px oklch(0.178 0 0 / 0.08)",
         "purpose": "Fixed status toast notifications."
@@ -129,11 +124,6 @@
         "name": "duration-fast",
         "value": "150ms",
         "purpose": "Pill button and input border transitions."
-      },
-      {
-        "name": "duration-base",
-        "value": "220ms",
-        "purpose": "Modal and drawer transitions."
       }
     ],
     "breakpoints": [

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { ColouredShirtPreview, Heading, Modal } from '@/components/common';
 import { ErrorNote } from '@/components/error-note';
+import { RoleGate } from '@/components/role-gate';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -87,7 +88,6 @@ function SessionRow({
               <ColouredShirtPreview
                 shirtType={spec.product.shirtType}
                 colourHex={spec.colourFromDesign ? '#e7e5e4' : spec.colour.hex}
-                compact
               />
             )}
           </div>
@@ -180,8 +180,8 @@ function RemoveDraft({
 }
 
 /** The customer's design sessions; the shell header links here. */
-export default function DesignsPage() {
-  const { user, error: userError } = useUser();
+function CustomerDesigns() {
+  const { user } = useUser();
   const [sessions, setSessions] = useState<DesignSession[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<Filter>('all');
@@ -211,7 +211,6 @@ export default function DesignsPage() {
 
   return (
     <div className="mx-auto max-w-5xl pb-16">
-      {userError && <ErrorNote>{userError}</ErrorNote>}
 
       {user?.role === 'CUSTOMER' && (
         <>
@@ -291,4 +290,8 @@ export default function DesignsPage() {
       )}
     </div>
   );
+}
+
+export default function DesignsPage() {
+  return <RoleGate roles={['CUSTOMER']}>{() => <CustomerDesigns />}</RoleGate>;
 }

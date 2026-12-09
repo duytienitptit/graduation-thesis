@@ -27,12 +27,10 @@ import {
 import { Role } from '../generated/prisma/enums.js';
 import { CurrentUser, Public, Roles } from '../integrations/auth/auth.decorators.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
-import { CatalogPort } from '../integrations/catalog/catalog.port.js';
 import { ChosenSpecsDto } from '../integrations/catalog/chosen-specs.dto.js';
 import { DesignImagesService } from './design-images.service.js';
 import { DesignSessionService } from './design-session.service.js';
 import { DesignViewsService } from './design-views.service.js';
-import { QUESTION_SETS } from './question-sets.js';
 import { TemplatesService } from './templates.service.js';
 import { MAX_ROSTER } from './roster.js';
 
@@ -108,19 +106,11 @@ class AddExtraViewDto {
 @Controller('design')
 export class DesignController {
   constructor(
-    private readonly catalog: CatalogPort,
     private readonly sessions: DesignSessionService,
     private readonly images: DesignImagesService,
     private readonly views: DesignViewsService,
     private readonly templateStore: TemplatesService,
   ) {}
-
-  @Get('products/:productId/questions')
-  async questions(@Param('productId') productId: string) {
-    const product = await this.catalog.getProduct(productId);
-    if (!product) throw new NotFoundException();
-    return QUESTION_SETS[product.shirtType];
-  }
 
   /** The gallery, open to visitors like the catalog. */
   @Public()

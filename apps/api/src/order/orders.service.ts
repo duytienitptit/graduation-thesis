@@ -19,7 +19,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { CreateOrderDto, OrderAction, OrderActionDto, WorkshopOrdersQuery, WORKSHOP_STATUSES } from './order.dto.js';
 import { depositBreakdown } from './deposit-math.js';
-import { adminQuote, OrderSnapshot, orderSnapshot, printSpecs } from './order-snapshot.js';
+import { adminQuote, OrderSnapshot, printSpecs } from './order-snapshot.js';
 
 export const ORDER_EVENT = 'order.changed';
 
@@ -123,7 +123,23 @@ export class OrdersService {
       ...pageArgs(page, user.role === Role.PRODUCTION ? 20 : 50),
       include: { customer: { select: { id: true, name: true, email: true } } },
     });
-    return orders.map((order) => this.view(user, order));
+    if (user.role !== Role.CUSTOMER) return orders.map((order) => this.view(user, order));
+    // The customer's list shows each order with its approved front view, like the design list.
+    const fronts = await this.prisma.productView.findMany({
+      where: {
+        type: 'FRONT',
+        status: 'APPROVED',
+        session: { locked: { id: { in: orders.map((order) => order.lockedProductId) } } },
+      },
+      select: { version: { select: { fileId: true } }, session: { select: { locked: { select: { id: true } } } } },
+    });
+    const frontFile = new Map(fronts.map((view) => [view.session.locked?.id, view.version?.fileId]));
+    return Promise.all(
+      orders.map(async (order) => {
+        const fileId = frontFile.get(order.lockedProductId);
+        return { ...this.view(user, order), imageUrl: fileId ? (await this.files.getLink(fileId)).url : null };
+      }),
+    );
   }
 
   /** Global workshop monitoring for managers, with consistent counts and pagination. */

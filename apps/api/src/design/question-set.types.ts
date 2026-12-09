@@ -1,12 +1,6 @@
 export interface QuestionOption {
   value: string;
   label: string;
-  /**
-   * A picture of the option, as a path under the web app's public folder
-   * (`/design-options/<question id>/<value>.webp`). The page shows the label alone while
-   * the file does not exist yet.
-   */
-  image?: string;
 }
 
 /** A colour the customer can pick as an accent. */

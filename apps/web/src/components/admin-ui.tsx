@@ -15,7 +15,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
     setError(null);
     run()
       .then(setData)
-      .catch((e: ApiError) => setError(e.message));
+      .catch((e: ApiError) => setError(explain(e)));
   }, [run]);
   useEffect(reload, [reload]);
   return { data, error, reload };

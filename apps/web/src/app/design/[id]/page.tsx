@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { DesignStudio } from '@/components/design-studio';
 import { ErrorNote } from '@/components/error-note';
 import { DesignSetup } from '@/components/studio/design-setup';
-import { OrderListStep } from '@/components/studio/order-list-step';
+import { LockedOrderList, OrderListStep } from '@/components/studio/order-list-step';
 import { ReviewStep } from '@/components/studio/review-step';
 import { StepBar } from '@/components/studio/step-bar';
 import { Button } from '@/components/ui/button';
@@ -77,10 +77,6 @@ export default function DesignSessionPage() {
       .catch((e: ApiError) =>
         setPageError(e.status === 404 || e.status === 403 ? 'Không tìm thấy thiết kế này.' : e.message),
       );
-  }, [id]);
-
-  const reloadWorkspace = useCallback(async () => {
-    setWorkspace(await getWorkspace(id));
   }, [id]);
 
   // A new design or a new step starts at the top of the page.
@@ -256,7 +252,10 @@ export default function DesignSessionPage() {
             onContinue={() => go(1)}
           />
         )}
-        {current === 1 && (product ? (
+        {current === 1 && locked && (
+          <LockedOrderList session={session} onBack={() => go(0)} onNext={() => go(2)} />
+        )}
+        {current === 1 && !locked && (product ? (
           <OrderListStep
             session={session}
             product={product}

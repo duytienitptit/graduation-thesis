@@ -375,7 +375,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         {children}
       </main>
 
-      <footer className="border-t border-border bg-background">
+      <footer className="border-t border-border bg-background pb-[var(--bottom-bar,0px)]">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-10">
           <p>
             <span className="font-medium text-foreground">FaxTech</span> · Áo in hình, áo đá bóng, áo bóng chuyền

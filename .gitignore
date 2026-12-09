@@ -18,3 +18,8 @@ trial/output/
 exports/
 # Impeccable review screenshots (runtime output).
 apps/web/.impeccable/review-gallery/
+# AI tool skills (Impeccable for Claude Code and Antigravity), kept on each machine only.
+.agent/
+.agents/
+.claude/skills/
+.claude/agents/

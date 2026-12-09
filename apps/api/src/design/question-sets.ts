@@ -14,16 +14,12 @@ import { NO_TEMPLATE } from './templates.js';
 // product step, so they are not asked here. A template fills in most answers, so a customer
 // can keep its choices and go on.
 
-/** Options with a picture at /design-options/<question id>/<value>.webp (docs/06-image-prompts.md). */
-const pictured = (questionId: string, options: QuestionOption[]): QuestionOption[] =>
-  options.map((option) => ({ ...option, image: `/design-options/${questionId}/${option.value}.webp` }));
-
 const choice = (
   id: string,
   label: string,
   options: QuestionOption[],
   extra: Partial<ChoiceQuestion> = {},
-): ChoiceQuestion => ({ id, type: 'choice', label, required: true, options: pictured(id, options), ...extra });
+): ChoiceQuestion => ({ id, type: 'choice', label, required: true, options, ...extra });
 
 const YES_NO: QuestionOption[] = [
   { value: 'yes', label: 'Có' },

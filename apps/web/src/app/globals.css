@@ -7,9 +7,6 @@
   --foreground: oklch(0.178 0 0);
   --surface-subtle: oklch(0.97 0 0);
   --surface-stone: oklch(0.96 0.005 102);
-  --surface-stone-1: oklch(0.96 0.005 102);
-  --surface-stone-2: oklch(0.96 0.005 102);
-  --surface-stone-3: oklch(0.96 0.005 102);
   --surface-inverse: oklch(0.178 0 0);
   --surface-inverse-foreground: oklch(1 0 0);
 
@@ -69,34 +66,21 @@
 
   /* Scale, Elevation & Motion */
   --radius: 0.5rem;
-  --shadow-sm: 0 2px 8px oklch(0.178 0 0 / 0.05);
   --shadow-md: 0 8px 24px oklch(0.178 0 0 / 0.08);
   --shadow-dialog: 0 24px 64px oklch(0.178 0 0 / 0.2);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --duration-fast: 150ms;
-  --duration-base: 220ms;
-
-  /* Transitional aliases for screens migrated in Phases 2–6 */
-  --cobalt: var(--foreground);
-  --magenta: var(--destructive);
-  --ink: var(--foreground);
-  --mist: var(--border);
-  --brand: var(--foreground);
 }
 
 @theme inline {
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
-  --font-heading: var(--font-display);
   --font-mono: var(--font-sans);
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-surface-subtle: var(--surface-subtle);
   --color-surface-stone: var(--surface-stone);
-  --color-surface-stone-1: var(--surface-stone-1);
-  --color-surface-stone-2: var(--surface-stone-2);
-  --color-surface-stone-3: var(--surface-stone-3);
   --color-surface-inverse: var(--surface-inverse);
   --color-surface-inverse-foreground: var(--surface-inverse-foreground);
 
@@ -142,12 +126,6 @@
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-border: var(--sidebar-border);
-
-  --color-cobalt: var(--cobalt);
-  --color-magenta: var(--magenta);
-  --color-ink: var(--ink);
-  --color-mist: var(--mist);
-  --color-brand: var(--brand);
 
   --radius-xs: 0.25rem;
   --radius-sm: 0.375rem;
@@ -263,112 +241,11 @@
 
 /* Transitional component classes used by screens scheduled for Phases 2–6 */
 @layer components {
-  .overprint {
-    font-family: var(--font-sans), Helvetica, Arial, sans-serif;
-    font-weight: 500;
-    text-transform: none;
-    letter-spacing: -0.02em;
-    line-height: 1.2;
-    color: var(--foreground);
-  }
-
-  .muted {
-    color: var(--muted-foreground);
-  }
-
-  .error-text {
-    color: var(--destructive);
-    font-size: 0.875rem;
-    font-weight: 500;
-  }
-
-  .text-link {
-    color: var(--foreground);
-    font-size: 0.875rem;
-    font-weight: 500;
-    text-decoration: underline;
-    text-underline-offset: 0.25em;
-  }
-
   .panel {
     background-color: var(--card);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     padding: 1.5rem;
-  }
-
-  .section-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
-  }
-
-  .form-stack {
-    display: flex;
-    flex-direction: column;
-    gap: 1.125rem;
-  }
-
-  .form-stack > label,
-  .field-grid > label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4375rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-  }
-
-  .form-stack > label small,
-  .field-grid > label small {
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-    font-weight: 400;
-  }
-
-  .field-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.875rem;
-  }
-
-  @media (max-width: 640px) {
-    .field-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  .quote-box {
-    background-color: var(--surface-subtle);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    padding: 1.125rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .quote-box > div {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    font-size: 0.875rem;
-    padding: 0.25rem 0;
-  }
-
-  .quote-box .quote-total {
-    font-size: 1.0625rem;
-    border-top: 1px solid var(--border);
-    margin-top: 0.625rem;
-    padding-top: 0.75rem;
-  }
-
-  .quote-box small {
-    display: block;
-    margin-top: 0.5rem;
-    color: var(--muted-foreground);
-    font-size: 0.75rem;
-    line-height: 1.5;
   }
 
   .notice {
@@ -381,12 +258,6 @@
     border-radius: var(--radius-md);
     font-size: 0.875rem;
     color: var(--foreground);
-  }
-
-  .amber-notice {
-    background-color: var(--status-pending-bg);
-    border-color: var(--status-pending-border);
-    color: var(--status-pending-fg);
   }
 
   .badge {

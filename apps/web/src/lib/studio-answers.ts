@@ -18,7 +18,7 @@ export interface StudioValues {
   templateId: string;
   colourId: string;
   notes: string;
-  /** Printed: the extra text; team: the text in the middle of the chest. */
+  /** Printed shirts only: the extra text. Always empty for team kits. */
   text: string;
   // Printed shirts
   art?: StudioFile;
@@ -158,7 +158,7 @@ export function buildAnswers(
     else delete answers[key];
   };
   put('notes', values.notes);
-  // Jersey chest text is added later in the text editor, so the AI never draws it.
+  // Only printed shirts have the free text field.
   const text = isTeam(values.service) ? '' : values.text.trim();
   answers.has_text = text ? 'yes' : 'no';
   put('text_content', text);

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { NoticeSettings } from '@/components/designer-notices';
 import { ErrorNote } from '@/components/error-note';
+import { RoleGate } from '@/components/role-gate';
 import { Button } from '@/components/ui/button';
 import {
   ApiError,
@@ -113,7 +114,7 @@ function WaitingRow({
   );
 }
 
-export default function DesignerPage() {
+function DesignerHome() {
   const { user } = useUser();
   const router = useRouter();
   const [taking, setTaking] = useState<string | null>(null);
@@ -236,4 +237,8 @@ export default function DesignerPage() {
       </div>
     </div>
   );
+}
+
+export default function DesignerPage() {
+  return <RoleGate roles={['DESIGNER']}>{() => <DesignerHome />}</RoleGate>;
 }

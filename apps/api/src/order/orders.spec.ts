@@ -253,14 +253,20 @@ describe('orders', () => {
       const mine = await order();
       const theirs = await order(otherCustomer);
 
-      const ownIds = (await get(customer, '/orders').expect(200)).body.map((o: { id: string }) => o.id);
+      const own = (await get(customer, '/orders').expect(200)).body as { id: string; imageUrl?: string | null }[];
+      const ownIds = own.map((o) => o.id);
       expect(ownIds).toContain(mine.id);
       expect(ownIds).not.toContain(theirs.id);
+      // The customer's list shows the approved front view, like the order page.
+      const front = (await get(customer, `/orders/${mine.id}`).expect(200)).body.design.views
+        .find((v: { type: string }) => v.type === 'FRONT');
+      expect(new URL(own.find((o) => o.id === mine.id)!.imageUrl!).pathname).toBe(new URL(front.imageUrl).pathname);
 
       const all = (await get(admin, '/orders').expect(200)).body;
       expect(all.find((o: { id: string }) => o.id === theirs.id).customer).toMatchObject({
         id: otherCustomer.id,
       });
+      expect(all[0]).not.toHaveProperty('imageUrl');
 
       const handed = (await get(production, '/orders').expect(200)).body;
       expect(handed.every((o: { status: string }) => ['HANDED_OFF', 'RECEIVED', 'IN_PRODUCTION', 'PRODUCED', 'SHIPPED'].includes(o.status))).toBe(
@@ -275,7 +281,6 @@ describe('orders', () => {
   describe('the call and the handoff', () => {
     it('goes from the call to production, keeping every step in the history', async () => {
       const gateway = app.get(RealtimeGateway);
-      const toUser = jest.spyOn(gateway, 'emitToUser');
       const toRole = jest.spyOn(gateway, 'emitToRole');
       const { id } = await order(customer, SPECS, true);
 

@@ -292,6 +292,26 @@ test('a designer redoes one view, and the customer approves it and locks', async
   const lockedBack = locked.views.find((view: { type: string }) => view.type === 'BACK');
   expect(lockedBack.source).toBe('DESIGNER');
   await customer.screenshot({ path: 'test-results/view-task-locked.png', fullPage: true });
+
+  // Step 2 of a locked design only shows its list: nothing tries to save it again.
+  const rosterSaves: string[] = [];
+  customer.on('request', (req) => {
+    if (req.method() === 'PUT' && req.url().endsWith(`/design/sessions/${sessionId}/roster`)) rosterSaves.push(req.url());
+  });
+  await customer.goto(`/design/${sessionId}?buoc=2`);
+  const lockedList = customer.getByTestId('locked-order-list');
+  await expect(lockedList.getByText('Size M: 2')).toBeVisible();
+  await expect(lockedList.getByRole('spinbutton')).toHaveCount(0);
+  await customer.waitForTimeout(1000);
+  expect(rosterSaves).toEqual([]);
+  await lockedList.getByRole('button', { name: 'Tiếp tục: Duyệt và chốt' }).click();
+  await expect(customer).toHaveURL(/\?buoc=3$/);
+
+  // Pages of another role say so instead of staying empty.
+  await designer.goto('/designs');
+  await expect(designer.getByText('Tài khoản của bạn không có quyền xem trang này.')).toBeVisible();
+  await customer.goto('/designer');
+  await expect(customer.getByText('Tài khoản của bạn không có quyền xem trang này.')).toBeVisible();
 });
 
 test('a designer closes a task with a reason, and the customer can go on with AI', async ({

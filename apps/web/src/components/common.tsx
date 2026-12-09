@@ -14,7 +14,6 @@ export function Heading({
   text,
   children,
 }: {
-  eyebrow?: string;
   title: string;
   text?: string;
   children?: React.ReactNode;
@@ -66,11 +65,11 @@ const indexForShirt = (variant: number, shirtType?: string) => {
   return Math.abs(variant) % 3;
 };
 
-function ShirtArt({ shirtType, src }: { shirtType?: string; src?: string }) {
+function ShirtArt({ shirtType }: { shirtType?: string }) {
   const plateIndex = indexForShirt(0, shirtType);
   return (
     <div aria-hidden="true" className="flex aspect-square items-center justify-center bg-surface-stone">
-      {src ? <img src={src} alt="" className="size-full object-cover" /> : <TechnicalGarmentSvg index={plateIndex} />}
+      <TechnicalGarmentSvg index={plateIndex} />
     </div>
   );
 }
@@ -219,14 +218,10 @@ function parseHexColour(hex: string): [number, number, number] {
 export function ColouredShirtPreview({
   shirtType,
   colourHex,
-  templateSrc,
-  compact = false,
   className,
 }: {
   shirtType?: string;
   colourHex?: string;
-  templateSrc?: string;
-  compact?: boolean;
   className?: string;
 }) {
   const key = shirtType && shirtType in MODEL_ASSETS ? shirtType : 'PRINTED';
@@ -234,13 +229,6 @@ export function ColouredShirtPreview({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [templateBroken, setTemplateBroken] = useState(false);
-  const [showTemplateFull, setShowTemplateFull] = useState(false);
-
-  // Whenever the user picks a different colour swatch, always show the live recolored shirt.
-  useEffect(() => {
-    setShowTemplateFull(false);
-  }, [colourHex]);
 
   useEffect(() => {
     let active = true;
@@ -322,8 +310,6 @@ export function ColouredShirtPreview({
     };
   }, [key, colourHex]);
 
-  const hasTemplateThumb = Boolean(templateSrc) && !templateBroken && !compact;
-
   return (
     <div
       className={cn(
@@ -332,7 +318,7 @@ export function ColouredShirtPreview({
       )}
     >
       {failed ? (
-        <ShirtArt src={templateSrc} shirtType={shirtType} />
+        <ShirtArt shirtType={shirtType} />
       ) : (
         <>
           {!ready && (
@@ -344,35 +330,6 @@ export function ColouredShirtPreview({
             aria-hidden="true"
             className={cn('size-full object-cover', !ready && 'sr-only')}
           />
-          {hasTemplateThumb && showTemplateFull && (
-            // eslint-disable-next-line @next/next/no-img-element -- full template artwork toggle
-            <img
-              src={templateSrc}
-              alt=""
-              aria-hidden="true"
-              onError={() => setTemplateBroken(true)}
-              className="absolute inset-0 size-full bg-surface-stone object-cover"
-            />
-          )}
-          {hasTemplateThumb && (
-            <button
-              type="button"
-              onClick={() => setShowTemplateFull((prev) => !prev)}
-              aria-label={showTemplateFull ? 'Xem màu áo trên người mẫu' : 'Xem mẫu họa tiết gốc'}
-              title={showTemplateFull ? 'Xem màu áo trên người mẫu' : 'Xem mẫu họa tiết gốc'}
-              className="absolute right-2.5 bottom-2.5 flex items-center gap-1.5 rounded-sm border border-border-strong bg-background/95 p-1 text-xs font-medium text-foreground shadow-[var(--shadow-sm)] transition-colors hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element -- mini artwork reference */}
-              <img
-                src={templateSrc}
-                alt=""
-                aria-hidden="true"
-                onError={() => setTemplateBroken(true)}
-                className="size-9 rounded-xs bg-surface-stone object-cover"
-              />
-              <span className="pr-1.5">{showTemplateFull ? 'Xem màu áo' : 'Mẫu gốc'}</span>
-            </button>
-          )}
         </>
       )}
     </div>

@@ -1,17 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
-import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import request from 'supertest';
-import { AppModule } from '../app.module.js';
+import { describe, expect, it } from '@jest/globals';
 import { Question, QuestionSet } from './question-set.types.js';
 import { NO_TEMPLATE } from './templates.js';
 import { QUESTION_SETS } from './question-sets.js';
-import { loginAs } from '../testing/login.js';
 
 const allQuestions = (set: QuestionSet) => set.sections.flatMap((section) => section.questions);
 const ids = (set: QuestionSet) => allQuestions(set).map((question) => question.id);
 
-describe.each(Object.entries(QUESTION_SETS))('%s question set', (shirtType, set) => {
+describe.each(Object.entries(QUESTION_SETS))('%s question set', (_shirtType, set) => {
   it('has unique question ids', () => {
     expect(new Set(ids(set)).size).toBe(ids(set).length);
   });
@@ -43,17 +38,6 @@ describe.each(Object.entries(QUESTION_SETS))('%s question set', (shirtType, set)
 
   it('starts with the template question', () => {
     expect(set.sections[0].questions[0].type).toBe('template');
-  });
-
-  it('points each picture at /design-options/<question>/<value>.webp', () => {
-    for (const question of allQuestions(set)) {
-      if (question.type !== 'choice') continue;
-      for (const option of question.options) {
-        if (option.image) {
-          expect(option.image).toBe(`/design-options/${question.id}/${option.value}.webp`);
-        }
-      }
-    }
   });
 
   it('never asks what the product step already chose', () => {
@@ -109,37 +93,5 @@ describe('question sets per shirt type', () => {
         'libero',
       ]),
     );
-  });
-});
-
-describe('GET /design/products/:productId/questions', () => {
-  let app: INestApplication;
-  let auth: [string, string];
-
-  beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    await app.init();
-    const { token } = await loginAs(app, 'khach@example.test');
-    auth = ['Authorization', `Bearer ${token}`];
-  });
-
-  afterAll(() => app.close());
-
-  it('returns the set that matches the product type', async () => {
-    const res = await request(app.getHttpServer())
-      .get('/design/products/volleyball-shirt/questions')
-      .set(...auth)
-      .expect(200);
-    expect(ids(res.body)).toContain('libero');
-    expect(ids(res.body)).not.toContain('collar');
-  });
-
-  it('returns 404 for an unknown product and 401 without login', async () => {
-    await request(app.getHttpServer())
-      .get('/design/products/hat/questions')
-      .set(...auth)
-      .expect(404);
-    await request(app.getHttpServer()).get('/design/products/football-shirt/questions').expect(401);
   });
 });

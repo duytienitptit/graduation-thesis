@@ -2,6 +2,7 @@
 
 import { ClipboardPaste, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { MemberList } from '@/components/kit-roster';
 import { PriceLine } from '@/components/order-panel';
 import { SizePicker, sizeKey } from '@/components/design-spec-picker';
 import { Modal } from '@/components/common';
@@ -407,6 +408,46 @@ export function OrderListStep({ session, product, onBack, onSaved }: {
           </div>
         </Modal>
       )}
+    </section>
+  );
+}
+
+/** Step 2 of a locked design: the list it was locked with, to look at only. */
+export function LockedOrderList({ session, onBack, onNext }: {
+  session: DesignSession;
+  onBack: () => void;
+  onNext: () => void;
+}) {
+  const spec = session.specSnapshot;
+  const members = spec.kitOrder?.members ?? [];
+  const total = members.length || spec.quantity;
+  return (
+    <section aria-label="Số lượng và size" className="space-y-6" data-testid="locked-order-list">
+      <div>
+        <h2 className="text-xl font-medium tracking-tight sm:text-2xl">
+          {spec.product.shirtType === 'PRINTED' ? 'Số lượng và size' : 'Danh sách áo của đội'}
+        </h2>
+        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          Thiết kế đã chốt nên danh sách không sửa được nữa. Cần đổi số lượng hoặc size, bạn báo cửa hàng khi được gọi xác nhận đơn.
+        </p>
+      </div>
+      {members.length ? (
+        <MemberList members={members} />
+      ) : spec.size && spec.quantity ? (
+        <p className="text-sm tabular-nums">Size {spec.size}: <strong className="font-medium">{spec.quantity}</strong></p>
+      ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+        <div className="text-sm">
+          <p className="text-muted-foreground">
+            Tổng <strong className="font-medium text-foreground tabular-nums">{total}</strong> áo
+          </p>
+          <p data-testid="order-list-quote"><PriceLine quote={spec.quote ?? null} /></p>
+        </div>
+        <div className="flex gap-2">
+          <Button type="button" variant="outline" onClick={onBack}>Quay lại: Thiết kế</Button>
+          <Button type="button" onClick={onNext}>Tiếp tục: Duyệt và chốt</Button>
+        </div>
+      </div>
     </section>
   );
 }

@@ -113,7 +113,7 @@ Fields per template:
 
 **Template images** live in `apps/api/assets/templates/`, because the API must read them to send as the reference. The API serves them publicly at `GET /design/templates/:id/image`, and lists templates at `GET /design/templates?shirtType=&occasion=`.
 
-**Picture-card images** are only shown in the browser, so they live in `apps/web/public/design-options/<question id>/<option value>.webp`. The option's `image` field holds that path.
+**Picture-card images** were removed on 2026-12-09: the studio's step 1 panels (`design-setup.tsx`) replaced the question page that showed them, so the 41 files in `apps/web/public/design-options/`, the options' `image` field and `GET /design/products/:productId/questions` are gone. The question sets stay in `question-sets.ts`, because answers, prompts and the task brief read them.
 
 **Prompt:** the template image is sent as a reference image with "Use the attached image as the design to start from; keep its layout and style", followed by `promptHint` and the customer's answers, which win where they differ.
 

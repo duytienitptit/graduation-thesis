@@ -1,38 +1,7 @@
 'use client';
 
-import { ColouredShirtPreview } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import type { Product } from '@/lib/api';
-
-export function ColourPicker({ product, choose }: {
-  product: Product;
-  choose: (id: string, name: string) => void;
-}) {
-  return (
-    <div role="group" aria-label="Ảnh minh họa màu áo" className="grid max-w-md grid-cols-4 gap-2">
-      {product.colours.map(colour => (
-        <button
-          key={colour.id}
-          type="button"
-          onClick={() => choose(colour.id, colour.name)}
-          className="overflow-hidden rounded-xl border border-border bg-background text-center text-xs font-medium hover:border-[#547868] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          <div className="aspect-square overflow-hidden bg-surface-stone">
-            <ColouredShirtPreview
-              shirtType={product.shirtType}
-              colourHex={colour.hex}
-              className="origin-[50%_47%] scale-[1.5]"
-            />
-          </div>
-          <span className="flex min-h-8 items-center justify-center gap-1 px-1 py-1.5 leading-tight">
-            <span aria-hidden="true" className="size-2 shrink-0 rounded-full border border-border-strong" style={{ backgroundColor: colour.hex }} />
-            {colour.name}
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
 
 const sizeGuide: Record<string, { weight: string; height: string; alias?: string }> = {
   S: { weight: '40–50', height: '145–155' },

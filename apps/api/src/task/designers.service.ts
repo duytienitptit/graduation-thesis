@@ -18,12 +18,4 @@ export class DesignersService {
       state: profile.state,
     };
   }
-
-  /** Paused designers receive nothing, and Busy ones work one task at a time. */
-  listFree() {
-    return this.prisma.designerProfile.findMany({
-      where: { state: 'FREE' },
-      orderBy: { createdAt: 'asc' },
-    });
-  }
 }
