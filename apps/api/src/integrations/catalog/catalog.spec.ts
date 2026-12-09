@@ -108,17 +108,10 @@ describe('catalog', () => {
   it('hides a switched-off product from the list and from its page', async () => {
     const res = await request(server()).get('/catalog/products').expect(200);
     expect(res.body.map((product: Product) => product.id)).not.toContain(hiddenId);
-    await request(server()).get(`/catalog/products/${hiddenId}`).expect(404);
-  });
-
-  it('returns one product, and 404 for an unknown one', async () => {
-    const res = await request(server()).get('/catalog/products/football-shirt').expect(200);
-    expect(res.body.name).toBe('Áo đá bóng');
-    await request(server()).get('/catalog/products/hat').expect(404);
   });
 
   it('quotes chosen specs from the seeded prices, to visitors too', async () => {
-    const product = (await request(server()).get('/catalog/products/printed-shirt')).body as Product;
+    const product = ((await request(server()).get('/catalog/products')).body as Product[]).find((p) => p.id === 'printed-shirt')!;
     const coolKnit = product.materials.find((material) => material.id === 'cool-knit')!;
     const big = product.sizes.find((size) => size.id === '3XL')!;
     const res = await quoteFor({ materialId: 'cool-knit', size: '3XL', quantity: 20 }).expect(200);

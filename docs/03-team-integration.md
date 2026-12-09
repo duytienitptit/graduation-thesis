@@ -66,7 +66,7 @@ abstract class AuthPort {
 ```
 
 - Connected 2026-11-27 (plan step 10.2), ported from `FaxTech-1/backend`: `SessionAuthService` provides `AuthPort`. Passwords are scrypt `salt:hash`; sessions live in the `Session` table, which stores only the SHA-256 of each token, for 7 days.
-- Routes: `POST /auth/register` (always a customer), `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/password` (ends every session of the account). Errors carry a `code`: `wrong-login` (401), `email-taken` (409), `wrong-password` (403), `too-many-tries` (429, after 30 tries a minute per address and route).
+- Routes: `POST /auth/register` (always a customer), `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/password` (ends every session of the account; the web's `/account` page calls it). Errors carry a `code`: `wrong-login` (401), `email-taken` (409), `wrong-password` (403), `too-many-tries` (429, after 30 tries a minute per address and route).
 - The browser keeps the session in an httpOnly `session` cookie, sent with `credentials: 'include'` and Socket.IO `withCredentials`. The global `AuthGuard` also accepts `Authorization: Bearer <token>`, and Socket.IO also accepts the token in `auth.token`; tests use these.
 - `OriginGuard` refuses changes (not GET) from origins other than `WEB_ORIGIN`, and outside production its loopback twin, so `localhost` and `127.0.0.1` can hold two logins side by side. Socket.IO refuses other origins too.
 - A switched-off account (`User.active = false`) cannot log in, and its sessions stop working.
@@ -98,7 +98,7 @@ abstract class CatalogPort {
 ```
 
 - Price: base plus the chosen colour, material and size; then the largest discount the quantity reaches (seeded: 5% from 20 shirts, 10% from 50, 15% from 100); the unit price is rounded to the dong, and the total is unit price times quantity. `pricing.ts` has `chooseOptions` and `quote`.
-- `GET /catalog/products`, `GET /catalog/products/:id` and `POST /catalog/quote` are public, so the home page can show shirts and prices before login. The quote body is the same as `POST /design/sessions`: `{ productId, colourId, materialId, size, quantity }`, with 1 to 100,000 shirts.
+- `GET /catalog/products` and `POST /catalog/quote` are public (`GET /catalog/products/:id` was removed on 2026-12-09: no page used it), so the home page can show shirts and prices before login. The quote body is the same as `POST /design/sessions`: `{ productId, colourId, materialId, size, quantity }`, with 1 to 100,000 shirts.
 - `POST /design/sessions` stores a snapshot of the product, the chosen specs and the quote in `DesignSession.specSnapshot` (`quote` is missing on sessions from before prices), so catalog changes never alter an existing session. The final price is settled at the order step.
 - The seeded prices are placeholders until the admin edits them; the seed never overwrites an existing product.
 
@@ -212,7 +212,7 @@ Design:
 - `POST /design/sessions/:id/text-redraws` (customer): "Vẽ lại chữ". Body: `versionId`. An AI edit (1 credit, `kind: EDIT`, `editRequest: "Vẽ lại chữ"`) whose prompt names every front text from the answers (team name, front number, sponsor, shirt text, quoted crest lettering) with its spelling and asks the AI to redraw only the lettering. 400 when the answers put no text on the front; otherwise the same rules as an edit.
 - `GET /design/sessions/:id/workspace`: everything the design screen needs, including the latest whole-shirt task and each view's latest task. `printedTexts` (`{ front: string[], back: string[] }`) lists the texts the AI prints from the answers, and each view has `source` (`AI`, `DESIGNER` or `null`); the web shows the note "AI có thể vẽ sai chữ hoặc dấu…" on AI images with text, and "Vẽ lại chữ" in the studio.
 - `POST /design/sessions/:id/main-image` (customer)
-- `POST /design/sessions/:id/views/:viewId/generate | regenerate | approve`, `POST /design/sessions/:id/views`, `POST /design/sessions/:id/lock` (customer). `regenerate` takes an optional `note` (up to 1000 characters): with it, the AI edits the view's current image as asked (the job's `parentVersionId` is that image and `editRequest` is the note; a back drawn from the answers also names its texts with their spelling); without it, the view is drawn again from the front. 1 credit either way.
+- `POST /design/sessions/:id/views/:viewId/generate | regenerate | approve`, `POST /design/sessions/:id/lock` (customer). The extra-view route `POST /design/sessions/:id/views` was removed on 2026-12-09; older drafts may still hold `EXTRA` views, which the locked product leaves out unless approved. `regenerate` takes an optional `note` (up to 1000 characters): with it, the AI edits the view's current image as asked (the job's `parentVersionId` is that image and `editRequest` is the note; a back drawn from the answers also names its texts with their spelling); without it, the view is drawn again from the front. 1 credit either way.
 - `GET /design/locked-products/:id`
 
 Tasks and chat:
@@ -225,7 +225,7 @@ Tasks and chat:
 - `GET /designers/me`, `GET /designers/me/tasks` (current, `waiting` and past tasks) (designer)
 - `POST /tasks/:id/take` (designer): takes a waiting task: the task is still waiting and the designer is Free, and the first press wins; 409 `already-taken` or `designer-busy`. Every designer gets the Socket.IO event `design.queue` when the waiting list may have changed, and the task's designer gets `task.message` for each chat message. The designer pages turn these into the waiting count in the tab title and browser notices while the tab is hidden.
 
-Files stand-in: `POST /files/upload-url`, `POST /files/:id/complete`, `GET /files/:id/download-url`. Catalog (public): `GET /catalog/products`, `GET /catalog/products/:id`, `POST /catalog/quote`.
+Files stand-in: `POST /files/upload-url`, `POST /files/:id/complete`, `GET /files/:id/download-url`. Catalog (public): `GET /catalog/products`, `POST /catalog/quote`.
 
 Orders: `POST /orders` (customer), `GET /orders`, `GET /orders/:id`, `POST /orders/:id/actions` (admin; `RECEIVE` by production). See 4.5a.
 

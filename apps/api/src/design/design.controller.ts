@@ -96,13 +96,6 @@ class ChooseMainDto {
   versionId!: string;
 }
 
-class AddExtraViewDto {
-  @IsString()
-  @MinLength(1)
-  @MaxLength(300)
-  description!: string;
-}
-
 @Controller('design')
 export class DesignController {
   constructor(
@@ -262,16 +255,6 @@ export class DesignController {
     @Param('viewId', ParseUUIDPipe) viewId: string,
   ) {
     return this.views.approve(user, id, viewId);
-  }
-
-  @Roles(Role.CUSTOMER)
-  @Post('sessions/:id/views')
-  addExtraView(
-    @CurrentUser() user: AuthUser,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() body: AddExtraViewDto,
-  ) {
-    return this.views.addExtra(user, id, body.description);
   }
 
   @Roles(Role.CUSTOMER)

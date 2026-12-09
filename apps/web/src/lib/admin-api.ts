@@ -1,3 +1,4 @@
+import { actionsFor, type OrderAction } from '@shirt-design/shared';
 import { api, Order, OrderEventAction, OrderStatus, Quote, Role, TaskStatus } from '@/lib/api';
 
 const send = <T>(path: string, method: string, body: unknown) =>
@@ -7,7 +8,7 @@ const page = (n: number) => (n > 1 ? `page=${n}` : '');
 
 /* Orders, for admins and the workshop. */
 
-export type OrderActionName = 'CALLBACK' | 'ADJUST' | 'CANCEL' | 'CONFIRM' | 'HANDOFF' | 'RECEIVE' | 'START_PRODUCTION' | 'COMPLETE_PRODUCTION' | 'SHIP';
+export type OrderActionName = OrderAction;
 
 export const ACTION_LABELS: Record<OrderActionName, string> = {
   CALLBACK: 'Hẹn gọi lại',
@@ -21,23 +22,7 @@ export const ACTION_LABELS: Record<OrderActionName, string> = {
   SHIP: 'Xác nhận đã gửi hàng',
 };
 
-/** The actions each status allows, as the API's rules. */
-export function actionsFor(role: Role, status: OrderStatus): OrderActionName[] {
-  if (role === 'PRODUCTION') {
-    const next: Partial<Record<OrderStatus, OrderActionName>> = {
-      HANDED_OFF: 'RECEIVE',
-      RECEIVED: 'START_PRODUCTION',
-      IN_PRODUCTION: 'COMPLETE_PRODUCTION',
-      PRODUCED: 'SHIP',
-    };
-    return next[status] ? [next[status]!] : [];
-  }
-  if (role !== 'ADMIN') return [];
-  if (['WAITING_CONTACT', 'CALLBACK', 'NEGOTIATING'].includes(status)) {
-    return ['CALLBACK', 'ADJUST', 'CONFIRM', 'CANCEL'];
-  }
-  return status === 'CONFIRMED' ? ['HANDOFF', 'CANCEL'] : [];
-}
+export { actionsFor };
 
 /** An admin sees everything; the workshop sees printing and recipient details, without price or account information. */
 export interface DeskOrder {

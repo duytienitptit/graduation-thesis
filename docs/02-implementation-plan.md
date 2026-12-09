@@ -728,3 +728,16 @@ From the owner's functional test report of 2026-12-09 (10 findings; the owner as
 - Not changed, BUG-10b: the order and task pages reload when their socket connects, which also covers events missed while offline; on a missing id that only repeats one 404.
 - Tests: `orders.spec.ts` checks the list's `imageUrl` for the customer and its absence for admins. Playwright `designer-branch.spec.ts` opens step 2 of the locked design (no `PUT …/roster`, no inputs, on to step 3) and checks the role note on `/designs` and `/designer`.
 
+## Follow-up cleanup (2026-12-09)
+
+The owner's choices of 2026-12-09 on the open points left after the QA fixes.
+
+- ✅ Demo seed kept. `apps/api/prisma/seed-realistic-month.ts` is in git with `pnpm db:demo` (it wipes the database and MinIO, and refuses in production); `pnpm db:seed:workshop` runs `seed-workshop-demo.ts`. The gallery test now compares with the templates that are shown, so a hidden template no longer fails it. Both seeds and `seed.ts` type-check again (the product JSON needed a cast).
+- ✅ Unused routes. Removed `POST /design/sessions/:id/views` (extra views, with `DesignViewsService.addExtra`), `GET /catalog/products/:id` and `POST /deposits/:lockedId/momo` (`/start` picks the provider). `POST /design/sessions`, `POST /orders` and `GET /design/locked-products/:id` stay: tests build their data with them, and docs/03 promises the last one to Persons 1 and 2.
+- ✅ Password change page. `/account` (every role) shows the account and changes the password through `POST /auth/password`; the API ends every login, so the page goes to `/login?doi-mat-khau=1`, which says so. The name in the header and the staff sidebar links there. Playwright `account.spec.ts`.
+- ✅ `.env` uses `IMAGE_PROVIDER=fake` again outside AI demos.
+- Not moved: `templates.data.ts` stays in `apps/api/src/design/`, because three API tests read it and the API's `rootDir` is `src`.
+- ✅ Shared package. `packages/shared` (`@shirt-design/shared`, built with `tsc` to `dist/`) holds the roles, shirt types, occasions, order and task statuses, the order actions with the statuses each starts from and who takes it, the 30% deposit, `sizeKey`, `LONG_NAME` and `MAX_FILE_SIZE`. The API's order service, DTOs, roster and deposit code and the web's desks, studio and deposit wording import it; the web's own copies are gone. `apps/api/src/shared-enums.ts` stops the build when the package and the Prisma enums differ.
+- ✅ Large files split. `lib/api.ts` became `lib/api/` (client, accounts, catalog, design, tasks, files, orders, with `index.ts` so imports stay `@/lib/api`); the shirt canvas left `common.tsx` for `shirt-preview.tsx`; `shell-parts.tsx` (wordmark, phone menu, login dialog), `order-action-dialog.tsx` and `studio/design-setup-parts.tsx` came out of the three largest components.
+- ✅ Prettier (`printWidth` 100, single quotes) with `pnpm format` and `pnpm format:check`, run over the whole repo in a commit of its own. Markdown, generated Prisma code and the AI tool folders are left out.
+- Tests: API 592 pass (3 tests of removed routes went with them). Playwright: 10 pass. `pnpm build` passes.

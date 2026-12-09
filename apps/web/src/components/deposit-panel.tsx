@@ -9,6 +9,7 @@ import { FieldLabel, Input } from '@/components/ui/input';
 import { COUPON_ERRORS, discountError } from '@/lib/discounts';
 import { useOrderEvents } from '@/lib/use-order-events';
 import { ShopContact } from '@/components/shop-contact';
+import { DEPOSIT_PERCENT } from '@shirt-design/shared';
 
 export function DepositPanel({ lockedProductId, designId, beforePay, onChange }: { lockedProductId: string; designId: string; beforePay: () => CheckoutDetails | null; onChange: (data: DepositState) => void }) {
   const [data, setData] = useState<DepositState | null>(null);
@@ -65,9 +66,9 @@ export function DepositPanel({ lockedProductId, designId, beforePay, onChange }:
   const pending = data && ['CREATING', 'PENDING'].includes(data.status);
   // Any state the customer cannot finish alone ends with the shop's contacts.
   const stuck = !!data && data.status !== 'PAID' && (data.total == null || !data.available || !data.canPay || (bank && !data.automaticConfirmation));
-  return <section aria-label="Đặt cọc 30%" className="border-t border-border pt-6">
+  return <section aria-label={`Đặt cọc ${DEPOSIT_PERCENT}%`} className="border-t border-border pt-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h3 className="text-lg font-medium">Đặt cọc 30%{bank ? ' bằng chuyển khoản QR' : ' qua MoMo'}</h3>
+      <h3 className="text-lg font-medium">Đặt cọc {DEPOSIT_PERCENT}%{bank ? ' bằng chuyển khoản QR' : ' qua MoMo'}</h3>
       {data?.status === 'PAID' ? <Badge tone="success">Đã nhận cọc</Badge> : <Badge tone="pending">{pending ? 'Chờ nhận cọc' : 'Chưa nhận cọc'}</Badge>}
     </div>
     {(!data || data.available) && <p className="mt-2 text-sm font-normal text-muted-foreground">{data?.automaticConfirmation ? 'Nhận đủ cọc, đơn tự chuyển cho cửa hàng. Cửa hàng gọi bạn xác nhận trước khi in.' : 'Quét QR để chuyển khoản cọc. Tạo QR không có nghĩa là cửa hàng đã nhận được tiền.'}</p>}
@@ -83,7 +84,7 @@ export function DepositPanel({ lockedProductId, designId, beforePay, onChange }:
       {data.total != null ? <dl className="mt-5 grid gap-3 text-sm">
         {data.coupon&&<><div className="flex justify-between gap-4"><dt className="text-muted-foreground">Tổng trước mã giảm giá</dt><dd className="tabular-nums">{money(data.coupon.subtotal)}</dd></div><div className="flex flex-wrap justify-between gap-2"><dt className="break-all">Mã {data.coupon.code}</dt><dd className="tabular-nums">−{money(data.coupon.discountAmount)}</dd></div></>}
         <div className="flex justify-between gap-4"><dt className="text-muted-foreground">{data.coupon?'Tổng sau giảm giá':'Tổng giá trị đơn'}</dt><dd className="tabular-nums">{money(data.total)}</dd></div>
-        <div className="flex justify-between gap-4 border-y border-border py-3"><dt className="font-medium">Cọc 30% {data.status === 'PAID' ? 'đã nhận' : 'cần thanh toán'}</dt><dd className="text-lg font-medium tabular-nums">{money(data.deposit!)}</dd></div>
+        <div className="flex justify-between gap-4 border-y border-border py-3"><dt className="font-medium">Cọc {DEPOSIT_PERCENT}% {data.status === 'PAID' ? 'đã nhận' : 'cần thanh toán'}</dt><dd className="text-lg font-medium tabular-nums">{money(data.deposit!)}</dd></div>
         <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Còn lại sau khi cọc</dt><dd className="tabular-nums">{money(data.remaining!)}</dd></div>
       </dl> : <p className="mt-4 text-sm">Đơn chưa có giá để tính cọc.</p>}
       {data.status === 'PAID' ? <>

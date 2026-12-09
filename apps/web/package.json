@@ -9,6 +9,7 @@
   "dependencies": {
     "@base-ui/react": "^1.9.0",
     "@next/env": "^16.4.5",
+    "@shirt-design/shared": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.69.0",

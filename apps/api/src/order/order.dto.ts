@@ -12,9 +12,10 @@ import {
   Min,
   ValidateBy,
 } from 'class-validator';
+import { ORDER_ACTIONS, type OrderAction, WORKSHOP_STATUSES } from '@shirt-design/shared';
 import { trimmed } from '../common/transforms.js';
 
-export const WORKSHOP_STATUSES = ['HANDED_OFF', 'RECEIVED', 'IN_PRODUCTION', 'PRODUCED', 'SHIPPED'] as const;
+export { ORDER_ACTIONS, WORKSHOP_STATUSES, type OrderAction };
 
 export class WorkshopOrdersQuery {
   @IsOptional()
@@ -73,18 +74,6 @@ export class CreateOrderDto {
   note?: string;
 }
 
-export const ORDER_ACTIONS = [
-  'CALLBACK',
-  'ADJUST',
-  'CANCEL',
-  'CONFIRM',
-  'HANDOFF',
-  'RECEIVE',
-  'START_PRODUCTION',
-  'COMPLETE_PRODUCTION',
-  'SHIP',
-] as const;
-export type OrderAction = (typeof ORDER_ACTIONS)[number];
 
 /** One call result, production step or shipment, with a required history note. */
 export class OrderActionDto {

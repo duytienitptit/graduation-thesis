@@ -6,7 +6,7 @@ import { pageArgs } from '../common/paging.js';
 import type { AuthUser } from '../integrations/auth/auth.port.js';
 import type { OrderSnapshot } from './order-snapshot.js';
 import { CreateDiscountDto } from './discount.dto.js';
-import { depositBreakdown } from './deposit-math.js';
+import { depositBreakdown } from '@shirt-design/shared';
 
 @Injectable()
 export class DiscountsService {

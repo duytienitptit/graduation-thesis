@@ -4,7 +4,7 @@ import { OrderStatus, WORKSHOP_STATUSES } from '@/lib/api';
 const LABELS = ['Chờ tiếp nhận', 'Đã tiếp nhận', 'Đang sản xuất', 'Sản xuất xong', 'Đã gửi hàng'];
 
 export function ProductionProgress({ status }: { status: OrderStatus }) {
-  const currentIndex = WORKSHOP_STATUSES.indexOf(status);
+  const currentIndex = (WORKSHOP_STATUSES as readonly OrderStatus[]).indexOf(status);
   if (currentIndex < 0) return null;
 
   return <section className="my-6" aria-label="Tiến độ sản xuất">

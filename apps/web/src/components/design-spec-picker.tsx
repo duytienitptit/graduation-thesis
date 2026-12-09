@@ -2,6 +2,7 @@
 
 import { Button } from '@/components/ui/button';
 import type { Product } from '@/lib/api';
+import { sizeKey } from '@shirt-design/shared';
 
 const sizeGuide: Record<string, { weight: string; height: string; alias?: string }> = {
   S: { weight: '40–50', height: '145–155' },
@@ -12,12 +13,7 @@ const sizeGuide: Record<string, { weight: string; height: string; alias?: string
   '3XL': { weight: '90–100', height: '185–193', alias: 'XXXL' },
 };
 
-export function sizeKey(value: string) {
-  const size = value.trim().toUpperCase();
-  if (size === 'XXL') return '2XL';
-  if (size === 'XXXL') return '3XL';
-  return size;
-}
+export { sizeKey };
 
 export function SizePicker({ sizes, choose }: {
   sizes: Product['sizes'];

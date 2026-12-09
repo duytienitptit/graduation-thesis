@@ -178,6 +178,9 @@ importers:
       pg:
         specifier: ^8.23.1
         version: 8.23.1
+      prettier:
+        specifier: ^3.10.2
+        version: 3.10.2
 
   apps/api:
     dependencies:
@@ -214,6 +217,9 @@ importers:
       '@prisma/client':
         specifier: 7.10.1
         version: 7.10.1(prisma@7.10.1(@types/node@24.19.2)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(typescript@5.9.3))(typescript@5.9.3)
+      '@shirt-design/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       bullmq:
         specifier: ^6.7.0
         version: 6.7.0(ioredis@6.0.0(supports-color@8.1.1))(pg@8.23.1)
@@ -250,10 +256,10 @@ importers:
         version: 30.5.2(supports-color@8.1.1)
       '@nestjs/cli':
         specifier: ^12.0.11
-        version: 12.0.11(@types/node@24.19.2)
+        version: 12.0.11(@types/node@24.19.2)(prettier@3.10.2)
       '@nestjs/schematics':
         specifier: ^12.0.12
-        version: 12.0.12(chokidar@5.0.0)(typescript@5.9.3)
+        version: 12.0.12(chokidar@5.0.0)(prettier@3.10.2)(typescript@5.9.3)
       '@nestjs/testing':
         specifier: ^12.3.3
         version: 12.3.3(@nestjs/common@12.3.3(class-transformer@0.5.1)(class-validator@0.15.1)(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@8.1.1))(@nestjs/core@12.3.3)(@nestjs/platform-express@12.3.3)
@@ -299,6 +305,9 @@ importers:
       '@next/env':
         specifier: ^16.4.5
         version: 16.4.5
+      '@shirt-design/shared':
+        specifier: workspace:*
+        version: link:../../packages/shared
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -339,6 +348,12 @@ importers:
       tailwindcss:
         specifier: ^4.3.4
         version: 4.3.4
+      typescript:
+        specifier: ~5.9.3
+        version: 5.9.3
+
+  packages/shared:
+    devDependencies:
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
@@ -3874,6 +3889,11 @@ packages:
     resolution: {integrity: sha512-Jtc2612XINuBjIl/QTWsV5UvE8UHuNblcO3vVADSrKsrc6RqGX6lOW1cEo3CM2v0XG4Nat8nI+YM7/f26VxXLw==}
     engines: {node: '>=12'}
 
+  prettier@3.10.2:
+    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
+    engines: {node: '>=14'}
+    hasBin: true
+
   pretty-format@30.5.1:
     resolution: {integrity: sha512-byhRAPguVKMQIj4kjJwJ5lAskVhfuiSdiYl/aLTWpgkGEmic2jYhJh1yE9ih8Ox44Xg9ccCT11/S6QrzSJuNrg==}
     engines: {node: ^18.14.0 || ^20.0.0 || ^22.0.0 || >=24.0.0}
@@ -5637,13 +5657,13 @@ snapshots:
       bullmq: 6.7.0(ioredis@6.0.0(supports-color@8.1.1))(pg@8.23.1)
       tslib: 2.8.1
 
-  '@nestjs/cli@12.0.11(@types/node@24.19.2)':
+  '@nestjs/cli@12.0.11(@types/node@24.19.2)(prettier@3.10.2)':
     dependencies:
       '@angular-devkit/core': 22.2.3(chokidar@5.0.0)
       '@angular-devkit/schematics': 22.2.3(chokidar@5.0.0)
       '@angular-devkit/schematics-cli': 22.2.3(@types/node@24.19.2)(chokidar@5.0.0)
       '@inquirer/prompts': 8.7.3(@types/node@24.19.2)
-      '@nestjs/schematics': 12.0.12(chokidar@5.0.0)(typescript@6.0.3)
+      '@nestjs/schematics': 12.0.12(chokidar@5.0.0)(prettier@3.10.2)(typescript@6.0.3)
       ansis: 4.4.0
       chokidar: 5.0.0
       cli-table3: 0.6.5
@@ -5721,7 +5741,7 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@nestjs/schematics@12.0.12(chokidar@5.0.0)(typescript@5.9.3)':
+  '@nestjs/schematics@12.0.12(chokidar@5.0.0)(prettier@3.10.2)(typescript@5.9.3)':
     dependencies:
       '@angular-devkit/core': 22.2.4(chokidar@5.0.0)
       '@angular-devkit/schematics': 22.2.4(chokidar@5.0.0)
@@ -5729,10 +5749,12 @@ snapshots:
       jsonc-parser: 3.3.1
       pluralize: 8.0.0
       typescript: 5.9.3
+    optionalDependencies:
+      prettier: 3.10.2
     transitivePeerDependencies:
       - chokidar
 
-  '@nestjs/schematics@12.0.12(chokidar@5.0.0)(typescript@6.0.3)':
+  '@nestjs/schematics@12.0.12(chokidar@5.0.0)(prettier@3.10.2)(typescript@6.0.3)':
     dependencies:
       '@angular-devkit/core': 22.2.4(chokidar@5.0.0)
       '@angular-devkit/schematics': 22.2.4(chokidar@5.0.0)
@@ -5740,6 +5762,8 @@ snapshots:
       jsonc-parser: 3.3.1
       pluralize: 8.0.0
       typescript: 6.0.3
+    optionalDependencies:
+      prettier: 3.10.2
     transitivePeerDependencies:
       - chokidar
 
@@ -8160,6 +8184,8 @@ snapshots:
       xtend: 4.0.2
 
   postgres@3.4.7: {}
+
+  prettier@3.10.2: {}
 
   pretty-format@30.5.1:
     dependencies:

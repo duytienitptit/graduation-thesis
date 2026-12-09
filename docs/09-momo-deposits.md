@@ -26,7 +26,7 @@ Without credentials or a valid callback URL, checkout displays the amount and an
 ## Routes and verification
 
 - `GET /deposits/:lockedId`: authenticated owner-only amounts and payment status.
-- `POST /deposits/:lockedId/momo`: owner-only creation with `expectedTotal`, `contactName`, `phone`, `deliveryAddress`, optional `note`, checked against the server quote. The gateway uses captureWallet and autoCapture.
+- `POST /deposits/:lockedId/start`: owner-only creation, with the provider set by `DEPOSIT_PROVIDER` (MoMo or SePay; the MoMo-only `/momo` route was removed on 2026-12-09), with `expectedTotal`, `contactName`, `phone`, `deliveryAddress`, optional `note`, checked against the server quote. The gateway uses captureWallet and autoCapture.
 - `POST /deposits/:lockedId/check`: authenticated server-to-server query for delayed or missed notifications.
 - `POST /deposits/momo/ipn`: public only for MoMo callbacks, with HMAC-SHA256 verification, merchant/reference/amount matching and HTTP 204 acknowledgement. Redirect query parameters never mark a deposit paid.
 - `GET /deposits/admin/list?page=`: admin-only reconciliation, including payments whose customer has not submitted an order.

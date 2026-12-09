@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError, getSession, getWorkspace, type DesignSession, type Workspace } from '@/lib/api';
 import { hasLogo, viewLabel } from '@/lib/views';
 import { useUser } from '@/lib/use-user';
+import { DEPOSIT_PERCENT } from '@shirt-design/shared';
 
 
 /** Step 4: the deposit for a locked design, on its own page. */
@@ -70,7 +71,7 @@ export default function DepositPage() {
         </Link>
         <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">Đặt cọc</h1>
         <p className="mt-1.5 text-sm text-muted-foreground">
-          {spec.product.name} đã được chốt. Đặt cọc 30% để gửi đơn cho cửa hàng.
+          {spec.product.name} đã được chốt. Đặt cọc {DEPOSIT_PERCENT}% để gửi đơn cho cửa hàng.
         </p>
       </header>
 

@@ -65,3 +65,14 @@ export const createTestUsers = () =>
       [randomUUID(), designerId],
     );
   });
+
+/** One more customer with the shared test password, for a test that changes the account itself. */
+export const createCustomer = (email: string, name: string) =>
+  withDatabase(async (client) => {
+    await client.query(`insert into "User" (id, email, name, role, "passwordHash") values ($1, $2, $3, 'CUSTOMER', $4)`, [
+      randomUUID(),
+      email,
+      name,
+      passwordHash(PASSWORD),
+    ]);
+  });

@@ -18,29 +18,14 @@ import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { CreateOrderDto, OrderAction, OrderActionDto, WorkshopOrdersQuery, WORKSHOP_STATUSES } from './order.dto.js';
-import { depositBreakdown } from './deposit-math.js';
+import { ACTION_FROM, actionRole, depositBreakdown, WORKSHOP_ACTIONS as SHARED_WORKSHOP_ACTIONS } from '@shirt-design/shared';
 import { adminQuote, OrderSnapshot, printSpecs } from './order-snapshot.js';
 
 export const ORDER_EVENT = 'order.changed';
 
-/** Still being agreed by phone. */
-const OPEN: OrderStatus[] = ['WAITING_CONTACT', 'CALLBACK', 'NEGOTIATING'];
 /** What production may see. */
 const HANDED: OrderStatus[] = [...WORKSHOP_STATUSES];
-const WORKSHOP_ACTIONS: OrderAction[] = ['RECEIVE', 'START_PRODUCTION', 'COMPLETE_PRODUCTION', 'SHIP'];
-
-/** The statuses each action may start from (stage D and E of the overview). */
-const FROM: Record<OrderAction, OrderStatus[]> = {
-  CALLBACK: OPEN,
-  ADJUST: OPEN,
-  CANCEL: [...OPEN, 'CONFIRMED'],
-  CONFIRM: OPEN,
-  HANDOFF: ['CONFIRMED'],
-  RECEIVE: ['HANDED_OFF'],
-  START_PRODUCTION: ['RECEIVED'],
-  COMPLETE_PRODUCTION: ['IN_PRODUCTION'],
-  SHIP: ['PRODUCED'],
-};
+const WORKSHOP_ACTIONS: readonly OrderAction[] = SHARED_WORKSHOP_ACTIONS;
 
 type OrderWithCustomer = Order & { customer: { id: string; name: string; email: string } };
 type EventWithActor = OrderEvent & { actor: { name: string; role: Role } };
@@ -231,8 +216,7 @@ export class OrdersService {
 
   /** Admins confirm and hand off; production receives, manufactures and ships in order. */
   async act(user: AuthUser, id: string, body: OrderActionDto) {
-    const allowed = WORKSHOP_ACTIONS.includes(body.action) ? Role.PRODUCTION : Role.ADMIN;
-    if (user.role !== allowed) throw new ForbiddenException();
+    if (user.role !== actionRole(body.action)) throw new ForbiddenException();
 
     const before = await this.prisma.order.findUnique({ where: { id } });
     if (!before || !this.canSee(user, before)) throw new NotFoundException();
@@ -246,7 +230,7 @@ export class OrdersService {
 
     const order = await this.prisma.$transaction(async (tx) => {
       const current = await tx.order.findUniqueOrThrow({ where: { id } });
-      if (!FROM[body.action].includes(current.status)) {
+      if (!ACTION_FROM[body.action].includes(current.status)) {
         throw new ConflictException({ code: 'wrong-status' });
       }
       if (body.revision !== current.revision) {

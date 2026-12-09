@@ -1,7 +1,7 @@
 import { FilePurpose } from '../../generated/prisma/enums.js';
 import { AuthUser } from '../auth/auth.port.js';
 
-export const MAX_FILE_SIZE = 10 * 1024 * 1024;
+export { MAX_FILE_SIZE } from '@shirt-design/shared';
 export const IMAGE_MIME_TYPES = ['image/png', 'image/jpeg'] as const;
 export const PDF_MIME_TYPE = 'application/pdf';
 export const ALLOWED_MIME_TYPES = [...IMAGE_MIME_TYPES, PDF_MIME_TYPE] as const;

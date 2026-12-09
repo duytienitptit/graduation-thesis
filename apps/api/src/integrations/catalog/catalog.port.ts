@@ -1,4 +1,6 @@
-export type ShirtType = 'PRINTED' | 'FOOTBALL' | 'VOLLEYBALL';
+import type { ShirtType } from '@shirt-design/shared';
+
+export type { ShirtType };
 
 export interface CatalogOption {
   id: string;

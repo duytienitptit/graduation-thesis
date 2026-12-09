@@ -1,0 +1,18 @@
+# Generated, built or downloaded.
+node_modules/
+dist/
+.next/
+apps/api/src/generated/
+pnpm-lock.yaml
+apps/web/next-env.d.ts
+test-results/
+playwright-report/
+exports/
+trial/
+
+# Prose is kept as written; AI tool folders belong to their tools.
+*.md
+.agent/
+.agents/
+.claude/
+apps/web/.impeccable/

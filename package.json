@@ -8,15 +8,20 @@
     "services:down": "docker compose down",
     "db:migrate": "pnpm --filter api prisma:migrate",
     "db:seed": "pnpm --filter api prisma:seed",
+    "db:demo": "pnpm --filter api seed:demo",
+    "db:seed:workshop": "pnpm --filter api seed:workshop-demo",
     "test": "pnpm --filter api test",
     "test:e2e": "playwright test",
     "build": "pnpm -r build",
-    "webhook:proxy": "node --env-file=.env scripts/sepay-webhook-proxy.mjs"
+    "webhook:proxy": "node --env-file=.env scripts/sepay-webhook-proxy.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",
     "@types/pg": "^8.23.1",
     "concurrently": "^9.2.1",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "prettier": "^3.10.2"
   }
 }

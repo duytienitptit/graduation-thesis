@@ -7,6 +7,7 @@ import { PriceLine } from '@/components/order-panel';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ApiError, getDeposit, lockProduct, type DesignSession, type Workspace } from '@/lib/api';
 import { hasLogo, viewLabel } from '@/lib/views';
+import { DEPOSIT_PERCENT } from '@shirt-design/shared';
 
 
 /** Step 3: one look at the whole order, then lock the product. The deposit is step 4, its own page. */
@@ -97,7 +98,7 @@ export function ReviewStep({ session, workspace, onBack, onLocked }: {
           {confirming ? (
             <div className="rounded-md border border-border bg-surface-subtle p-4 sm:p-5">
               <p className="text-sm leading-relaxed">
-                Sau khi chốt, ảnh và danh sách không sửa được nữa. Muốn đổi, bạn phải làm lại từ mẫu này. Bước tiếp theo là trang đặt cọc: để lại thông tin nhận hàng và đặt cọc 30%.
+                Sau khi chốt, ảnh và danh sách không sửa được nữa. Muốn đổi, bạn phải làm lại từ mẫu này. Bước tiếp theo là trang đặt cọc: để lại thông tin nhận hàng và đặt cọc {DEPOSIT_PERCENT}%.
               </p>
               <div className="mt-3.5 flex flex-wrap gap-2">
                 <Button size="lg" disabled={busy} onClick={() => void lock()}>Chốt sản phẩm</Button>

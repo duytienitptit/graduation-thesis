@@ -1,3 +1,5 @@
+import { LONG_NAME, sizeKey } from '@shirt-design/shared';
+
 /** One shirt in the order list. A printed shirt only uses `size`; a team kit may print the rest. */
 export interface Member {
   name: string;
@@ -8,8 +10,7 @@ export interface Member {
 }
 
 export const MAX_ROSTER = 5000;
-/** A printed name longer than this asks whether it goes on one or two lines. */
-export const LONG_NAME = 14;
+export { LONG_NAME };
 
 export interface RosterRules {
   sizes: string[];
@@ -17,11 +18,6 @@ export interface RosterRules {
   printNames: boolean;
   printNumbers: boolean;
 }
-
-const sizeId = (value: string) => {
-  const size = value.trim().toUpperCase();
-  return size === 'XXL' ? '2XL' : size === 'XXXL' ? '3XL' : size;
-};
 
 /** Checks each row and keeps only the fields that will be printed. Returns null when a row is wrong. */
 export function cleanRoster(raw: unknown, rules: RosterRules): Member[] | null {
@@ -33,7 +29,7 @@ export function cleanRoster(raw: unknown, rules: RosterRules): Member[] | null {
     if (![name, size, number, lines].every((value) => typeof value === 'string')) return null;
     const member: Member = {
       name: rules.team ? (name as string).trim().slice(0, 40) : '',
-      size: sizeId(size as string),
+      size: sizeKey(size as string),
       number: rules.team && rules.printNumbers ? (number as string).trim() : '',
       lines: '',
     };

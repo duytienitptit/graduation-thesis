@@ -4,7 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CatalogPort } from '../integrations/catalog/catalog.port.js';
 import type { SpecSnapshot } from '../design/design-session.service.js';
 import { orderSnapshot } from '../order/order-snapshot.js';
-import { depositBreakdown } from '../order/deposit-math.js';
+import { depositBreakdown } from '@shirt-design/shared';
 
 /** Test fixture only. Real customers can only obtain PAID through verified MoMo results. */
 export async function recordTestDeposit(app: INestApplication, lockedProductId: string) {

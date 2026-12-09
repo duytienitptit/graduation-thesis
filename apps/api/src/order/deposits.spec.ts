@@ -29,7 +29,7 @@ describe('MoMo deposit gate (provider calls mocked, no real payments)', () => {
   const server=()=>app.getHttpServer();
   const auth=(user=customer)=>['Authorization',`Bearer ${user.token}`] as const;
   const get=(id:string,user=customer)=>request(server()).get(`/deposits/${id}`).set(...auth(user));
-  const begin=(id:string,user=customer)=>request(server()).post(`/deposits/${id}/momo`).set(...auth(user)).send({expectedTotal:190000,...SHIPPING});
+  const begin=(id:string,user=customer)=>request(server()).post(`/deposits/${id}/start`).set(...auth(user)).send({expectedTotal:190000,...SHIPPING});
   const order=(id:string,user=customer)=>request(server()).post('/orders').set(...auth(user)).send({lockedProductId:id,phone:'0000000000',contactName:'Khách kiểm thử',deliveryAddress:'Địa chỉ kiểm thử, không giao hàng thật'});
 
   async function person(role:Role) {
@@ -93,7 +93,7 @@ describe('MoMo deposit gate (provider calls mocked, no real payments)', () => {
   });
   it('signs the create request and reuses a pending payment',async()=>{
     const fetch=fakeFetch();const id=await locked();
-    await request(server()).post(`/deposits/${id}/momo`).set(...auth()).send({expectedTotal:1000,...SHIPPING}).expect(409);
+    await request(server()).post(`/deposits/${id}/start`).set(...auth()).send({expectedTotal:1000,...SHIPPING}).expect(409);
     const first=(await begin(id).expect(201)).body;
     const again=(await begin(id).expect(201)).body;
     expect(first.paymentId).toBe(again.paymentId);expect(fetch).toHaveBeenCalledTimes(1);

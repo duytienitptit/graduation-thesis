@@ -3,7 +3,8 @@
 import { ChevronRight, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { ColouredShirtPreview, Heading, Modal } from '@/components/common';
+import { Heading, Modal } from '@/components/common';
+import { ColouredShirtPreview } from '@/components/shirt-preview';
 import { ErrorNote } from '@/components/error-note';
 import { RoleGate } from '@/components/role-gate';
 import { Badge } from '@/components/ui/badge';

@@ -1,7 +1,7 @@
 import { ShirtType } from '../integrations/catalog/catalog.port.js';
 
-/** Gallery filter tags. */
-export type Occasion = 'class' | 'team' | 'company' | 'event' | 'friends' | 'family';
+import type { Occasion } from '@shirt-design/shared';
+export type { Occasion };
 
 export interface TemplateSeed {
   /** Stable key, also the image file name: `apps/api/assets/templates/<id>.webp`. */

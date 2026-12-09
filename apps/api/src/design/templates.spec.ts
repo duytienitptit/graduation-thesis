@@ -84,8 +84,9 @@ describe('design templates', () => {
 
   it('lists the gallery to visitors from the table, filtered, without the prompt wording', async () => {
     const all = (await request(server()).get('/design/templates').expect(200)).body as { id: string }[];
-    expect(all.map((t) => t.id)).toEqual(expect.arrayContaining(TEMPLATES.map((t) => t.id)));
-    expect(all).toHaveLength(await prisma.designTemplate.count({ where: { active: true } }));
+    // Exactly the shown rows: a manager (or the demo seed) may have hidden some seeded templates.
+    const shown = await prisma.designTemplate.findMany({ where: { active: true }, select: { id: true } });
+    expect(all.map((t) => t.id).sort()).toEqual(shown.map((t) => t.id).sort());
     expect(all[0]).not.toHaveProperty('promptHint');
     // The seeded card lines came over from the web's old list.
     expect(all.find((t) => t.id === 'printed-01-capybara-chill')).toMatchObject({ detail: 'Meme hài · Minh họa giữa ngực' });

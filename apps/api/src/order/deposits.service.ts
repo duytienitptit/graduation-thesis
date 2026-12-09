@@ -11,7 +11,7 @@ import { Role } from '../generated/prisma/enums.js';
 import { pageArgs } from '../common/paging.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { CheckoutDetailsDto, StartDepositDto } from './checkout-details.dto.js';
-import { depositBreakdown } from './deposit-math.js';
+import { depositBreakdown } from '@shirt-design/shared';
 import { MomoGateway, MomoResult } from './momo.gateway.js';
 import { SepayGateway } from './sepay.gateway.js';
 import { SepayWebhookDto } from './sepay-webhook.dto.js';
@@ -78,7 +78,8 @@ export class DepositsService {
     };
   }
 
-  async begin(user: AuthUser, id: string, body: StartDepositDto, requestedProvider = this.provider()) {
+  async begin(user: AuthUser, id: string, body: StartDepositDto) {
+    const requestedProvider = this.provider();
     const locked = await this.own(user, id);
     if (locked.order) throw new ConflictException({ code: 'order-exists' });
     const settings = this.settings(requestedProvider);

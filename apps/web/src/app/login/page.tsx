@@ -7,7 +7,9 @@ import { homeFor, useApp } from '@/lib/app-context';
 
 function LoginPanel() {
   const router = useRouter();
-  const next = useSearchParams().get('next');
+  const params = useSearchParams();
+  const next = params.get('next');
+  const changed = params.get('doi-mat-khau') === '1';
   const { user, setUser } = useApp();
   const [signingUp, setSigningUp] = useState(false);
 
@@ -23,6 +25,11 @@ function LoginPanel() {
       <h1 className="text-[1.75rem] leading-tight font-medium tracking-tight text-foreground">
         {signingUp ? 'Tạo tài khoản FaxTech' : 'Đăng nhập FaxTech'}
       </h1>
+      {changed && !signingUp && (
+        <p role="status" className="mt-3 rounded-md border border-status-success-border bg-status-success-bg px-3 py-2 text-sm text-status-success-fg">
+          Đã đổi mật khẩu. Bạn đăng nhập lại bằng mật khẩu mới nhé.
+        </p>
+      )}
       <div className="mt-3">
         <AuthForm onDone={setUser} onModeChange={setSigningUp} />
       </div>

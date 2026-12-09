@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { config } from 'dotenv';
-import { PrismaClient, Role } from '../src/generated/prisma/client.js';
+import { Prisma, PrismaClient, Role } from '../src/generated/prisma/client.js';
 import { hashPassword } from '../src/integrations/auth/password.js';
 import { TEMPLATES } from '../src/design/templates.data.js';
 import { PRODUCTS } from './catalog.data.js';
@@ -51,7 +51,7 @@ try {
   }
   for (const product of PRODUCTS) {
     // Empty update: prices the admin changed are kept.
-    await prisma.product.upsert({ where: { id: product.id }, update: {}, create: product });
+    await prisma.product.upsert({ where: { id: product.id }, update: {}, create: product as unknown as Prisma.ProductCreateInput });
   }
   for (const [index, { id, shirtType, name, detail, occasions, style, defaults, promptHint }] of TEMPLATES.entries()) {
     // Empty update: templates a manager edited or hid are kept.

@@ -422,33 +422,6 @@ describe('choosing the main image', () => {
       await approve(id, back.id, owner).expect(409);
     });
 
-    it('adds at most 2 extra views, each counted, with the typed description', async () => {
-      const { owner, id } = await readyViews();
-      provider.calls = [];
-      const path = `/design/sessions/${id}/views`;
-      await post(path, owner, { description: 'cận tay áo' }).expect(201);
-      await viewsFinished(id);
-      await post(path, owner, { description: 'góc nghiêng' }).expect(201);
-      await viewsFinished(id);
-      await post(path, owner, { description: 'thêm nữa' }).expect(409);
-      await post(path, owner, { description: '   ' }).expect(400);
-
-      const { views, usage } = await state(id, owner);
-      expect(views.filter((item: { type: string }) => item.type === 'EXTRA')).toHaveLength(2);
-      expect(usage.used).toBe(5);
-      expect(provider.calls[0].prompt).toContain('[cận tay áo]');
-      expect(provider.calls[0].images).toHaveLength(1);
-    });
-
-    it('gives the slot back when no credit is left for an extra view', async () => {
-      const { owner, id } = await readyViews();
-      await fillUsage(owner, id, DAILY_IMAGE_LIMIT);
-      const path = `/design/sessions/${id}/views`;
-      await post(path, owner, { description: 'cận tay áo' }).expect(429);
-      const { views } = await state(id, owner);
-      expect(views.some((item: { type: string }) => item.type === 'EXTRA')).toBe(false);
-    });
-
     it('locks only with the 3 required views approved', async () => {
       const { owner, id, back, closeUp } = await readyViews();
       await lock(id, owner).expect(409);
@@ -459,10 +432,9 @@ describe('choosing the main image', () => {
       expect((await state(id, owner)).status).toBe('LOCKED');
     });
 
-    it('does not need extra views, and leaves unapproved ones out', async () => {
+    it('leaves an unapproved extra view (from older drafts) out of the locked product', async () => {
       const { owner, id, back, closeUp } = await readyViews();
-      await post(`/design/sessions/${id}/views`, owner, { description: 'cận tay' }).expect(201);
-      await viewsFinished(id);
+      await prisma.productView.create({ data: { sessionId: id, type: 'EXTRA', position: 1, description: 'cận tay' } });
       await approve(id, back.id, owner).expect(200);
       await approve(id, closeUp.id, owner).expect(200);
 
@@ -500,7 +472,6 @@ describe('choosing the main image', () => {
       expect(results.map((res) => res.status).sort()).toEqual([201, 409]);
 
       await regenerate(id, back.id, owner).expect(409);
-      await post(`/design/sessions/${id}/views`, owner, { description: 'x' }).expect(409);
       await approve(id, back.id, owner).expect(409);
       await lock(id, owner).expect(409);
     });

@@ -10,6 +10,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "prisma db seed",
+    "seed:demo": "tsx prisma/seed-realistic-month.ts",
+    "seed:workshop-demo": "tsx prisma/seed-workshop-demo.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {
@@ -24,6 +26,7 @@
     "@nestjs/websockets": "^12.3.3",
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@shirt-design/shared": "workspace:*",
     "bullmq": "^6.7.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",

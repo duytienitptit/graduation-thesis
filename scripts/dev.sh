@@ -21,9 +21,11 @@ for _ in $(seq 1 30); do
   sleep 1
 done
 
+# The API and the web import the shared package from its build.
+pnpm --filter @shirt-design/shared build
 pnpm --filter api prisma:generate
 pnpm --filter api prisma:deploy
 pnpm --filter api prisma:seed
 
-exec pnpm exec concurrently --kill-others --names api,web --prefix-colors blue,magenta \
-  "pnpm --filter api dev" "pnpm --filter web dev"
+exec pnpm exec concurrently --kill-others --names shared,api,web --prefix-colors gray,blue,magenta \
+  "pnpm --filter @shirt-design/shared dev" "pnpm --filter api dev" "pnpm --filter web dev"

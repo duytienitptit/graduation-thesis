@@ -40,10 +40,6 @@ export class DepositsController {
   status(@CurrentUser() user: AuthUser, @Param('lockedId', ParseUUIDPipe) id: string) { return this.deposits.status(user, id); }
 
   @Roles(Role.CUSTOMER)
-  @Post(':lockedId/momo')
-  begin(@CurrentUser() user: AuthUser, @Param('lockedId', ParseUUIDPipe) id: string, @Body() body: StartDepositDto) { return this.deposits.begin(user, id, body, 'MOMO'); }
-
-  @Roles(Role.CUSTOMER)
   @Post(':lockedId/check')
   @HttpCode(200)
   check(@CurrentUser() user: AuthUser, @Param('lockedId', ParseUUIDPipe) id: string) { return this.deposits.check(user, id); }

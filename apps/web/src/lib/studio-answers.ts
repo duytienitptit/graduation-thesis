@@ -1,5 +1,6 @@
 import type { Answers, DesignTemplate } from '@/lib/api';
 import type { Service } from '@/lib/studio-catalog';
+import { LONG_NAME } from '@shirt-design/shared';
 
 /** A file picked in the studio: a guest keeps the File until login, a saved draft only has its id. */
 export interface StudioFile {
@@ -42,7 +43,7 @@ export interface StudioValues {
   font: string;
 }
 
-export const LONG_NAME = 14;
+export { LONG_NAME };
 
 export const PLACEMENTS = [
   { value: 'large-centre-chest', label: 'Giữa ngực' },

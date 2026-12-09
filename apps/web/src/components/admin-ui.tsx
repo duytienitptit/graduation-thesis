@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ErrorNote } from '@/components/error-note';
 import { Button } from '@/components/ui/button';
 import { ApiError } from '@/lib/api';
+import { DEPOSIT_PERCENT } from '@shirt-design/shared';
 
 /** Loads once and again on `reload()`; keeps the last data while reloading. */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
@@ -25,7 +26,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]) {
 const ERRORS: Record<string, string> = {
   'stale-revision': 'Đơn vừa được người khác cập nhật. Trang đã tải lại, hãy kiểm tra rồi làm lại.',
   'wrong-status': 'Trạng thái đơn không cho phép thao tác này nữa.',
-  'deposit-required': 'Đơn cần được đặt cọc 30% trước khi gửi.',
+  'deposit-required': `Đơn cần được đặt cọc ${DEPOSIT_PERCENT}% trước khi gửi.`,
   'deposit-price-locked': 'Đơn đã nhận cọc. Tổng tiền được giữ theo giá lúc thanh toán; chỉ chỉnh thông tin nhận hàng.',
   'no-price': 'Đơn chưa có giá. Hãy điều chỉnh đơn và nhập đơn giá trước khi xác nhận.',
   'not-confirmed': 'Đơn đã thay đổi sau khi xác nhận. Hãy xác nhận lại với khách trước khi bàn giao.',

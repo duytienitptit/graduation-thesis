@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   ForbiddenException,
   HttpException,
@@ -24,7 +23,6 @@ import { QUESTION_SETS } from './question-sets.js';
 
 const GENERATED_VIEWS = ['BACK', 'CLOSE_UP'] as const;
 const REQUIRED_VIEWS = ['FRONT', ...GENERATED_VIEWS] as const;
-export const MAX_EXTRA_VIEWS = 2;
 
 @Injectable()
 export class DesignViewsService {
@@ -185,34 +183,6 @@ export class DesignViewsService {
       if (!count) throw new ConflictException('This view has no image to approve');
       return tx.productView.findUniqueOrThrow({ where: { id: viewId } });
     });
-  }
-
-  async addExtra(customer: AuthUser, sessionId: string, description: string) {
-    const session = await this.changeableSession(customer, sessionId);
-    const text = description.trim();
-    if (!text) throw new BadRequestException('Description is empty');
-
-    const taken = await this.prisma.productView.findMany({
-      where: { sessionId, type: 'EXTRA' },
-      select: { position: true },
-    });
-    if (taken.length >= MAX_EXTRA_VIEWS) throw new ConflictException('No more extra views');
-
-    const position = taken.length + 1;
-    const view = await this.prisma.productView
-      .create({ data: { sessionId, type: 'EXTRA', position, description: text } })
-      .catch(() => {
-        throw new ConflictException('Another extra view was just added');
-      });
-
-    try {
-      await this.startJob(customer, session, view);
-    } catch (error) {
-      // Nothing was made, so the slot goes back rather than sitting empty.
-      await this.prisma.productView.delete({ where: { id: view.id } });
-      throw error;
-    }
-    return view;
   }
 
   async lock(customer: AuthUser, sessionId: string) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { depositBreakdown } from './deposit-math.js';
+import { depositBreakdown } from '@shirt-design/shared';
 
 describe('30% deposit in whole VND', () => {
   it.each([[95000,28500,66500],[1805000,541500,1263500],[99999,30000,69999],[1,1,0]])('splits %i VND', (total, deposit, remaining) => {
