@@ -1,5 +1,7 @@
 'use client';
 
+import { MemberList } from './kit-roster';
+
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { OrderRecipient } from '@/components/order-recipient';
@@ -242,7 +244,7 @@ export function OrderDeskDetail({ id, role, basePath, workshopManagement = false
                   <dt className="text-muted-foreground">Chất liệu</dt>
                   <dd>{o.snapshot.material.name}</dd>
                   <dt className="text-muted-foreground">Kích cỡ</dt>
-                  <dd>{o.snapshot.size}</dd>
+                  <dd>{o.snapshot.size}{o.snapshot.members && <MemberList members={o.snapshot.members} />}</dd>
                   <dt className="text-muted-foreground">Số lượng</dt>
                   <dd>{o.snapshot.quantity} áo</dd>
                   <dt className="text-muted-foreground">Thiết kế</dt>
@@ -448,7 +450,7 @@ function ActionDialog({
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="grid gap-1.5">
                 <span className="font-semibold">Kích cỡ</span>
-                <select value={size} onChange={(e) => setSize(e.target.value)}>
+                <select disabled={!!order.snapshot.members} value={size} onChange={(e) => setSize(e.target.value)}>
                   {[order.snapshot.size, ...sizes.map((s) => s.id).filter((s) => s !== order.snapshot.size)].map((s) => (
                     <option key={s} value={s}>
                       {s}
@@ -458,7 +460,7 @@ function ActionDialog({
               </label>
               <label className="grid gap-1.5">
                 <span className="font-semibold">Số lượng</span>
-                <input type="number" disabled={!!order.depositPaidAt} min={1} max={100000} required value={quantity} onChange={(e) => setQuantity(e.target.value)} />
+                <input type="number" min={1} max={100000} disabled={!!order.depositPaidAt || !!order.snapshot.members} required value={quantity} onChange={(e) => setQuantity(e.target.value)} />
               </label>
               <label className="grid gap-1.5">
                 <span className="font-semibold">Đơn giá thống nhất (đ)</span>

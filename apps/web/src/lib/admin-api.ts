@@ -78,7 +78,11 @@ export interface DeskOrderDetail extends DeskOrder {
     lockedAt: string;
     source?: 'AI' | 'DESIGNER';
     answers: Record<string, string | string[]>;
-    views: { type: string; description: string | null; imageUrl: string }[];
+    views: {
+      type: string;
+      description: string | null;
+      imageUrl: string;
+    }[];
   };
 }
 

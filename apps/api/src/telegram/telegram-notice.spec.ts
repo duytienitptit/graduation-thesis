@@ -283,7 +283,7 @@ describe('taskSummary', () => {
     expect(text).toContain('Màu áo: Đỏ');
     expect(text).toContain('Size L, số lượng 12');
     expect(text).toContain('Làm logo đẹp hơn');
-    expect(text).toContain('Tên đội là gì? FC Sài Gòn');
+    expect(text).toContain('Tên đội (nếu cần in) FC Sài Gòn');
     expect(text).toContain('Bạn muốn kiểu cổ nào? Cổ polo');
     expect(text).toContain('Tải logo lên 1 ảnh tải lên');
   });

@@ -358,8 +358,8 @@ describe('choosing the main image', () => {
 
     const approve = (id: string, viewId: string, owner: { token: string }) =>
       post(`/design/sessions/${id}/views/${viewId}/approve`, owner);
-    const regenerate = (id: string, viewId: string, owner: { token: string }) =>
-      post(`/design/sessions/${id}/views/${viewId}/regenerate`, owner);
+    const regenerate = (id: string, viewId: string, owner: { token: string }, body?: object) =>
+      post(`/design/sessions/${id}/views/${viewId}/regenerate`, owner, body);
     const lock = (id: string, owner: { token: string }) =>
       post(`/design/sessions/${id}/lock`, owner);
 
@@ -375,6 +375,21 @@ describe('choosing the main image', () => {
       expect(view(views, 'CLOSE_UP').status).toBe('READY');
       expect(view(views, 'BACK')).toMatchObject({ versionId: back.versionId, status: 'APPROVED' });
       expect(usage.used).toBe(4);
+    });
+
+    it('with a note, edits that view\'s own image as asked', async () => {
+      const { owner, id, back } = await readyViews();
+      provider.calls = [];
+      const res = await regenerate(id, back.id, owner, { note: '  Bỏ dòng chữ ở lưng  ' }).expect(201);
+      const job = await finished(res.body.id);
+      expect(job).toMatchObject({ kind: 'VIEW', viewId: back.id, parentVersionId: back.versionId, editRequest: 'Bỏ dòng chữ ở lưng' });
+      expect(job.prompt).toContain('[Bỏ dòng chữ ở lưng]');
+      expect(provider.calls.at(-1)!.images).toHaveLength(1);
+
+      const { views, usage } = await state(id, owner);
+      expect(view(views, 'BACK')).toMatchObject({ versionId: job.versionId, status: 'READY' });
+      expect(usage.used).toBe(4);
+      await regenerate(id, back.id, owner, { note: 'x'.repeat(1001) }).expect(400);
     });
 
     it('will not regenerate an approved view or the front', async () => {

@@ -37,11 +37,13 @@ type NavItem = { href: string; label: string; icon: typeof Sparkles; also?: stri
 
 const NAV: Record<Role | 'GUEST', NavItem[]> = {
   GUEST: [
-    { href: '/', label: 'Tạo sản phẩm', icon: Sparkles },
+    { href: '/', label: 'Trang chủ', icon: Sparkles },
+    { href: '/studio', label: 'Thiết kế với AI', icon: Sparkles },
     { href: '/gallery', label: 'Thư viện mẫu', icon: LayoutGrid },
   ],
   CUSTOMER: [
-    { href: '/', label: 'Tạo sản phẩm', icon: Sparkles },
+    { href: '/', label: 'Trang chủ', icon: Sparkles },
+    { href: '/studio', label: 'Thiết kế với AI', icon: Sparkles },
     { href: '/gallery', label: 'Thư viện mẫu', icon: LayoutGrid },
     { href: '/designs', label: 'Thiết kế của tôi', icon: Palette, also: ['/design/'] },
     { href: '/orders', label: 'Đơn hàng của tôi', icon: ShoppingBag },
@@ -278,7 +280,7 @@ function Frame({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-dvh flex-col bg-background">
       <div className="bg-surface-subtle">
         <div className="mx-auto flex min-h-9 max-w-[1440px] items-center justify-between gap-4 px-4 py-1.5 text-xs font-medium text-foreground sm:px-10">
-          <span className="truncate">Áo lớp · Đội bóng · Câu lạc bộ</span>
+          <span className="truncate">Áo in hình · Áo đá bóng · Áo bóng chuyền</span>
           <div className="hidden shrink-0 items-center gap-3 sm:flex">
             <span>Duyệt đủ 3 góc mới in</span>
             <span aria-hidden="true" className="text-border-strong">
@@ -373,11 +375,11 @@ function Frame({ children }: { children: React.ReactNode }) {
         <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-10">
           <div className="grid grid-cols-1 gap-8 sm:grid-cols-3 lg:grid-cols-4">
             <div>
-              <p className="text-sm font-medium text-foreground">Dòng áo đặt theo nhóm</p>
+              <p className="text-sm font-medium text-foreground">Ba dòng áo FaxTech</p>
               <ul className="mt-3 space-y-2.5 text-xs text-muted-foreground">
-                <li>Áo thun in hình lớp & CLB</li>
-                <li>Bộ thi đấu bóng đá sân cỏ & futsal</li>
-                <li>Áo thi đấu bóng chuyền tay ngắn & sát nách</li>
+                <li>Áo in hình của bạn</li>
+                <li>Áo đá bóng</li>
+                <li>Áo bóng chuyền</li>
               </ul>
             </div>
 
@@ -385,16 +387,16 @@ function Frame({ children }: { children: React.ReactNode }) {
               <p className="text-sm font-medium text-foreground">Khám phá & Thiết kế</p>
               <ul className="mt-3 space-y-2.5 text-xs text-muted-foreground">
                 <li>
-                  <Link href="/" className="hover:text-foreground">
-                    Tạo sản phẩm mới
+                  <Link href="/studio" className="hover:text-foreground">
+                    Bắt đầu thiết kế với AI
                   </Link>
                 </li>
                 <li>
                   <Link href="/gallery" className="hover:text-foreground">
-                    Thư viện 18 mẫu có sẵn
+                    Thư viện mẫu in hình
                   </Link>
                 </li>
-                <li>Thiết kế cùng AI hoặc Designer thật</li>
+                <li>Nhờ designer chỉnh sau khi xem mẫu AI</li>
               </ul>
             </div>
 

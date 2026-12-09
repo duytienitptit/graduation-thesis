@@ -13,7 +13,10 @@ export function createImageProvider(config: ConfigService): ImageProvider {
   const provider = config.get<string>('IMAGE_PROVIDER') ?? 'fake';
   if (provider === 'fake') return new FakeImageProvider();
   if (provider === 'nano-banana') {
-    return new NanoBananaProvider(config.getOrThrow<string>('GEMINI_API_KEY'));
+    return new NanoBananaProvider(
+      config.getOrThrow<string>('GEMINI_API_KEY'),
+      config.get<string>('IMAGE_MODEL') || undefined,
+    );
   }
   throw new Error(`Unknown IMAGE_PROVIDER: ${provider}`);
 }

@@ -1,35 +1,46 @@
 import { expect, test } from '@playwright/test';
 import { CUSTOMER, PASSWORD } from './test-data';
 
-// Step 11.4: a customer who does not know what to order starts from the gallery.
-test('a customer picks a gallery template, answers the steps and gets a first AI image', async ({
-  page,
-}) => {
-  await page.goto('/login');
-  await page.getByLabel('Email').fill(CUSTOMER.email);
-  await page.getByLabel('Mật khẩu').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
-  await page.waitForURL((url) => url.pathname !== '/login');
-
+test('personalizes a printed gallery sample in the studio and generates the first image', async ({ page }) => {
   await page.goto('/gallery');
-  await page.getByRole('button', { name: /Sọc dọc cổ điển/ }).click();
-  await page.getByRole('button', { name: 'Tiếp tục thiết kế' }).click();
-  await page.waitForURL(/\/design\/[0-9a-f-]+$/);
+  await page.getByRole('link', { name: /Capybara Chill Đi/ }).click();
+  await expect(page.getByRole('navigation', { name: 'Các bước đặt áo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Capybara Chill Đi' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('price-from')).toContainText('Giá từ');
 
-  // The gallery already chose the template, so the steps start at the print content.
-  await expect(page.getByRole('heading', { name: 'Nội dung in' })).toBeVisible();
+  await page.getByRole('button', { name: 'Giữa ngực', exact: true }).click();
+  await page.getByRole('button', { name: 'Trắng', exact: true }).click();
+  await expect(page.getByText('Đã đủ thông tin để tạo mẫu.')).toBeVisible();
 
-  // The team name is required: the step does not move on without it.
-  await page.getByRole('button', { name: 'Tiếp theo' }).click();
-  await expect(page.getByRole('heading', { name: 'Nội dung in' })).toBeVisible();
-  await page.getByLabel('Tên đội là gì?').fill('FC E2E');
+  await page.getByRole('button', { name: 'Đăng nhập để tạo mẫu' }).click();
+  const login = page.getByRole('group', { name: 'Đăng nhập để tạo mẫu' });
+  await login.getByLabel('Email').fill(CUSTOMER.email);
+  await login.getByLabel('Mật khẩu').fill(PASSWORD);
+  await login.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
 
-  // The template filled the logo and shirt details, so the customer can keep them and go on.
-  const next = page.getByRole('button', { name: 'Tiếp theo' });
-  const send = page.getByRole('button', { name: 'Gửi và tạo ảnh' });
-  while (!(await send.isVisible())) await next.click();
-  await expect(page.getByRole('heading', { name: 'Màu' })).toHaveCount(0);
-  await send.click();
-
+  await page.getByRole('button', { name: 'Tạo mẫu đầu tiên' }).click();
+  await expect(page).toHaveURL(/\/design\/[0-9a-f-]+\?buoc=1$/);
   await expect(page.getByAltText('Ảnh áo đang xem')).toBeVisible();
+
+  // The browser's back button returns to the questions, answered, and forward to the studio.
+  await page.goBack();
+  await expect(page).toHaveURL(/\?buoc=cau-hoi$/);
+  await expect(page.getByText('Đây là câu trả lời của thiết kế này.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Capybara Chill Đi' })).toHaveAttribute('aria-pressed', 'true');
+  await page.goForward();
+  await expect(page.getByAltText('Ảnh áo đang xem')).toBeVisible();
+
+  // So does the studio's own back button; "Quay lại thiết kế" comes back without a new design.
+  await page.getByRole('button', { name: 'Quay lại câu hỏi' }).click();
+  await expect(page).toHaveURL(/\?buoc=cau-hoi$/);
+  await page.getByRole('button', { name: 'Quay lại thiết kế' }).click();
+  await expect(page).toHaveURL(/\?buoc=1$/);
+  await expect(page.getByAltText('Ảnh áo đang xem')).toBeVisible();
+
+  // "CHILL ĐI" is drawn by the AI: the note says it can be wrong, and "Vẽ lại chữ" makes
+  // a new version that redraws only the text.
+  await expect(page.getByTestId('ai-text-note')).toContainText('AI có thể vẽ sai chữ hoặc dấu.');
+  await page.getByTestId('redraw-text').click();
+  await expect(page.getByRole('button', { name: 'Xem phiên bản 2' })).toBeVisible();
+  await expect(page.getByText('Vẽ lại chữ', { exact: true }).last()).toBeVisible();
 });

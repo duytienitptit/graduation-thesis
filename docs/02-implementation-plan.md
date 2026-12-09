@@ -395,3 +395,165 @@ Implemented custom percentage/fixed codes, optional expiry/minimum order, usage 
 ### Internal order references and production pagination (2026-12-06)
 
 Implemented database-assigned immutable `FAX-YYYYMMDD-NNNN` references using Vietnam dates and transactional daily counters. Backfilled 13 local existing orders with all original fields preserved. Workshop rows now show code, quantity, status and update time, with details behind Xem đơn. Server-side filtering, numbered pages and 20 orders per production page are implemented. 127 related API tests passed in an isolated QA database; API build and web TypeScript passed. See `12-internal-order-codes.md`.
+
+## Phase 12. Text editor on the shirt (2026-12-08)
+
+Approved by the owner on 2026-12-08, modelled on the RushOrderTees studio (`exports/rushordertees-design-flow/`):
+
+- The customer adds text after the AI makes the shirt, on top of the AI front image. For jerseys the AI no longer draws chest text; the "Chữ giữa ngực" field in step 1 goes away. Printed shirts keep the AI-drawn text inside the artwork. Crest lettering still comes only from words in quotes in the logo brief.
+- The browser draws the text and sends the composite image to the API as a new design version: source `TEXT`, parent = the AI image without text, and the text layers (text, font, colour, size, position, rotation, outline, arc, letter spacing, order) stored with it, so the workshop prints exactly what the customer saw. The API checks the image type and size and re-encodes it.
+- An AI edit of a text version edits its parent, and the customer's text layers are put back on the new image.
+- The full RushOrderTees set: several text boxes, drag, resize, rotate, about 10 fonts with Vietnamese accents, palette and custom colour, align, duplicate, delete, layer order, outline, arc, letter spacing, undo, redo and start over.
+- Back name and number stay as they are (AI, with the roster); a back-side text editor is later.
+
+Steps:
+
+- ✅ 12.1 Crest from the brief draws a picture only, with lettering only from quoted words (done 2026-12-08, before this phase was planned).
+- ✅ 12.2 Remove jersey chest text from step 1.
+
+  Done 2026-12-08.
+  - The owner kept "Chữ in kèm hình" for printed shirts, because that text is part of the artwork (38 of 50 printed templates). Only football and volleyball lose "Chữ giữa ngực"; the text editor will serve all three shirt types.
+  - The studio never sends `text_content` for a jersey, and an old jersey draft drops it when reopened. The API and prompt builder are unchanged, so old sessions and the API question sets still work.
+  - The "Chữ và logo" section is now "Logo", with a line saying chest text comes after the shirt is made.
+  - 613 API tests and the 4 Playwright tests pass; the studio was checked in a browser.
+- ✅ 12.3 API: migration (`TEXT` source, `textLayers`), route to save a text version, layer validation, AI edits on the parent; tests.
+
+  Done 2026-12-08.
+  - Migration `20261208090000_text_layers`: `DesignVersionSource.TEXT` and `DesignVersion.textLayers` (JSON).
+  - `POST /design/sessions/:id/text-versions` takes `baseVersionId`, `fileId` and `layers`. The browser uploads the composite through the usual upload link (purpose `REFERENCE`); the API checks that it belongs to the customer, decodes it with `sharp` (now an API dependency), requires the same width and height as the AI image, re-encodes it as PNG and saves the copy. A text version's parent is always an AI image, also when the editor started from an older text version.
+  - Layers (`text-layers.ts`): id, text (up to 200 characters, line breaks allowed), one of 12 font ids, hex colour, centre x and y and font size as shares of the image, rotation, align, arc, letter spacing and an optional outline. Unknown keys are dropped; repeated ids are refused.
+  - An AI edit of a text version edits its AI image, so the text is never redrawn by the AI. The workspace lists text versions with their layers, and a designer request may start from one.
+  - Only while the main image is not chosen; after that 409.
+  - 7 new tests; 620 API tests pass and the API builds.
+- ✅ 12.4 Web: editor core on the front image (boxes, drag, resize, rotate, fonts, colour, size, align, duplicate, delete, order, undo/redo/start over).
+  - `apps/web/src/components/text-editor/` holds the editor and the 12 fonts (`next/font/google`, Vietnamese subset, loaded only when used). `apps/web/src/lib/text-layers.ts` holds the layer type, the one Canvas 2D renderer, hit testing and the undo history; 12.6 exports with the same renderer, so what the customer sees is what is saved.
+  - Positions and sizes are fractions of the image, so they stay right at any screen size. Dragging snaps to the shirt's centre line; rotating snaps to 0°, ±90° and 180°. One drag, resize or rotate is one undo step.
+  - Keyboard: arrows nudge (Shift for bigger steps), Delete removes, Esc deselects, Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y undo and redo, Ctrl+D duplicates.
+  - The studio opens it from "Chữ trên áo" (`data-testid="open-text-editor"`, editor `data-testid="text-editor"`). "Xong" keeps the layers as a draft shown over the image; the draft is lost on reload until 12.6 saves it.
+- ✅ 12.5 Web: text styling (outline, arc, letter spacing).
+  - All three are drawn by the same renderer in `apps/web/src/lib/text-layers.ts`, so the preview and the 12.6 export match. `layerBox` lays every layer out once (whole lines, or one letter at a time when spaced or curved) and the drawing, hit test and selection frame all use it.
+  - Letter spacing places each letter by measuring the text before it, which keeps the font's kerning; letters are split with `Intl.Segmenter`, so a Vietnamese letter keeps its marks. Without spacing or curve a line is drawn whole, so script fonts stay joined.
+  - Arc: the widest line spans `arc` degrees of a circle; positive bows the middle up (∩), negative bows it down (∪); several lines share the circle's centre. The box is recentred on x and y, so curving does not move the text.
+  - Outline: drawn under the fill at twice the width, so it grows outward. Choosing an outline colour turns it on (default width 0.06 of the font size); "Không có viền" turns it off.
+  - Also fixed: a drag or resize now stops when the mouse button is no longer held (a lost pointer capture used to keep resizing on hover), and the layer order buttons have shorter labels so they fit a narrow inspector.
+- ✅ 12.6 Save and reuse: export the composite, save it as the front, reapply layers after an AI edit, views from it.
+
+  Done 2026-12-08. The owner chose all four options below.
+  - "Xong" saves straight away as a new `TEXT` version and shows it; there are no unsaved drafts any more. "Xong" with no change saves nothing; removing all text goes back to the AI image. Saving costs no image credit.
+  - The browser draws only the text, on a transparent canvas the size of the AI image (`renderTextLayer` in `text-editor.tsx`, the same renderer as the editor, after loading each font with the letters it needs). It reads only the AI image's size, so storage needs no CORS. The API composites the layer over the stored AI image and refuses an opaque upload. The 12.3 route changed from a full composite to this text layer.
+  - An AI edit of a text version records it in the new column `AiJob.textVersionId` (migration `20261208120000_edit_text_version`). The workspace gives the new AI image `pendingTextLayers` until a text version sits on it; the studio then draws and saves the same text automatically ("Đang đặt lại chữ của bạn lên ảnh mới…") and shows that version. AI edits and "Tôi ưng ảnh này" wait while this runs.
+  - Choosing a text version makes it the approved front; the back and close-up are drawn from its AI image, so the AI does not copy or misdraw the text.
+  - Version labels show the text ("Thêm chữ “XE TĂNG FC”").
+  - 621 API tests and the 4 Playwright tests pass. Saving, reopening and reloading were checked in a browser. The put-back after an AI edit has API tests but was not run in the browser, because the dev API uses the paid image provider; 12.7's Playwright flow covers it with the fake provider.
+- ✅ 12.7 Workshop and admin show the text spec; Playwright flow; docs.
+
+  Done 2026-12-08.
+  - The locked product format (`handover`, so `GET /design/locked-products/:id` and the order detail too) gives each view `textLayers` and `baseImageUrl` (the shirt without the text) when its version is `TEXT`, and `null` otherwise.
+  - The order desk (admin and production) shows "Chữ khách tự thêm ở mặt trước" under the locked images (`components/text-spec.tsx`): each box's text, Google Fonts name and weight, colour hex and ink name, size and centre as shares of the front image, and rotation, curve, spacing, outline and line alignment when used, plus a link to the image without text. The design line says "AI tạo, khách tự thêm chữ". Font names and weights live in `FONT_SPECS` (`lib/text-layers.ts`), which the editor's font list now uses as well.
+  - Playwright `e2e/text-editor.spec.ts`: the customer adds text with a font and colour, saves it, edits with AI and sees the text come back on the new image, chooses it, approves the views, locks, and the locked product carries the text. Shared e2e helpers moved to `e2e/helpers.ts`.
+  - An API test locks a text version and checks the handover. Docs 03 (locked product format) and 04 (customer steps, handover) describe the text.
+  - The order desk itself is not in Playwright, because an order needs a verified deposit; the text spec was checked by rendering it with sample layers.
+
+**Phase 12 is done.**
+
+**Done when:** a customer can put their own text on the AI shirt, pick font, colour, size and position, approve the 3 views with that text, and the workshop sees the same text spec.
+
+## Phase 13. Owner feedback on the studio (2026-12-08)
+
+The owner tried the studio after phase 12 and asked for 7 changes. Decisions taken with the owner on 2026-12-08:
+
+1. The template cards show "Thiết kế từ mẫu này" on hover.
+2. When the customer's edit request is about their own text (for example "cách điệu hơn cho từ Su"), the AI redraws it: the edit runs on the image with the text, and the result is an AI image without text boxes. The owner chose this over keeping the boxes, knowing the AI may misdraw Vietnamese marks and the workshop then gets no text spec for that image. How a request counts as "about the text" is settled in 13.2.
+3. "Tôi ưng ảnh này" becomes "Tôi chọn mẫu này" and is the main button.
+4. Only the 3 required views: the "Thêm góc khác" form goes from the UI. The API keeps its route for now.
+5. Every step has a back button, and the browser's back button goes to the previous step too, back to the question set: going back from the studio to the questions starts a new draft with the same answers, as "Làm lại từ mẫu này" does.
+6. After the 3 views, the customer can add or change text on the front and the back. Each of those views gets its own text boxes, and the workshop sees the spec of both.
+7. Locking the product opens a separate deposit page, `/design/<id>/dat-coc`, instead of adding the order form under the review.
+
+Steps:
+
+- ✅ 13.1 Quick UI fixes: points 1, 3 and 4.
+  - Each gallery card shows a "Thiết kế từ mẫu này" pill on hover or keyboard focus, and always on touch screens.
+  - The studio's main button reads "Tôi chọn mẫu này" and is the one filled button in the panel; "Sửa bằng AI" became an outline button. The confirm button reads "Chọn mẫu này".
+  - The "Thêm góc khác" form is gone from the views step. The API route for extra views stays, and extra views made earlier still show.
+- ✅ 13.2 AI edits that are about the customer's text redraw it (point 2).
+  - Owner's choices: the studio guesses and the customer can change the guess; an edit that keeps the text shows as one version.
+  - `POST /design/sessions/:id/edits` takes an optional `redrawText`. With it, the edit runs on the text version itself and `buildEditPrompt` lists the customer's texts with their spelling; the result is an AI version with no text boxes. Without it, nothing changes from 12.6.
+  - The studio shows the box "AI vẽ lại cả chữ của bạn" under the request when the image has the customer's text. `editIsAboutText` (`apps/web/src/lib/text-layers.ts`) ticks it when the request names a text box's words, ignoring accents and case, or says chữ, font, phông or text. A note under the box says what will happen.
+  - The workspace gives each AI version `textKeptFrom`; the studio hides that in-between image once its text is back, and labels the text version with the edit request.
+- ✅ 13.3 Text on the front and the back after the 3 views (point 6): API, data, studio, workshop.
+  - Owner's choices: reuse text versions, with no database change; the text button shows as soon as the view has an image, and "Xong" saves the text and approves the view.
+  - `POST /design/sessions/:id/views/:viewId/text` saves the text on the view's AI image (`DesignImagesService.textVersion`, shared with the studio) and approves the view; no layers takes the text off. Front and back only.
+  - The workspace gives each view `textLayers` and `baseImageUrl`. The views step has a "Thêm chữ" / "Sửa chữ" button on the front and back, opening the same editor with the side as its title.
+  - The order desk names the side in each text spec, so the workshop sees the front and back text apart.
+- ✅ 13.4 Deposit page after locking (point 7).
+  - Owner's choices: the step bar has 4 steps (Thiết kế, Số lượng và size, Duyệt và chốt, Đặt cọc), and the deposit page carries a small summary of the locked design.
+  - `/design/[id]/dat-coc` shows the step bar at step 4, the order and deposit form (`OrderPanel`, unchanged), and a summary with the 3 views, shirt, size and quantity, price and "Xem lại thiết kế". A design that is not locked goes back to `/design/<id>`.
+  - "Chốt sản phẩm" opens the deposit page. A locked design opened again shows the review, read-only, with "Đặt cọc" or, once the order is sent, "Xem đơn hàng".
+  - `/design/<id>?buoc=1..3` opens a step the design has reached, so the deposit page's step bar can go back. MoMo now returns the customer to the deposit page.
+  - On phones the step bar shows only the current step's label.
+- ✅ 13.5 Back buttons and browser back through every step, back to the questions (point 5).
+  - Owner's choices: going back shows the questions filled with the design's answers, and a new design is made only when the customer creates from them (not at once, so back and forward leave no empty drafts); no confirmation.
+  - Each step of `/design/<id>` is in the URL: `?buoc=1` to `?buoc=3`, and `?buoc=cau-hoi` for the questions. Moving on pushes a history entry, so the browser's back and forward move between steps. A URL without a step, or with one not reached, is replaced by the furthest step reached.
+  - After "Tạo mẫu đầu tiên", the questions (`?buoc=cau-hoi`) take the place of the question page in the history and the studio opens on top (a one-time `moi=1` marker does this), so back from the studio shows the answered questions. They carry a note that answering again makes a new design, and "Quay lại thiết kế".
+  - Back buttons: "Quay lại câu hỏi" on the studio and views step, "Quay lại: Thiết kế", "Quay lại: Số lượng và size", and "Quay lại: Duyệt và chốt" on the deposit page. "Làm lại từ mẫu này" on later steps also opens the answered questions now, instead of making a draft at once.
+
+Phase 13 is done.
+
+## Phase 14. The AI draws all text (2026-12-08)
+
+The owner saw that text from the editor looks pasted on: its flat colour has none of the fabric's light, shade or texture, while the AI draws text as printed ink. Decisions taken with the owner on 2026-12-08:
+
+1. The customer's own text editor goes, with everything built for it in phase 12 and in 13.2 and 13.3: the editor, the "Thêm chữ" buttons on the studio and the views, the redraw checkbox, the text spec for the workshop, the text-versions and view-text routes, and the data. Text on the shirt comes from the answers and from AI edits only.
+2. The data goes too: the `TEXT` version source, `DesignVersion.textLayers` and `AiJob.textVersionId`, with a migration. Designs and orders that already used customer text keep their images but lose the text spec.
+3. Every image that the AI draws text on carries the note "AI có thể vẽ sai chữ hoặc dấu. Nếu chưa đúng, bạn có thể tạo lại hoặc nhờ designer sửa." In the studio, a "Vẽ lại chữ" button sends an AI edit that names the exact texts from the answers (1 credit). The views keep their "Tạo lại".
+
+Also fixed on 2026-12-08: the spelling line of every printed text put " / " between words, and the AI once printed it on the back as "Duy/Tiến". Words are now listed as `"Duy" = D, u, y; "Tiến" = T, i, ế, n`, with a line saying no mark goes between words.
+
+Steps:
+
+- ✅ 14.1 Remove the editor from the web: studio, views, workshop text spec, and the Playwright text test.
+  - Gone from `apps/web`: `components/text-editor/`, `components/text-spec.tsx`, `lib/text-layers.ts`, the "Chữ trên áo" panel and redraw checkbox in the studio, the text carry after an AI edit, the "Thêm chữ" buttons on the views, the order desk's text spec, and the text fields of the web API types. `e2e/text-editor.spec.ts` is gone. The API still has its text routes until 14.2.
+- ✅ 14.2 Remove the API side and the data: routes, services, tests, and a migration (text versions become plain AI versions, keeping their images).
+  - Gone from `apps/api`: `design/text-layers.ts`, `design/text-versions.spec.ts`, the routes `POST /design/sessions/:id/text-versions` and `POST /design/sessions/:id/views/:viewId/text`, `redrawText` on edits, the text compositing in `DesignImagesService`, `DesignViewsService.saveText`, the text fields of the workspace and the handover, and the `sharp` dependency. Back and close-up views are drawn from the front version again. `buildEditPrompt` takes only the request; the word-by-word spelling for printed text (with no slash between words) stays.
+  - Migration `20261208150000_remove_customer_text` turns `TEXT` versions into `AI` versions, keeping their images, then drops `TEXT` from `DesignVersionSource`, `DesignVersion.textLayers` and `AiJob.textVersionId`. The two earlier text migrations stay, since they are applied in the dev database.
+  - `docs/03-team-integration.md` no longer documents the text routes or fields. API tests: 614 pass (626 before, less the text-version tests and the redraw prompt test). Playwright: 4 pass.
+- ✅ 14.3 The AI note and the "Vẽ lại chữ" button.
+  - API: `POST /design/sessions/:id/text-redraws` with `versionId` queues an AI edit (1 credit) from `buildRedrawTextPrompt`: the front texts of the answers with their word-by-word spelling, "fix only the printed text", and the rest kept. Its version shows "Vẽ lại chữ" in the version list. The workspace adds `printedTexts` (front and back) and each view's `source`.
+  - Web: `components/ai-text-note.tsx` shows the note under the studio image when the front has text, with the "Vẽ lại chữ" button and "1 lượt"; on the views step it shows under a READY AI front or back that has text. "Tạo lại" on the views is unchanged.
+  - Tests: prompt tests for the redraw prompt and `printedTexts`, an API flow test (new version, 1 credit, 400 and 403), and the Playwright template flow now checks the note and runs "Vẽ lại chữ" with the fake provider. API tests: 618 pass; Playwright: 4 pass.
+
+Also removed on 2026-12-08, at the owner's request: the template search in the studio's "Mẫu áo" step and the RAG behind it (`design/studio-knowledge.ts`: word ranking of the team templates plus a Gemini text call, the public route `GET /design/kits/:type/search`, `searchKits` on the web and `STUDIO_TEXT_MODEL` in `.env.example`). The step shows all templates of the shirt type, as before. The RAG plan of 2026-12-07 (embeddings, hybrid search, grounded Q&A) is dropped.
+
+Phase 14 is done.
+
+## Phase 15. Team kit colour, view fixes and the team list (2026-12-08)
+
+Owner feedback of 2026-12-08, with the choices taken together:
+
+1. Football and volleyball kits have no "Màu áo" step at all, whatever way the customer picks the design (template, description or reference image). The colours come from the design. The draft keeps a catalog colour id for pricing, named "Theo thiết kế", so every screen that prints the colour says so.
+2. "Tạo lại" on a view opens "Góc này cần sửa gì?". The note is optional: with a note the AI edits that view's current image as asked; empty, the view is drawn again from the front as now. 1 credit either way.
+3. Step 2 of a team kit asks "Bạn đặt bao nhiêu áo?" first. One shirt: only its size, with the name and number from the design. Two or more: the table of names, numbers and sizes.
+4. In the team table, name and number may stay empty: no red "Thiếu tên". On continue, rows without a name or number get one question, "Có N áo chưa có tên hoặc số. Bạn chắc chắn chưa?", with "Đúng, tiếp tục" and "Quay lại điền". Size stays required.
+
+Steps:
+
+- ✅ 15.1 No colour step for team kits (web and API).
+  - API: `POST /design/kits` for a football or volleyball shirt without `colourId` always makes a draft with `colourFromDesign: true` and the catalog's first colour named "Theo thiết kế" (`DESIGN_COLOUR`), template or not. A printed shirt still needs a colour.
+  - Web: the "Màu áo" section is gone for team kits whatever the "Mẫu áo" choice; the side card says "Màu theo mẫu đã chọn", "Màu theo mô tả của bạn" or "Màu theo ảnh áo mẫu". The design header, review and deposit pages say "Theo thiết kế". Also removed the stale Logo hint about adding text with a font after the design.
+  - API tests: 619 pass. Playwright: 4 pass.
+- ✅ 15.2 "Tạo lại" on a view with an optional note (API and web).
+  - API: `POST /design/sessions/:id/views/:viewId/regenerate` takes an optional `note`. With it, a `VIEW` job edits the view's current image (`buildViewEditPrompt`: the change, the back's texts from the answers with their spelling unless a designer described the back, and the rest kept). Without it, the view is drawn from the front as before.
+  - Web: "Tạo lại" opens "Góc này cần sửa gì?" under the view, with the hint that it is optional and costs 1 credit. The button reads "Sửa góc này" with a note and "Vẽ lại góc này" without. Opening it closes the designer box, and the other way round.
+  - Tests: prompt tests, an API test (the note edits the view's own image, 1 credit, 400 over 1000 characters), and the Playwright view-redo test now fixes the close-up with a note. API tests: 622 pass. Playwright: 4 pass.
+- ✅ 15.3 Team list: quantity first, one shirt picks only a size.
+  - Web (`components/studio/order-list-step.tsx`): step 2 of a team kit shows only "Bạn đặt bao nhiêu áo?" and "Tiếp tục" at first. One shirt shows a single "Size áo" choice and "In theo thiết kế: tên …, số …"; the row saved is the design's `sample_name`, `sample_number` and `name_lines` with that size. Two or more show the table as before; "Đổi số áo" changes the count, and deleting or adding rows keeps it in step.
+  - API: a team row may have an empty name (`roster.ts`), since one shirt without a printed name has none. The number rule is unchanged until 15.4.
+  - Tests: an API roster test for a row without a name, and a new Playwright test (`e2e/team-list.spec.ts`) for a football kit: count first, one shirt with its size and the design's name and number, three shirts as a table, back to one, saved. API tests: 623 pass. Playwright: 5 pass.
+- ✅ 15.4 Team list: empty name or number asks for confirmation (API and web).
+  - Web (`components/studio/order-list-step.tsx`): the team table no longer shows "Thiếu tên" or an error for an empty number. On "Tiếp tục: Duyệt và chốt", rows without a name, or without a number when the design prints numbers, open one dialog, "Có N áo chưa có tên hoặc số. Bạn chắc chắn chưa?", which names the rows ("Dòng 2, 3" or "Tất cả các dòng"). "Đúng, tiếp tục" saves and goes on; "Quay lại điền" closes it. Size is still required, a filled number must be 0–999 and a long printed name still needs "Chọn số dòng". A printed shirt and a single team shirt never ask.
+  - API (`roster.ts`): a team row may have an empty number when numbers are printed; a filled number must still be 1 to 3 digits.
+  - Tests: the API roster tests refuse a 4-digit and a non-digit number, and take rows without a name or number. A new Playwright test fills 3 sizes only, sees N = 3, goes back, names one row, sees N = 2 and goes on to `?buoc=3`. API tests: 624 pass. Playwright: 6 pass.
+
+Phase 15 is done.
+

@@ -18,9 +18,9 @@ const display = Anton({
 });
 
 export const metadata: Metadata = {
-  title: 'FaxTech · Đồng phục & Áo đấu theo nhóm',
+  title: 'FaxTech · Thiết kế áo theo yêu cầu',
   description:
-    'Áo lớp, áo đá bóng và áo bóng chuyền đặt theo nhóm — thiết kế cùng AI hoặc Designer thật, duyệt đủ 3 góc trước khi in.',
+    'Thiết kế áo in hình, áo đá bóng và áo bóng chuyền cùng FaxTech. Xem và duyệt mẫu trước khi đặt.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

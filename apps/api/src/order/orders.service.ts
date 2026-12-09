@@ -304,6 +304,8 @@ export class OrdersService {
   /** Size, quantity and price may change by phone; shirt, colour and material stay as designed. */
   private async adjusted(order: Order, body: OrderActionDto): Promise<OrderSnapshot> {
     const snapshot = order.snapshot as unknown as OrderSnapshot;
+    if (snapshot.members && ((body.quantity !== undefined && body.quantity !== snapshot.quantity) ||
+      (body.size !== undefined && body.size !== snapshot.size))) throw new BadRequestException('Size and quantity must match the approved roster');
     if (body.size !== undefined && body.size !== snapshot.size) {
       const product = await this.catalog.getProduct(snapshot.product.id);
       if (!product?.sizes.some((size) => size.id === body.size)) {
@@ -324,7 +326,7 @@ export class OrdersService {
     const quote = snapshot.quote && {
       ...snapshot.quote,
       quantity,
-      total: snapshot.quote.unitPrice * quantity,
+      total: quantity === snapshot.quantity ? snapshot.quote.total : snapshot.quote.unitPrice * quantity,
     };
     return { ...snapshot, size: body.size ?? snapshot.size, quantity, quote };
   }

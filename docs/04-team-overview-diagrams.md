@@ -58,7 +58,8 @@ flowchart TD
 Giải thích:
 - **Bộ câu hỏi** hỏi trước những gì ảnh hưởng đến hình (phong cách, màu, chữ, logo...), để khách không phải tạo nhiều ảnh mới ra đúng ý.
 - Khách **phải có ít nhất một ảnh AI** rồi mới nhờ designer được. Từ ảnh thứ hai, mỗi lần sửa đều có hai nút: "Sửa bằng AI" và "Cần designer hỗ trợ".
-- Mỗi sản phẩm **bắt buộc có 3 góc**: mặt trước, mặt sau, ảnh cận logo (áo không có logo thì cận hình in). Khách có thể thêm tối đa 2 góc nữa.
+- Mỗi sản phẩm **bắt buộc có 3 góc**: mặt trước, mặt sau, ảnh cận logo (áo không có logo thì cận hình in).
+- **Chữ trên áo** do AI vẽ, theo câu trả lời của khách và các yêu cầu sửa. Trình thêm chữ của phase 12 đã bỏ (phase 14): chữ phẳng dán lên ảnh trông như miếng dán, không có sáng tối và vân vải như mực in AI vẽ. AI có thể vẽ sai chữ hoặc dấu; khách tạo lại hoặc nhờ designer sửa.
 - Giới hạn **20 ảnh mỗi ngày mỗi tài khoản**, tính lại lúc 0:00 giờ Việt Nam. Ảnh tạo lỗi không bị tính.
 
 ## 3. Hệ thống gồm những gì
@@ -164,7 +165,7 @@ stateDiagram-v2
 - `ANSWERED` là lúc khách sửa ảnh bằng AI.
 - Trong lúc chờ hoặc làm với designer (`DESIGNER`), khách không sửa bằng AI được, để không có hai hướng chạy song song.
 - Nhờ designer làm lại **một góc** ở bước `VIEWS` không đổi trạng thái phiên: các góc khác vẫn duyệt được, chỉ chưa chốt được cho đến khi designer xong góc đó.
-- Sau khi chốt (`LOCKED`), ảnh không sửa được nữa. Muốn đổi thì bắt đầu phiên mới.
+- Sau khi chốt (`LOCKED`), ảnh không sửa được nữa. Muốn đổi thì bắt đầu phiên mới. Chốt xong, khách sang trang đặt cọc riêng `/design/<id>/dat-coc` (bước 4 trên thanh bước: Thiết kế, Số lượng và size, Duyệt và chốt, Đặt cọc).
 
 ## 7. Các mốc thời gian tự động
 

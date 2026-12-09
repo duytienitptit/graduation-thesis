@@ -20,7 +20,7 @@ import { TaskDispatchService } from '../task/task-dispatch.service.js';
 import { lockSession, OPEN_TASK_STATUSES, TasksService } from '../task/tasks.service.js';
 import { Answers, uploadedFileIds } from './answers.js';
 import { DesignSessionService, SpecSnapshot } from './design-session.service.js';
-import { buildBackPrompt, buildCloseUpPrompt, buildExtraViewPrompt } from './prompt-builder.js';
+import { buildBackPrompt, buildCloseUpPrompt, buildExtraViewPrompt, buildViewEditPrompt, viewTexts } from './prompt-builder.js';
 import { QUESTION_SETS } from './question-sets.js';
 
 const GENERATED_VIEWS = ['BACK', 'CLOSE_UP'] as const;
@@ -148,10 +148,29 @@ export class DesignViewsService {
   }
 
   /** Makes a new image for one unapproved view. Approved views are never touched. */
-  async regenerate(customer: AuthUser, sessionId: string, viewId: string) {
+  /**
+   * "Tạo lại". With the customer's note, the AI edits the view's current image as asked;
+   * without one, the view is drawn again from the front. 1 credit either way.
+   */
+  async regenerate(customer: AuthUser, sessionId: string, viewId: string, note = '') {
     const { session, view } = await this.viewForChange(customer, sessionId, viewId);
     if (view.status !== 'READY') throw new ConflictException('Only a view waiting for approval');
-    return this.startJob(customer, session, view);
+    const request = note.trim();
+    if (!request || !view.versionId) return this.startJob(customer, session, view);
+
+    // A back the designer described has no texts from the answers to hold it to.
+    const front = await this.prisma.productView.findFirstOrThrow({ where: { sessionId, type: 'FRONT' } });
+    const designerBack = view.type === 'BACK' && (await this.designerBack(sessionId, front.versionId!));
+    return this.jobs.enqueue({
+      sessionId,
+      customerId: customer.id,
+      kind: 'VIEW',
+      viewId: view.id,
+      parentVersionId: view.versionId,
+      prompt: buildViewEditPrompt(request, designerBack ? [] : viewTexts(view.type, session.answers as Answers)),
+      referenceFileIds: [],
+      editRequest: request,
+    });
   }
 
   async approve(customer: AuthUser, sessionId: string, viewId: string) {
@@ -214,6 +233,9 @@ export class DesignViewsService {
       });
       if (withDesigner) throw new ConflictException({ code: 'view-with-designer' });
 
+      const current = await tx.designSession.findUniqueOrThrow({ where: { id: sessionId } });
+      const order = (current.specSnapshot as unknown as SpecSnapshot).kitOrder;
+      if (order && !order.ready) throw new ConflictException('Incomplete team roster');
       const approved = await tx.productView.count({
         where: { sessionId, type: { in: [...REQUIRED_VIEWS] }, status: 'APPROVED' },
       });

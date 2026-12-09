@@ -1,26 +1,24 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
+import { AiTextNote } from '@/components/ai-text-note';
 import { ErrorNote } from '@/components/error-note';
 import { TaskChatPanel } from '@/components/task-chat';
 import { TaskWaiting } from '@/components/task-waiting';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input, Textarea } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/input';
 import {
-  addExtraView,
   ApiError,
   approveView,
   createViewTask,
   generateView,
   isOpenTask,
-  lockProduct,
   ProductView,
   regenerateView,
   Workspace,
 } from '@/lib/api';
 
-const MAX_EXTRA_VIEWS = 2;
 
 interface Props {
   sessionId: string;
@@ -48,13 +46,15 @@ export function ProductViews({
   hasLogo,
   logoPosition,
   reload,
-}: Props & { reload: () => Promise<void> }) {
+  onContinue,
+}: Props & { reload: () => Promise<void>; onContinue?: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [extra, setExtra] = useState('');
-  const [confirmingLock, setConfirmingLock] = useState(false);
   const [askingFor, setAskingFor] = useState<string | null>(null);
   const [requirement, setRequirement] = useState('');
+  // The view whose "Tạo lại" box is open, and what the customer wants changed.
+  const [redoFor, setRedoFor] = useState<string | null>(null);
+  const [note, setNote] = useState('');
 
   const { usage, status } = workspace;
   const locked = status === 'LOCKED';
@@ -62,7 +62,6 @@ export function ProductViews({
   const views = locked
     ? workspace.views.filter((view) => view.status === 'APPROVED')
     : workspace.views;
-  const extras = views.filter((view) => view.type === 'EXTRA');
   const required = views.filter((view) => view.type !== 'EXTRA');
   const allApproved = required.length === 3 && required.every((view) => view.status === 'APPROVED');
   const working = views.some(
@@ -70,6 +69,11 @@ export function ProductViews({
   );
   const noCredits = usage.remaining === 0;
   const withDesigner = views.filter((view) => isOpenTask(view.task));
+  // Only the front and back carry the answers' texts.
+  const hasText = (view: ProductView) =>
+    view.type === 'FRONT'
+      ? workspace.printedTexts.front.length > 0
+      : view.type === 'BACK' && workspace.printedTexts.back.length > 0;
 
   async function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -93,6 +97,14 @@ export function ProductViews({
     }
   }
 
+  async function submitRedo(event: FormEvent, viewId: string) {
+    event.preventDefault();
+    if (await run(() => regenerateView(sessionId, viewId, note))) {
+      setRedoFor(null);
+      setNote('');
+    }
+  }
+
   async function submitViewTask(event: FormEvent, viewId: string) {
     event.preventDefault();
     if (!requirement.trim()) return;
@@ -100,11 +112,6 @@ export function ProductViews({
       setAskingFor(null);
       setRequirement('');
     }
-  }
-
-  async function submitExtra(event: FormEvent) {
-    event.preventDefault();
-    if (extra.trim() && (await run(() => addExtraView(sessionId, extra)))) setExtra('');
   }
 
   return (
@@ -174,6 +181,9 @@ export function ProductViews({
                 {view.status === 'APPROVED' && <Badge tone="success">Đã duyệt</Badge>}
               </div>
 
+              {!locked && view.status === 'READY' && view.source === 'AI' && hasText(view) && (
+                <AiTextNote className="mt-1.5" />
+              )}
               {failed && !designerOpen && (
                 <p role="alert" className="mt-1.5 text-xs font-medium text-destructive">
                   Không tạo được ảnh. Lượt này không bị tính.
@@ -196,14 +206,20 @@ export function ProductViews({
                       >
                         Duyệt
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={busy || noCredits}
-                        onClick={() => void run(() => regenerateView(sessionId, view.id))}
-                      >
-                        Tạo lại
-                      </Button>
+                      {redoFor !== view.id && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy || noCredits}
+                          onClick={() => {
+                            setRedoFor(view.id);
+                            setNote('');
+                            setAskingFor(null);
+                          }}
+                        >
+                          Tạo lại
+                        </Button>
+                      )}
                     </>
                   )}
                   {view.status === 'PENDING' && (
@@ -223,12 +239,46 @@ export function ProductViews({
                       onClick={() => {
                         setAskingFor(view.id);
                         setRequirement('');
+                        setRedoFor(null);
                       }}
                     >
                       Nhờ designer
                     </Button>
                   )}
                 </div>
+              )}
+
+              {!locked && redoFor === view.id && view.status === 'READY' && !generating && !designerOpen && (
+                <form
+                  onSubmit={(event) => void submitRedo(event, view.id)}
+                  className="mt-3 rounded-md border border-border bg-surface-subtle p-3.5"
+                  data-testid={`view-redo-${view.type}`}
+                >
+                  <label htmlFor={`view-redo-${view.id}`} className="block text-sm font-medium text-foreground">
+                    Góc này cần sửa gì?
+                  </label>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                    Không bắt buộc. Có mô tả thì AI sửa ngay trên ảnh này; để trống thì AI vẽ lại góc
+                    này từ mặt trước. Dùng 1 lượt.
+                  </p>
+                  <Textarea
+                    id={`view-redo-${view.id}`}
+                    rows={3}
+                    maxLength={1000}
+                    value={note}
+                    onChange={(event) => setNote(event.target.value)}
+                    placeholder="Ví dụ: chữ Tiến bị sai dấu, số 7 to hơn"
+                    className="mt-2.5 bg-background"
+                  />
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    <Button size="sm" type="submit" disabled={busy || noCredits}>
+                      {note.trim() ? 'Sửa góc này' : 'Vẽ lại góc này'}
+                    </Button>
+                    <Button size="sm" type="button" variant="outline" onClick={() => setRedoFor(null)}>
+                      Thôi
+                    </Button>
+                  </div>
+                </form>
               )}
 
               {!locked && askingFor === view.id && canAskDesigner && (
@@ -299,35 +349,6 @@ export function ProductViews({
 
       {!locked && (
         <>
-          {extras.length < MAX_EXTRA_VIEWS && (
-            <form onSubmit={submitExtra} className="mt-10 max-w-xl">
-              <label htmlFor="extra-view" className="block text-sm font-medium text-foreground">
-                Thêm góc khác
-                <span className="ml-2 text-xs font-normal text-muted-foreground">
-                  Không bắt buộc · Tối đa {MAX_EXTRA_VIEWS} góc · Mỗi góc dùng 1 lượt
-                </span>
-              </label>
-              <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
-                <Input
-                  id="extra-view"
-                  value={extra}
-                  maxLength={300}
-                  disabled={noCredits}
-                  onChange={(event) => setExtra(event.target.value)}
-                  placeholder="Ví dụ: cận tay áo"
-                />
-                <Button
-                  type="submit"
-                  variant="outline"
-                  className="shrink-0"
-                  disabled={busy || noCredits || !extra.trim()}
-                >
-                  Thêm góc
-                </Button>
-              </div>
-            </form>
-          )}
-
           <p className="mt-6 text-xs text-muted-foreground tabular-nums" data-testid="usage">
             {noCredits
               ? `Bạn đã dùng hết ${usage.limit} lượt hôm nay.`
@@ -335,46 +356,22 @@ export function ProductViews({
           </p>
 
           <div className="mt-8 border-t border-border pt-6">
-            {confirmingLock ? (
-              <div className="max-w-xl rounded-md border border-border bg-surface-subtle p-4 sm:p-5">
-                <p className="text-sm leading-relaxed text-foreground">
-                  Sau khi chốt, ảnh không sửa được nữa. Muốn đổi, bạn phải thiết kế lại từ đầu.
-                </p>
-                <div className="mt-3.5 flex flex-wrap gap-2">
-                  <Button
-                    size="lg"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(() => lockProduct(sessionId)).then(() => setConfirmingLock(false))
-                    }
-                  >
-                    Chốt sản phẩm
-                  </Button>
-                  <Button size="lg" variant="outline" onClick={() => setConfirmingLock(false)}>
-                    Xem lại
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <>
-                <Button
-                  size="lg"
-                  disabled={!allApproved || working || withDesigner.length > 0}
-                  onClick={() => setConfirmingLock(true)}
-                >
-                  Chốt sản phẩm
-                </Button>
-                {withDesigner.length > 0 && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Đang có designer làm một góc. Chốt được khi designer làm xong.
-                  </p>
-                )}
-                {!allApproved && (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Hãy duyệt đủ mặt trước, mặt sau và ảnh cận để chốt.
-                  </p>
-                )}
-              </>
+            <Button
+              size="lg"
+              disabled={!allApproved || working || withDesigner.length > 0 || !onContinue}
+              onClick={onContinue}
+            >
+              Tiếp tục: Số lượng và size
+            </Button>
+            {withDesigner.length > 0 && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Đang có designer làm một góc. Bạn tiếp tục được khi designer làm xong.
+              </p>
+            )}
+            {!allApproved && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                Hãy duyệt đủ mặt trước, mặt sau và ảnh cận để sang bước số lượng và size.
+              </p>
             )}
           </div>
         </>

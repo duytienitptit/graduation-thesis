@@ -114,7 +114,7 @@ Mode: **P** = persuade (marketing, full expression). **O** = operate (task UI, p
 | `/design/[id]` (`app/design/[id]/page.tsx`, `question-field.tsx`) | O | **The core of the product.** Session states `ANSWERING`, `ANSWERED`, `VIEWS`, `LOCKED`, `DESIGNER`:<br>• the questions: one step per section, with a progress bar, next and back buttons, picture cards, colour swatches (up to 3), text and upload fields, and the save state (`Đã lưu nháp`, `Đang lưu…`). Read the code to see whether the stepper from phase 11.3 is built yet; if not, restyle the current form as it is (building the stepper is phase 11.3, not this work), and say so in the report;<br>• `Gửi và tạo ảnh`, then AI generation (queued, running, failed), AI edits, and the daily usage limit;<br>• hiring a designer. |
 | `components/product-views.tsx` | O | The 3 views (Mặt trước, Mặt sau, Cận logo or Cận hình in), each `PENDING`, generating, `READY` or `APPROVED`; `Duyệt`; `Nhờ designer` for one view; `Chốt sản phẩm`, disabled until all 3 are approved. |
 | `components/task-waiting.tsx`, `task-chat.tsx`, `design-studio.tsx` | O | Waiting for a designer (with the cancel after 48 hours), the chat (text, files, samples with `Đồng ý mẫu này`, the final), and a task that ended without a result. |
-| `components/order-panel.tsx` | O | After locking: the order form (phone required, name, note), then the order status timeline in the customer's words. |
+| `components/order-panel.tsx` | O | On the deposit page `/design/<id>/dat-coc` (step 4, since phase 13.4): the order form (phone required, name, note) and deposit, then the order status timeline in the customer's words. |
 | `/designs`, `/orders`, `/orders/[id]` | O | My designs, my orders, and one order with its timeline. Empty states. |
 
 **Designer**

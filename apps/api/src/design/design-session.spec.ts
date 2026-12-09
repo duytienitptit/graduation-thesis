@@ -31,7 +31,10 @@ describe('design sessions', () => {
     basePrice: 120_000,
     colours: [{ id: 'red', name: 'Đỏ', hex: '#dc2626', price: 0 }],
     materials: [{ id: 'mesh', name: 'Thun mè thể thao', price: 5_000 }],
-    sizes: [{ id: 'L', name: 'L', price: 0 }],
+    sizes: [
+      { id: 'L', name: 'L', price: 0 },
+      { id: 'XL', name: 'XL', price: 10_000 },
+    ],
     discounts: [{ minQuantity: 10, percent: 10 }],
     active: true,
   };
@@ -66,6 +69,7 @@ describe('design sessions', () => {
   });
 
   afterAll(async () => {
+    await app.get(PrismaService).productView.deleteMany({ where: { sessionId: { in: created } } });
     await app.get(PrismaService).designSession.deleteMany({ where: { id: { in: created } } });
     await app.close();
   });
@@ -182,5 +186,116 @@ describe('design sessions', () => {
       .get('/design/sessions/00000000-0000-4000-8000-000000000000')
       .set(...bearer(customer))
       .expect(404);
+  });
+
+  describe('studio drafts and the order list', () => {
+    const TEMPLATE = 'football-01-yellow-blue';
+
+    function startDraft(body: object) {
+      return request(server()).post('/design/kits').set(...bearer(customer)).send(body);
+    }
+
+    /** A draft whose 3 required views are approved, as after step 1. */
+    async function approvedDraft(answers: object) {
+      const res = await startDraft({ productId: 'football-shirt', templateId: TEMPLATE }).expect(201);
+      created.push(res.body.id);
+      const prisma = app.get(PrismaService);
+      await prisma.designSession.update({
+        where: { id: res.body.id },
+        data: { status: 'VIEWS', answers: { ...res.body.answers, ...answers } },
+      });
+      await prisma.productView.createMany({
+        data: (['FRONT', 'BACK', 'CLOSE_UP'] as const).map((type) => ({ sessionId: res.body.id, type, status: 'APPROVED' as const })),
+      });
+      return res.body.id as string;
+    }
+
+    const roster = (id: string, members: object[]) =>
+      request(server()).put(`/design/sessions/${id}/roster`).set(...bearer(customer)).send({ members });
+
+    it('starts a team draft from a template without a colour, and leaves size for later', async () => {
+      const res = await startDraft({ productId: 'football-shirt', templateId: TEMPLATE }).expect(201);
+      created.push(res.body.id);
+      expect(res.body.answers.template).toBe(TEMPLATE);
+      expect(res.body.specSnapshot).toMatchObject({
+        size: '',
+        quantity: 0,
+        colourFromDesign: true,
+        kitOrder: { members: [], ready: false, revision: 0 },
+      });
+      expect(res.body.specSnapshot.colour.name).toBe('Theo thiết kế');
+    });
+
+    it('takes a team kit\'s colours from its design even without a template', async () => {
+      const res = await startDraft({ productId: 'football-shirt' }).expect(201);
+      created.push(res.body.id);
+      expect(res.body.specSnapshot).toMatchObject({ colourFromDesign: true, colour: { name: 'Theo thiết kế' } });
+      expect(res.body.answers.template).toBeUndefined();
+    });
+
+    it('still needs a colour for a printed shirt', async () => {
+      await startDraft({ productId: 'printed-shirt' }).expect(400);
+      const res = await startDraft({ productId: 'football-shirt', colourId: 'red' }).expect(201);
+      created.push(res.body.id);
+      expect(res.body.specSnapshot.colourFromDesign).toBeUndefined();
+    });
+
+    it('takes the order list only after the 3 views are approved', async () => {
+      const res = await startDraft({ productId: 'football-shirt', colourId: 'red' }).expect(201);
+      created.push(res.body.id);
+      await roster(res.body.id, [{ name: 'An', size: 'L' }]).expect(409);
+    });
+
+    it('saves one row per shirt and prices the list by size', async () => {
+      const id = await approvedDraft({ sample_name: 'AN', sample_number: '10' });
+      const res = await roster(id, [
+        { name: ' An ', number: '10', size: 'l' },
+        { name: 'Bình', number: '7', size: 'XL' },
+      ]).expect(200);
+      expect(res.body).toMatchObject({
+        quantity: 2,
+        size: 'L 1 · XL 1',
+        kitOrder: {
+          members: [
+            { name: 'An', number: '10', size: 'L', lines: '' },
+            { name: 'Bình', number: '7', size: 'XL', lines: '' },
+          ],
+          ready: true,
+          revision: 1,
+        },
+      });
+      expect(res.body.quote).toMatchObject({ quantity: 2 });
+      expect(res.body.quote.total).toBeGreaterThan(0);
+    });
+
+    it('refuses rows that cannot be printed', async () => {
+      const id = await approvedDraft({ sample_name: 'AN', sample_number: '10' });
+      const refused = async (members: object[]) =>
+        expect((await roster(id, members).expect(400)).body.code).toBe('invalid-roster');
+      await refused([]);
+      await refused([{ name: 'An', number: '1000', size: 'L' }]); // more than 3 digits
+      await refused([{ name: 'An', number: '1a', size: 'L' }]); // not a number
+      await refused([{ name: 'An', number: '10', size: 'M' }]); // not a size of this shirt
+      await refused([{ name: 'Nguyễn Văn Trường An', number: '10', size: 'L' }]); // long name, no lines
+      await roster(id, [{ name: 'Nguyễn Văn Trường An', number: '10', size: 'L', lines: '2' }]).expect(200);
+    });
+
+    it('takes a row without a name', async () => {
+      const id = await approvedDraft({ sample_number: '10' });
+      const res = await roster(id, [{ name: '', number: '10', size: 'L' }]).expect(200);
+      expect(res.body.kitOrder.members).toEqual([{ name: '', number: '10', size: 'L', lines: '' }]);
+    });
+
+    it('takes rows without a name or a number', async () => {
+      const id = await approvedDraft({ sample_name: 'AN', sample_number: '10' });
+      const res = await roster(id, [
+        { name: '', number: '', size: 'L' },
+        { name: 'Bình', number: '', size: 'XL' },
+      ]).expect(200);
+      expect(res.body.kitOrder.members).toEqual([
+        { name: '', number: '', size: 'L', lines: '' },
+        { name: 'Bình', number: '', size: 'XL', lines: '' },
+      ]);
+    });
   });
 });

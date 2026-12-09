@@ -7,7 +7,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { apiUrl } from '@/lib/api';
 import { cn } from '@/lib/utils';
 
 export function Heading({
@@ -60,21 +59,6 @@ export function Modal({
   );
 }
 
-const STUDIO_PLATES = [
-  {
-    primaryId: 'printed-class-emblem',
-    secondaryId: 'printed-minimal-line',
-  },
-  {
-    primaryId: 'football-diagonal-sash',
-    secondaryId: 'football-modern-gradient',
-  },
-  {
-    primaryId: 'volleyball-short-classic',
-    secondaryId: 'volleyball-wave',
-  },
-] as const;
-
 const indexForShirt = (variant: number, shirtType?: string) => {
   if (shirtType === 'PRINTED') return 0;
   if (shirtType === 'FOOTBALL') return 1;
@@ -82,63 +66,11 @@ const indexForShirt = (variant: number, shirtType?: string) => {
   return Math.abs(variant) % 3;
 };
 
-/** Seamless #F2F2EE studio garment plate with optional secondary-look hover crossfade. */
-export function ShirtArt({
-  variant = 0,
-  shirtType,
-  src,
-  templateId,
-  hoverTemplateId,
-  className,
-}: {
-  variant?: number;
-  shirtType?: string;
-  src?: string;
-  templateId?: string;
-  hoverTemplateId?: string;
-  className?: string;
-}) {
-  const plateIndex = indexForShirt(variant, shirtType);
-  const preset = STUDIO_PLATES[plateIndex];
-  const mainId = templateId ?? preset.primaryId;
-  const mainSrc = src ?? `${apiUrl}/design/templates/${mainId}/image`;
-  const altId = hoverTemplateId ?? (src || templateId ? undefined : preset.secondaryId);
-
-  const [mainFailed, setMainFailed] = useState(false);
-  const [altFailed, setAltFailed] = useState(false);
-
+function ShirtArt({ shirtType, src }: { shirtType?: string; src?: string }) {
+  const plateIndex = indexForShirt(0, shirtType);
   return (
-    <div
-      aria-hidden="true"
-      className={cn(
-        'relative aspect-square w-full overflow-hidden bg-surface-stone select-none',
-        className,
-      )}
-    >
-      {!mainFailed ? (
-        <>
-          {/* eslint-disable-next-line @next/next/no-img-element -- served from API or public studio assets */}
-          <img
-            src={mainSrc}
-            alt=""
-            onError={() => setMainFailed(true)}
-            className="size-full object-cover transition-transform duration-300 ease-[var(--ease-out-expo)] group-hover:scale-[1.025]"
-          />
-          {altId && !altFailed && (
-            // eslint-disable-next-line @next/next/no-img-element -- secondary colorway on hover
-            <img
-              src={`${apiUrl}/design/templates/${altId}/image`}
-              alt=""
-              onError={() => setAltFailed(true)}
-              className="pointer-events-none absolute inset-0 size-full object-cover opacity-0 transition-[opacity,transform] duration-300 ease-[var(--ease-out-expo)] group-hover:scale-[1.025] group-hover:opacity-100"
-            />
-          )}
-        </>
-      ) : (
-        <div className="flex size-full items-center justify-center">
-          <TechnicalGarmentSvg index={plateIndex} />
-        </div>
-      )}
+    <div aria-hidden="true" className="flex aspect-square items-center justify-center bg-surface-stone">
+      {src ? <img src={src} alt="" className="size-full object-cover" /> : <TechnicalGarmentSvg index={plateIndex} />}
     </div>
   );
 }

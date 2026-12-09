@@ -4,13 +4,14 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../app.module.js';
 import { Question, QuestionSet } from './question-set.types.js';
+import { TEMPLATES } from './templates.data.js';
 import { QUESTION_SETS } from './question-sets.js';
 import { loginAs } from '../testing/login.js';
 
 const allQuestions = (set: QuestionSet) => set.sections.flatMap((section) => section.questions);
 const ids = (set: QuestionSet) => allQuestions(set).map((question) => question.id);
 
-describe.each(Object.entries(QUESTION_SETS))('%s question set', (_, set) => {
+describe.each(Object.entries(QUESTION_SETS))('%s question set', (shirtType, set) => {
   it('has unique question ids', () => {
     expect(new Set(ids(set)).size).toBe(ids(set).length);
   });
@@ -45,7 +46,7 @@ describe.each(Object.entries(QUESTION_SETS))('%s question set', (_, set) => {
     expect(first.type).toBe('template');
     if (first.type === 'template') {
       expect(first.allowed).toContain('none');
-      expect(first.allowed.length).toBe(7);
+      expect(first.allowed).toEqual([...TEMPLATES.filter(t => t.shirtType === shirtType).map(t => t.id), 'none']);
     }
   });
 

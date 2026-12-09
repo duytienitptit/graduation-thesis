@@ -1,10 +1,10 @@
 'use client';
 
 import { ChevronDown } from 'lucide-react';
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
+import { AiTextNote } from '@/components/ai-text-note';
 import { ErrorNote } from '@/components/error-note';
-import { OrderPanel } from '@/components/order-panel';
 import { ProductViews } from '@/components/product-views';
 import { TaskChatPanel } from '@/components/task-chat';
 import { TaskWaiting } from '@/components/task-waiting';
@@ -18,6 +18,7 @@ import {
   createTask,
   DesignTask,
   editImage,
+  redrawText,
   getWorkspace,
   Workspace,
 } from '@/lib/api';
@@ -67,9 +68,13 @@ interface StudioProps {
   sessionId: string;
   hasLogo: boolean;
   logoPosition?: string;
+  /** Told about every workspace the studio loads, so the page knows which steps are open. */
+  onWorkspace?: (workspace: Workspace) => void;
+  /** Opens step 2 once the 3 views are approved. */
+  onContinue?: () => void;
 }
 
-export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) {
+export function DesignStudio({ sessionId, hasLogo, logoPosition, onWorkspace, onContinue }: StudioProps) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
@@ -79,10 +84,16 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
   const [requirement, setRequirement] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  const onWorkspaceRef = useRef(onWorkspace);
+  useEffect(() => {
+    onWorkspaceRef.current = onWorkspace;
+  }, [onWorkspace]);
+
   const reload = useCallback(async () => {
     try {
       const next = await getWorkspace(sessionId);
       setWorkspace(next);
+      onWorkspaceRef.current?.(next);
       // A finished job moves the view to the newest image.
       setSelectedId((current) => {
         const known = next.versions.some((version) => version.id === current);
@@ -154,10 +165,8 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
           hasLogo={hasLogo}
           logoPosition={logoPosition}
           reload={reload}
+          onContinue={onContinue}
         />
-        {workspace.status === 'LOCKED' && workspace.lockedProductId && (
-          <OrderPanel key={workspace.lockedProductId} lockedProductId={workspace.lockedProductId} />
-        )}
         {workspace.task?.status === 'DONE' && (
           <details className="group mt-10 rounded-md border border-border bg-surface-subtle p-4 sm:p-5">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
@@ -197,6 +206,8 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
   const failed = latestJob?.status === 'FAILED';
   const outOfCredits = usage.remaining === 0;
   const canWork = workspace.status === 'ANSWERED';
+  // The answers put words on the front, and the AI drew them.
+  const drawsText = workspace.printedTexts.front.length > 0;
 
   return (
     <section aria-label="Ảnh thiết kế" className="mt-8">
@@ -224,6 +235,23 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
               </p>
             )}
           </div>
+
+          {selected && drawsText && canWork && (
+            <AiTextNote className="mt-3">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="mt-2"
+                disabled={sending || generating || outOfCredits}
+                onClick={() => void run(() => redrawText(sessionId, selected.id))}
+                data-testid="redraw-text"
+              >
+                Vẽ lại chữ
+              </Button>
+              <span className="ml-2 tabular-nums">1 lượt</span>
+            </AiTextNote>
+          )}
 
           {versions.length > 1 && (
             <div className="mt-5">
@@ -270,8 +298,9 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
 
           {failed && workspace.status !== 'DESIGNER' && (
             <ErrorNote className="mb-4">
-              Không tạo được ảnh. Lượt này không bị tính. Hãy thử lại, hoặc đổi cách diễn đạt nếu ảnh
-              bị từ chối.
+               {latestJob?.connectionFailed
+                ? 'Kết nối tới dịch vụ tạo ảnh bị gián đoạn. Mẫu và các lựa chọn của bạn đã được lưu. Bạn có thể thử lại ngay tại đây.'
+                : 'Dịch vụ chưa tạo được ảnh. Bạn có thể thử lại.'} Lượt này không bị tính.
             </ErrorNote>
           )}
           {error && <ErrorNote className="mb-4">{error}</ErrorNote>}
@@ -311,6 +340,7 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
                 <Button
                   type="submit"
                   size="lg"
+                  variant="outline"
                   disabled={sending || generating || outOfCredits || !editText.trim()}
                 >
                   Sửa bằng AI
@@ -372,11 +402,12 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
               {confirming ? (
                 <div className="rounded-md bg-surface-subtle p-4">
                   <p className="text-sm leading-relaxed text-foreground">
-                    Sau khi chọn, ảnh này không sửa được nữa. Hệ thống sẽ tạo mặt sau và ảnh cận, dùng
-                    2 lượt.
+                    Sau khi chọn, mẫu này không sửa bằng AI được nữa. Hệ thống sẽ tạo mặt sau và ảnh cận,
+                    dùng 2 lượt.
                   </p>
                   <div className="mt-3.5 flex flex-wrap gap-2">
                     <Button
+                      size="lg"
                       disabled={sending || !selected}
                       onClick={() =>
                         void run(() => chooseMainImage(sessionId, selected!.id)).then(() =>
@@ -384,21 +415,22 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition }: StudioProps) 
                         )
                       }
                     >
-                      Chọn ảnh này
+                      Chọn mẫu này
                     </Button>
-                    <Button variant="outline" onClick={() => setConfirming(false)}>
+                    <Button size="lg" variant="outline" onClick={() => setConfirming(false)}>
                       Xem lại
                     </Button>
                   </div>
                 </div>
               ) : (
+                // The step's main action, so the one filled button in the panel.
                 <Button
-                  variant="secondary"
                   size="lg"
                   className="w-full"
                   onClick={() => setConfirming(true)}
+                  data-testid="choose-design"
                 >
-                  Tôi ưng ảnh này
+                  Tôi chọn mẫu này
                 </Button>
               )}
             </div>

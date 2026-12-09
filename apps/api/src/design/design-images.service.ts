@@ -11,8 +11,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TasksService } from '../task/tasks.service.js';
 import { Answers } from './answers.js';
 import { DesignSessionService, SpecSnapshot } from './design-session.service.js';
-import { buildEditPrompt, buildFirstImagePrompt } from './prompt-builder.js';
+import { buildEditPrompt, buildFirstImagePrompt, buildRedrawTextPrompt, printedTexts } from './prompt-builder.js';
 import { hasTemplateImage } from './templates.js';
+
+/** Shown in the version list under an image made by "Vẽ lại chữ". */
+export const REDRAW_TEXT_REQUEST = 'Vẽ lại chữ';
 
 @Injectable()
 export class DesignImagesService {
@@ -46,6 +49,27 @@ export class DesignImagesService {
   }
 
   async edit(customer: AuthUser, sessionId: string, versionId: string, request: string) {
+    const editRequest = request.trim();
+    if (!editRequest) throw new BadRequestException('Edit request is empty');
+    return this.enqueueEdit(customer, sessionId, versionId, editRequest, () => buildEditPrompt(editRequest));
+  }
+
+  /** "Vẽ lại chữ": an AI edit that redraws the answers' front texts, letter by letter. 1 credit. */
+  async redrawText(customer: AuthUser, sessionId: string, versionId: string) {
+    return this.enqueueEdit(customer, sessionId, versionId, REDRAW_TEXT_REQUEST, (answers) => {
+      const prompt = buildRedrawTextPrompt(answers);
+      if (!prompt) throw new BadRequestException('The answers put no text on the front');
+      return prompt;
+    });
+  }
+
+  private async enqueueEdit(
+    customer: AuthUser,
+    sessionId: string,
+    versionId: string,
+    editRequest: string,
+    prompt: (answers: Answers) => string,
+  ) {
     const session = await this.sessions.getOwn(customer, sessionId);
     if (session.status !== 'ANSWERED') {
       throw new ConflictException('The main image is already chosen');
@@ -55,18 +79,14 @@ export class DesignImagesService {
     });
     if (!parent) throw new NotFoundException('Version not found');
 
-    const editRequest = request.trim();
-    if (!editRequest) throw new BadRequestException('Edit request is empty');
-
-    const { referenceFileIds } = buildFirstImagePrompt(
-      session.specSnapshot as unknown as SpecSnapshot,
-      session.answers as unknown as Answers,
-    );
+    const answers = session.answers as unknown as Answers;
+    const built = prompt(answers);
+    const { referenceFileIds } = buildFirstImagePrompt(session.specSnapshot as unknown as SpecSnapshot, answers);
     return this.jobs.enqueue({
       sessionId,
       customerId: customer.id,
       kind: 'EDIT',
-      prompt: buildEditPrompt(editRequest),
+      prompt: built,
       referenceFileIds,
       parentVersionId: parent.id,
       editRequest,
@@ -86,14 +106,14 @@ export class DesignImagesService {
       this.prisma.aiJob.findFirst({
         where: { sessionId, kind: { not: 'VIEW' } },
         orderBy: { createdAt: 'desc' },
-        select: { id: true, status: true, kind: true },
+        select: { id: true, status: true, kind: true, error: true },
       }),
       this.jobs.usage(session.customerId),
       this.prisma.productView.findMany({
         where: { sessionId },
         orderBy: [{ type: 'asc' }, { position: 'asc' }],
         include: {
-          version: { select: { fileId: true } },
+          version: { select: { fileId: true, source: true } },
           aiJobs: { orderBy: { createdAt: 'desc' }, take: 1, select: { status: true } },
         },
       }),
@@ -104,7 +124,11 @@ export class DesignImagesService {
 
     return {
       status: session.status,
+      kitSpecs: (session.specSnapshot as unknown as SpecSnapshot).kitOrder ? session.specSnapshot : null,
       lockedProductId: locked?.id ?? null,
+      // The texts the AI prints from the answers. The screen warns that the AI can get
+      // letters or accents wrong, and offers "Vẽ lại chữ" when the front has any.
+      printedTexts: printedTexts(session.answers as unknown as Answers),
       task,
       versions: await Promise.all(
         versions.map(async (version) => ({
@@ -116,7 +140,10 @@ export class DesignImagesService {
           imageUrl: (await this.files.getLink(version.fileId)).url,
         })),
       ),
-      latestJob,
+      latestJob: latestJob && {
+        id: latestJob.id, kind: latestJob.kind, status: latestJob.status,
+        connectionFailed: latestJob.status === 'FAILED' && !!latestJob.error?.startsWith('Image API could not be reached'),
+      },
       usage,
       views: await Promise.all(
         views.map(async (view) => ({
@@ -126,6 +153,7 @@ export class DesignImagesService {
           status: view.status,
           description: view.description,
           versionId: view.versionId,
+          source: view.version?.source ?? null,
           jobStatus: view.aiJobs[0]?.status ?? null,
           task: viewTasks[view.id] ?? null,
           imageUrl: view.version

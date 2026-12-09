@@ -422,6 +422,30 @@ describe('AI image flow', () => {
       await edit(elsewhere, { versionId: first.versionId, request: 'x' }).expect(404);
       await edit(sessionId, { versionId: first.versionId, request: 'x' }, other).expect(403);
     });
+
+    it('redraws the texts from the answers as a 1-credit edit', async () => {
+      const owner = await newCustomer();
+      const sessionId = await answeredSession(owner);
+      const res = await create(sessionId, owner).expect(201);
+      const first = await finished(res.body.id);
+      const before = await workspace(sessionId, owner.token);
+      expect(before.printedTexts).toEqual({ front: ['FC Sài Gòn'], back: [] });
+      provider.calls = [];
+
+      const redraw = (body: object, who = owner) =>
+        request(server()).post(`/design/sessions/${sessionId}/text-redraws`).set(...bearer(who.token)).send(body);
+      const job = await finished((await redraw({ versionId: first.versionId }).expect(201)).body.id);
+      expect(job).toMatchObject({ status: 'DONE', kind: 'EDIT', parentVersionId: first.versionId, editRequest: 'Vẽ lại chữ' });
+      expect(provider.calls[0].prompt).toContain('Fix only the printed text');
+      expect(provider.calls[0].prompt).toContain('"Sài" = S, à, i');
+
+      const after = await workspace(sessionId, owner.token);
+      expect(after.usage.used).toBe(before.usage.used + 1);
+      expect(after.versions.at(-1)).toMatchObject({ id: job.versionId, editRequest: 'Vẽ lại chữ' });
+
+      await redraw({ versionId: 'not-a-uuid' }).expect(400);
+      await redraw({ versionId: first.versionId }, other).expect(403);
+    });
   });
 
   it('tells the customer live, and nobody else', async () => {

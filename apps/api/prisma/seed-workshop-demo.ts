@@ -14,16 +14,16 @@ config({ path: resolve(import.meta.dirname, '../../../.env'), quiet: true });
 // Fixed session IDs make re-running this demo safe: existing orders and progress are kept.
 const BATCH = 'faxtech-workshop-demo-10-v1';
 const cases = [
-  ['printed-shirt', 'white', 'cotton', 'M', 20, 'printed-class-emblem', 'Lớp 12A1'],
-  ['printed-shirt', 'black', 'cvc', 'L', 35, 'printed-minimal-line', 'Câu lạc bộ nhiếp ảnh'],
-  ['printed-shirt', 'yellow', 'cotton', 'S', 12, 'printed-cute-cat', 'Nhóm bạn'],
-  ['printed-shirt', 'navy', 'cool-knit', 'XL', 50, 'printed-fun-run', 'Sự kiện chạy bộ'],
-  ['football-shirt', 'blue', 'cool-knit', 'M', 18, 'football-classic-stripes', 'Đội bóng A'],
-  ['football-shirt', 'white', 'mesh', 'L', 22, 'football-class-kit', 'Đội bóng B'],
-  ['football-shirt', 'red', 'cool-knit', 'XL', 30, 'football-diagonal-sash', 'Giải bóng đá'],
-  ['volleyball-shirt', 'white', 'mesh', 'M', 15, 'volleyball-short-classic', 'Đội bóng chuyền A'],
-  ['volleyball-shirt', 'blue', 'cool-knit', 'L', 25, 'volleyball-wave', 'Đội bóng chuyền B'],
-  ['volleyball-shirt', 'black', 'mesh', '2XL', 40, 'volleyball-geometric', 'Câu lạc bộ thể thao'],
+  ['printed-shirt', 'white', 'cotton', 'M', 20, 'printed-01-capybara-chill', 'Lớp 12A1'],
+  ['printed-shirt', 'black', 'cvc', 'L', 35, 'printed-26-cheems-bonk', 'Câu lạc bộ nhiếp ảnh'],
+  ['printed-shirt', 'yellow', 'cotton', 'S', 12, 'printed-02-neko-ramen', 'Nhóm bạn'],
+  ['printed-shirt', 'navy', 'cool-knit', 'XL', 50, 'printed-11-cr7-siuuu', 'Sự kiện chạy bộ'],
+  ['football-shirt', 'blue', 'cool-knit', 'M', 18, 'none', 'Đội bóng A'],
+  ['football-shirt', 'white', 'mesh', 'L', 22, 'none', 'Đội bóng B'],
+  ['football-shirt', 'red', 'cool-knit', 'XL', 30, 'none', 'Giải bóng đá'],
+  ['volleyball-shirt', 'white', 'mesh', 'M', 15, 'none', 'Đội bóng chuyền A'],
+  ['volleyball-shirt', 'blue', 'cool-knit', 'L', 25, 'none', 'Đội bóng chuyền B'],
+  ['volleyball-shirt', 'black', 'mesh', '2XL', 40, 'none', 'Câu lạc bộ thể thao'],
 ] as const;
 
 function sessionId(index: number) {
@@ -105,7 +105,10 @@ try {
         const colour = product.colours.find(option => option.id === colourId);
         const material = product.materials.find(option => option.id === materialId);
         if (!colour || !material || !product.sizes.some(option => option.id === size)) throw new Error(`Demo ${number}: catalog option unavailable`);
-        const image = await readFile(resolve(import.meta.dirname, `../assets/templates/${template}.webp`));
+        const imagePath = template === 'none'
+          ? `../../web/public/demo/model-${product.shirtType.toLowerCase()}.webp`
+          : `../assets/templates/${template}.webp`;
+        const image = await readFile(resolve(import.meta.dirname, imagePath));
         const key = `demo-workshop/${BATCH}/${number}.webp`;
         await storage.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET, Key: key, Body: image, ContentType: 'image/webp' }));
         const snapshot = {

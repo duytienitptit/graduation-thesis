@@ -1,416 +1,276 @@
 'use client';
 
-import { ChevronDown } from 'lucide-react';
-import { useParams } from 'next/navigation';
+import { ArrowLeft, RotateCcw } from 'lucide-react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ColouredShirtPreview } from '@/components/common';
 import { DesignStudio } from '@/components/design-studio';
 import { ErrorNote } from '@/components/error-note';
-import { QuestionField } from '@/components/question-field';
+import { DesignSetup } from '@/components/studio/design-setup';
+import { OrderListStep } from '@/components/studio/order-list-step';
+import { ReviewStep } from '@/components/studio/review-step';
+import { StepBar } from '@/components/studio/step-bar';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Stepper } from '@/components/ui/stepper';
 import {
-  AnswerError,
-  Answers,
   ApiError,
-  createImage,
-  DesignSession,
-  getQuestions,
   getSession,
+  getWorkspace,
+  isOpenTask,
+  listProducts,
   money,
-  Question,
-  QuestionSet,
-  saveAnswers,
-  submitAnswers,
+  type DesignSession,
+  type Product,
+  type Workspace,
 } from '@/lib/api';
+import { LOGO_POSITIONS } from '@/lib/studio-answers';
 import { useUser } from '@/lib/use-user';
 
-const AUTOSAVE_MS = 800;
+const REQUIRED = ['FRONT', 'BACK', 'CLOSE_UP'];
 
-type SaveState = 'idle' | 'dirty' | 'saving' | 'saved' | 'failed';
+/** Which steps the customer may open, from what the session holds now. */
+function reachableSteps(session: DesignSession, workspace: Workspace | null) {
+  if (!workspace) return [0];
+  if (workspace.status === 'LOCKED') return [0, 1, 2, 3];
+  const required = workspace.views.filter(v => REQUIRED.includes(v.type));
+  const approved = workspace.status === 'VIEWS' && required.length === 3 && required.every(v => v.status === 'APPROVED');
+  const busy = workspace.views.some(v => v.jobStatus === 'QUEUED' || v.jobStatus === 'RUNNING' || isOpenTask(v.task));
+  if (!approved || busy) return [0];
+  return session.specSnapshot.kitOrder?.ready ? [0, 1, 2] : [0, 1];
+}
 
-const SAVE_LABELS: Record<SaveState, string> = {
-  idle: '',
-  dirty: 'Có thay đổi chưa lưu',
-  saving: 'Đang lưu…',
-  saved: 'Đã lưu nháp',
-  failed: 'Chưa lưu được. Hãy kiểm tra các câu được đánh dấu.',
-};
+function firstStep(workspace: Workspace) {
+  if (workspace.status === 'LOCKED') return 2;
+  const required = workspace.views.filter(v => REQUIRED.includes(v.type));
+  const approved = workspace.status === 'VIEWS' && required.length === 3 && required.every(v => v.status === 'APPROVED');
+  return approved && !workspace.views.some(v => isOpenTask(v.task)) ? 1 : 0;
+}
 
-const isVisible = (question: Question, answers: Answers) =>
-  !question.visibleWhen || answers[question.visibleWhen.questionId] === question.visibleWhen.equals;
+/** The questions, on a design that is past them: answering again makes a new design. */
+const QUESTIONS = 'cau-hoi';
 
-const isQuestionActive = (question: Question) =>
-  question.type !== 'template' && question.id !== 'accent_colours';
-
-const isRequiredNow = (question: Question, answers: Answers) =>
-  question.required ||
-  (Boolean(question.requiredWhen) &&
-    answers[question.requiredWhen!.questionId] === question.requiredWhen!.equals);
-
-const hasAnswerValue = (value: string | string[] | undefined) => {
-  if (Array.isArray(value)) return value.length > 0;
-  return typeof value === 'string' && value.trim().length > 0;
-};
-
+/**
+ * One design from start to lock: 1 Thiết kế, 2 Số lượng và size, 3 Duyệt và chốt.
+ * Step 4, Đặt cọc, is its own page.
+ *
+ * Each step is in the URL (`?buoc=1` to `?buoc=3`, or `?buoc=cau-hoi` for the questions), so
+ * the browser's back and forward buttons move between steps. Moving on pushes a history entry.
+ */
 export default function DesignSessionPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const { user } = useUser();
   const [session, setSession] = useState<DesignSession | null>(null);
-  const [questions, setQuestions] = useState<QuestionSet | null>(null);
-  const [answers, setAnswers] = useState<Answers>({});
-  const [errors, setErrors] = useState<AnswerError[]>([]);
-  const [saveState, setSaveState] = useState<SaveState>('idle');
-  const [submitting, setSubmitting] = useState(false);
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [product, setProduct] = useState<Product>();
   const [pageError, setPageError] = useState<string | null>(null);
-  const [currentStep, setCurrentStep] = useState(0);
 
-  // Saves run one after another, so an older save can never land last.
-  const saveChain = useRef<Promise<unknown>>(Promise.resolve());
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const latestAnswers = useRef<Answers>({});
-  const stepperTopRef = useRef<HTMLDivElement>(null);
+  const asked = searchParams.get('buoc');
+  const onQuestions = asked === QUESTIONS;
+  // Just past the questions: they stay one step back in the history, and the studio opens.
+  const justAnswered = onQuestions && searchParams.get('moi') === '1';
+  const askedStep = asked && /^[1-3]$/.test(asked) ? Number(asked) - 1 : null;
+
+  const loadSession = useCallback(() => {
+    getSession(id)
+      .then(setSession)
+      .catch((e: ApiError) =>
+        setPageError(e.status === 404 || e.status === 403 ? 'Không tìm thấy thiết kế này.' : e.message),
+      );
+  }, [id]);
+
+  const reloadWorkspace = useCallback(async () => {
+    setWorkspace(await getWorkspace(id));
+  }, [id]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [id]);
 
   useEffect(() => {
-    if (!user) return;
-    getSession(id)
-      .then(async (loaded) => {
-        const set = await getQuestions(loaded.specSnapshot.product.id);
-        // A session started outside the gallery is "Tự thiết kế từ đầu"; the next save stores it.
-        const start =
-          loaded.status === 'ANSWERING' && !loaded.answers.template
-            ? { ...loaded.answers, template: 'none' }
-            : loaded.answers;
-        latestAnswers.current = start;
-        setAnswers(start);
-        setQuestions(set);
-        setSession(loaded);
-      })
-      .catch((e: ApiError) =>
-        setPageError(
-          e.status === 404 || e.status === 403 ? 'Không tìm thấy thiết kế này.' : e.message,
-        ),
-      );
-  }, [id, user]);
+    if (user) loadSession();
+  }, [user, loadSession]);
 
-  const save = useCallback(() => {
-    clearTimeout(timer.current);
-    setSaveState('saving');
-    const run = saveChain.current.then(async () => {
-      await saveAnswers(id, latestAnswers.current);
-      setSaveState('saved');
-      setErrors([]);
-    });
-    saveChain.current = run.catch(() => undefined);
-    return run;
-  }, [id]);
+  const answering = session?.status === 'ANSWERING';
+  const productId = session?.specSnapshot.product.id;
+  useEffect(() => {
+    if (!productId || answering) return;
+    getWorkspace(id)
+      .then(setWorkspace)
+      .catch((e: ApiError) => setPageError(e.message));
+    listProducts()
+      .then(items => setProduct(items.find(p => p.id === productId)))
+      .catch(() => undefined);
+  }, [id, productId, answering]);
 
-  const autosave = useCallback(() => {
-    save().catch((e: ApiError) => {
-      setSaveState('failed');
-      setErrors(e.answerErrors);
-    });
-  }, [save]);
+  const reachable = session && workspace ? reachableSteps(session, workspace) : null;
+  const stepOk = askedStep !== null && !!reachable?.includes(askedStep);
 
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  function change(questionId: string, value: string | string[] | undefined) {
-    const next = { ...latestAnswers.current };
-    if (value === undefined) delete next[questionId];
-    else next[questionId] = value;
-    latestAnswers.current = next;
-    setAnswers(next);
-    setErrors((current) => current.filter((error) => error.questionId !== questionId));
-    setSaveState('dirty');
-    clearTimeout(timer.current);
-    timer.current = setTimeout(autosave, AUTOSAVE_MS);
-  }
-
-  const activeSections =
-    questions?.sections
-      .map((section) => ({
-        title: section.title,
-        questions: section.questions.filter(
-          (question) => isQuestionActive(question) && isVisible(question, answers),
-        ),
-      }))
-      .filter((section) => section.questions.length > 0) ?? [];
-
-  const safeStep = Math.min(currentStep, Math.max(0, activeSections.length - 1));
-
-  function scrollToQuestion(questionId: string) {
-    setTimeout(() => {
-      document.getElementById(`question-${questionId}`)?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center',
-      });
-    }, 60);
-  }
-
-  function nextStep() {
-    const currentSection = activeSections[safeStep];
-    if (!currentSection) return;
-    const missing = currentSection.questions
-      .filter((q) => isRequiredNow(q, answers) && !hasAnswerValue(answers[q.id]))
-      .map((q) => ({ questionId: q.id, code: 'required' as const }));
-
-    if (missing.length > 0) {
-      setErrors((prev) => {
-        const keep = prev.filter((item) => !missing.some((m) => m.questionId === item.questionId));
-        return [...keep, ...missing];
-      });
-      scrollToQuestion(missing[0].questionId);
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (justAnswered) {
+      if (opened.current === id) return;
+      opened.current = id;
+      // Drops the marker from this entry, then opens the studio on top of it.
+      window.history.replaceState(null, '', `/design/${id}?buoc=${QUESTIONS}`);
+      router.push(`/design/${id}?buoc=1`);
       return;
     }
+    // No step, or one not reached: the furthest step the design has reached.
+    if (!session || !workspace || answering || onQuestions || stepOk) return;
+    router.replace(`/design/${id}?buoc=${firstStep(workspace) + 1}`, { scroll: false });
+  }, [justAnswered, session, workspace, answering, onQuestions, stepOk, id, router]);
 
-    const nextIdx = Math.min(safeStep + 1, activeSections.length - 1);
-    setCurrentStep(nextIdx);
-    stepperTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const current = stepOk ? askedStep : 0;
+
+  function go(next: number) {
+    router.push(next === 3 ? `/design/${id}/dat-coc` : `/design/${id}?buoc=${next + 1}`);
   }
 
-  function prevStep() {
-    const prevIdx = Math.max(0, safeStep - 1);
-    setCurrentStep(prevIdx);
-    stepperTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+  /** Back to the questions, filled with this design's answers. Nothing is made until they create. */
+  const toQuestions = () => router.push(`/design/${id}?buoc=${QUESTIONS}`);
 
-  async function submit() {
-    setSubmitting(true);
-    setPageError(null);
-    try {
-      await save();
-      const submitted = await submitAnswers(id);
-      // The studio offers a button if this does not go through.
-      await createImage(id).catch(() => undefined);
-      setSession(submitted);
-      setSaveState('idle');
-      window.scrollTo({ top: 0 });
-    } catch (e) {
-      const error = e as ApiError;
-      setSaveState('idle');
-      setErrors(error.answerErrors);
-      if (error.answerErrors.length) {
-        const first = error.answerErrors[0].questionId;
-        const targetStep = activeSections.findIndex((section) =>
-          section.questions.some((question) => question.id === first),
-        );
-        if (targetStep >= 0 && targetStep !== safeStep) {
-          setCurrentStep(targetStep);
-        }
-        scrollToQuestion(first);
-      } else {
-        setPageError(error.message);
-      }
-    } finally {
-      setSubmitting(false);
+  /** After the questions: a saved draft stays on its own page; a first image opens the studio. */
+  function answered(next: string, generated: boolean) {
+    if (!generated) {
+      if (next === id) loadSession();
+      else router.push(`/design/${next}`);
+      return;
+    }
+    const target = `/design/${next}?buoc=${QUESTIONS}&moi=1`;
+    if (next === id) {
+      router.replace(target);
+      loadSession();
+    } else {
+      router.push(target);
     }
   }
 
-  const spec = session?.specSnapshot;
-  const answered = !!session && session.status !== 'ANSWERING';
-  const logoQuestion = questions?.sections
-    .flatMap((section) => section.questions)
-    .find((question) => question.id === 'logo_position');
-  const logoPosition =
-    logoQuestion?.type === 'choice'
-      ? logoQuestion.options.find((option) => option.value === answers.logo_position)?.label
-      : undefined;
+  if (pageError) return <div className="mx-auto max-w-5xl"><ErrorNote>{pageError}</ErrorNote></div>;
 
-  const currentSection = activeSections[safeStep];
-  const isLastStep = safeStep >= activeSections.length - 1;
+  if (!session || session.id !== id) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-6">
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-8 w-64" />
+        <div className="grid grid-cols-3 gap-3">
+          {[0, 1, 2].map(slot => <Skeleton key={slot} className="aspect-square w-full bg-surface-stone" />)}
+        </div>
+      </div>
+    );
+  }
+
+  if (justAnswered) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-6">
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="aspect-square w-full max-w-xl bg-surface-stone" />
+      </div>
+    );
+  }
+
+  if (answering || onQuestions) {
+    return (
+      <DesignSetup
+        key={session.id}
+        session={session}
+        onReady={answered}
+        notice={!answering && (
+          <p role="status" className="mt-4 rounded-md bg-surface-subtle px-3 py-2 text-sm leading-relaxed">
+            Đây là câu trả lời của thiết kế này. Sửa rồi bấm tạo mẫu sẽ thành một thiết kế mới; thiết kế cũ
+            và ảnh của nó vẫn giữ trong &quot;Thiết kế của tôi&quot;.{' '}
+            <button type="button" className="font-medium underline underline-offset-2" onClick={() => go(0)}>
+              Quay lại thiết kế
+            </button>
+          </p>
+        )}
+      />
+    );
+  }
+
+  if (!workspace || !reachable || !stepOk) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-6">
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-8 w-64" />
+      </div>
+    );
+  }
+
+  const spec = session.specSnapshot;
+  const answers = session.answers;
+  const locked = workspace.status === 'LOCKED';
+  const logoPosition = LOGO_POSITIONS.find(p => p.value === answers.logo_position)?.label;
 
   return (
     <div className="mx-auto max-w-5xl pb-20">
-      {pageError && <ErrorNote>{pageError}</ErrorNote>}
-
-      {!spec && !pageError && (
-        <div className="space-y-6">
-          <div className="flex items-center gap-4">
-            <Skeleton className="size-16 rounded-sm bg-surface-stone" />
-            <div className="space-y-2">
-              <Skeleton className="h-7 w-48" />
-              <Skeleton className="h-4 w-72" />
-            </div>
-          </div>
-          <Skeleton className="h-12 w-full" />
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {[0, 1, 2, 3, 4, 5].map((slot) => (
-              <Skeleton key={slot} className="aspect-square w-full bg-surface-stone" />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {spec && questions && (
-        <>
-          <header className="flex flex-col gap-4 border-b border-border pb-6 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-4">
-              {!answered && (
-                <div className="size-16 shrink-0 overflow-hidden rounded-sm bg-surface-stone sm:size-20">
-                  <ColouredShirtPreview
-                    shirtType={spec.product.shirtType}
-                    colourHex={spec.colour.hex}
-                    compact
-                  />
-                </div>
+      <StepBar current={current} reachable={reachable} onSelect={go} />
+      <header className="flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">{spec.product.name}</h1>
+          <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground tabular-nums">
+            <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+              {!spec.colourFromDesign && (
+                <span aria-hidden="true" className="size-3.5 rounded-full border border-black/15" style={{ background: spec.colour.hex }} />
               )}
-              <div>
-                <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
-                  {spec.product.name}
-                </h1>
-                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground tabular-nums">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
-                    <span
-                      aria-hidden="true"
-                      className="size-3.5 rounded-full border border-black/15"
-                      style={{ background: spec.colour.hex }}
-                    />
-                    {spec.colour.name}
-                  </span>
-                  <span aria-hidden="true">·</span>
-                  <span>{spec.material.name}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>Size {spec.size}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>Số lượng {spec.quantity}</span>
-                  {spec.quote && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>
-                        Dự kiến{' '}
-                        <strong className="font-medium text-foreground">
-                          {money(spec.quote.total)}
-                        </strong>{' '}
-                        ({money(spec.quote.unitPrice)}/áo)
-                      </span>
-                    </>
-                  )}
-                </p>
-              </div>
-            </div>
-
-            {!answered && (
-              <p
-                aria-live="polite"
-                data-testid="save-state"
-                className="text-xs font-medium text-muted-foreground sm:text-right"
-              >
-                {SAVE_LABELS[saveState]}
-              </p>
+              {spec.colourFromDesign ? 'Màu theo thiết kế' : spec.colour.name}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>{spec.material.name}</span>
+            {spec.quantity > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{spec.quantity} áo</span>
+              </>
             )}
-          </header>
+            {spec.quote && spec.quantity > 0 && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>Dự kiến <strong className="font-medium text-foreground">{money(spec.quote.total)}</strong></span>
+              </>
+            )}
+          </p>
+        </div>
+        {current === 0 && !locked ? (
+          <Button variant="outline" size="sm" onClick={toQuestions}>
+            <ArrowLeft aria-hidden="true" />
+            Quay lại câu hỏi
+          </Button>
+        ) : (
+          <Button variant="outline" size="sm" onClick={toQuestions}>
+            <RotateCcw aria-hidden="true" />
+            Làm lại từ mẫu này
+          </Button>
+        )}
+      </header>
 
-          {answered ? (
-            <>
-              <DesignStudio
-                sessionId={id}
-                hasLogo={answers.has_logo === 'yes'}
-                logoPosition={logoPosition}
-              />
-
-              <details className="group mt-12 rounded-md border border-border bg-surface-subtle p-4 sm:p-5">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-                  <span>Xem câu trả lời của bạn</span>
-                  <ChevronDown
-                    aria-hidden="true"
-                    className="size-4 text-muted-foreground transition-transform duration-150 group-open:rotate-180"
-                  />
-                </summary>
-                <div className="mt-6 space-y-10 border-t border-border pt-6">
-                  {activeSections.map((section) => (
-                    <section key={section.title}>
-                      <h2 className="mb-4 text-lg font-medium tracking-tight text-foreground">
-                        {section.title}
-                      </h2>
-                      <div>
-                        {section.questions.map((question) => (
-                          <QuestionField
-                            key={question.id}
-                            question={question}
-                            value={answers[question.id]}
-                            error={errors.find((error) => error.questionId === question.id)?.code}
-                            disabled
-                            onChange={(value) => change(question.id, value)}
-                          />
-                        ))}
-                      </div>
-                    </section>
-                  ))}
-                </div>
-              </details>
-            </>
-          ) : (
-            <div ref={stepperTopRef} className="mt-8 scroll-mt-24">
-              {activeSections.length > 1 && (
-                <Stepper
-                  steps={activeSections.map((section, idx) => ({
-                    id: section.title,
-                    label: section.title,
-                    complete: idx < safeStep,
-                  }))}
-                  currentIndex={safeStep}
-                  onSelectStep={(idx) => {
-                    setCurrentStep(idx);
-                    stepperTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                  }}
-                />
-              )}
-
-              {currentSection && (
-                <section key={currentSection.title} className="mt-8">
-                  <h2 className="mb-6 text-xl font-medium tracking-tight text-foreground sm:text-2xl">
-                    {currentSection.title}
-                  </h2>
-                  <div>
-                    {currentSection.questions.map((question) => (
-                      <QuestionField
-                        key={question.id}
-                        question={question}
-                        value={answers[question.id]}
-                        error={errors.find((error) => error.questionId === question.id)?.code}
-                        disabled={false}
-                        onChange={(value) => change(question.id, value)}
-                      />
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              <div className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-6">
-                <div>
-                  {safeStep > 0 && (
-                    <Button type="button" variant="outline" size="lg" onClick={prevStep}>
-                      Quay lại
-                    </Button>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap items-center gap-3">
-                  {!isLastStep ? (
-                    <Button type="button" size="lg" onClick={nextStep}>
-                      Tiếp theo
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      size="lg"
-                      onClick={() => void submit()}
-                      disabled={submitting}
-                    >
-                      {submitting ? 'Đang gửi…' : 'Gửi và tạo ảnh'}
-                    </Button>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-        </>
-      )}
+      <div className="mt-6">
+        {current === 0 && (
+          <DesignStudio
+            sessionId={id}
+            hasLogo={answers.has_logo === 'yes'}
+            logoPosition={logoPosition}
+            onWorkspace={setWorkspace}
+            onContinue={() => go(1)}
+          />
+        )}
+        {current === 1 && (product ? (
+          <OrderListStep
+            session={session}
+            product={product}
+            onBack={() => go(0)}
+            onSaved={(next) => { setSession({ ...session, specSnapshot: next }); go(2); }}
+          />
+        ) : <p className="text-sm text-muted-foreground">Đang tải…</p>)}
+        {current === 2 && workspace && (
+          <ReviewStep
+            session={session}
+            workspace={workspace}
+            onBack={() => go(1)}
+            onLocked={() => router.push(`/design/${id}/dat-coc`)}
+          />
+        )}
+      </div>
     </div>
   );
 }

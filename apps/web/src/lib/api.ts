@@ -1,3 +1,4 @@
+
 const CONFIGURED_API = new URL(process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000');
 
 // On this machine, call the API on the same loopback name as the page (localhost or 127.0.0.1),
@@ -130,6 +131,10 @@ export interface DesignSession {
     quantity: number;
     /** The price shown when the session began; older sessions have none. */
     quote?: Quote;
+    /** A team template with no colour chosen takes its palette from the design. */
+    colourFromDesign?: boolean;
+    /** The order list from step 2. Sessions from before it have none. */
+    kitOrder?: { members: Member[]; ready: boolean; revision: number };
   };
 }
 
@@ -173,6 +178,18 @@ export const getQuote = (specs: ChosenSpecs) =>
 /** Starts a session; with a gallery template, its answers fill the draft. */
 export const createSession = (specs: ChosenSpecs & { templateId?: string }) =>
   api<DesignSession>('/design/sessions', { method: 'POST', body: JSON.stringify(specs) });
+
+/** A studio draft: size and quantity come later, in the order list. */
+export const startDraft = (body: { productId: string; colourId?: string; templateId?: string }) =>
+  api<DesignSession>('/design/kits', { method: 'POST', body: JSON.stringify(body) });
+
+/** Step 2: one row per shirt. Returns the new specs with their price. */
+export const saveRoster = (id: string, members: Member[]) =>
+  api<DesignSession['specSnapshot']>(`/design/sessions/${id}/roster`, {
+    method: 'PUT',
+    body: JSON.stringify({ members }),
+  });
+
 
 export type Occasion = 'class' | 'team' | 'company' | 'event' | 'friends' | 'family';
 
@@ -222,6 +239,8 @@ export interface ProductView {
   description: string | null;
   jobStatus: 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED' | null;
   imageUrl: string | null;
+  /** Who made the view's image: the AI or a designer. */
+  source: 'AI' | 'DESIGNER' | null;
   /** The latest designer task for this view, if any. */
   task: DesignTask | null;
 }
@@ -242,18 +261,30 @@ export interface DesignTask {
 export const isOpenTask = (task: DesignTask | null | undefined) =>
   task?.status === 'WAITING' || task?.status === 'ASSIGNED';
 
+export interface Member { name: string; size: string; number: string; lines: string }
+export interface KitSpecs {
+  product: Option;
+  quantity: number;
+  kitOrder: { members: Member[]; ready: boolean; revision: number };
+  quote?: Quote;
+}
+
 export interface Workspace {
+  kitSpecs?: KitSpecs | null;
   status: SessionStatus;
   lockedProductId: string | null;
   task: DesignTask | null;
   views: ProductView[];
   versions: DesignVersion[];
   latestJob: {
+    connectionFailed?: boolean;
     id: string;
     kind: 'CREATE' | 'EDIT';
     status: 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
   } | null;
   usage: { used: number; limit: number; remaining: number; resetsAt: string };
+  /** The texts the AI prints from the answers, on the front and on the back. */
+  printedTexts: { front: string[]; back: string[] };
 }
 
 export const getWorkspace = (id: string) => api<Workspace>(`/design/sessions/${id}/workspace`);
@@ -265,6 +296,13 @@ export const editImage = (id: string, versionId: string, request: string) =>
   api<{ id: string }>(`/design/sessions/${id}/edits`, {
     method: 'POST',
     body: JSON.stringify({ versionId, request }),
+  });
+
+/** "Vẽ lại chữ": the AI redraws the answers' front texts on this image. 1 credit. */
+export const redrawText = (id: string, versionId: string) =>
+  api<{ id: string }>(`/design/sessions/${id}/text-redraws`, {
+    method: 'POST',
+    body: JSON.stringify({ versionId }),
   });
 
 export const createViewTask = (id: string, viewId: string, requirement: string) =>
@@ -394,7 +432,12 @@ const viewAction = (action: string) => (id: string, viewId: string) =>
   api<unknown>(`/design/sessions/${id}/views/${viewId}/${action}`, { method: 'POST' });
 
 export const generateView = viewAction('generate');
-export const regenerateView = viewAction('regenerate');
+/** "Tạo lại": with a note, the AI edits the view's image as asked; without, it draws the view again. */
+export const regenerateView = (id: string, viewId: string, note = '') =>
+  api<unknown>(`/design/sessions/${id}/views/${viewId}/regenerate`, {
+    method: 'POST',
+    body: JSON.stringify(note.trim() ? { note: note.trim() } : {}),
+  });
 export const approveView = viewAction('approve');
 
 export const addExtraView = (id: string, description: string) =>
@@ -532,6 +575,7 @@ export interface Order {
     product: Option & { shirtType: string };
     colour: Option & { hex: string };
     material: Option;
+    members?: Member[];
     size: string;
     quantity: number;
     quote: Quote | null;

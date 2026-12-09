@@ -210,9 +210,10 @@ Design:
 - `POST /design/sessions` (customer), with an optional `templateId` that fills the draft with the template's answers (400 `unknown-template` or `template-mismatch`); `GET /design/sessions` (customer); `GET /design/sessions/:id`
 - `PUT /design/sessions/:id/answers`, `POST /design/sessions/:id/answers/submit` (customer)
 - `POST /design/sessions/:id/images`, `POST /design/sessions/:id/edits` (customer)
-- `GET /design/sessions/:id/workspace`: everything the design screen needs, including the latest whole-shirt task and each view's latest task
+- `POST /design/sessions/:id/text-redraws` (customer): "Vẽ lại chữ". Body: `versionId`. An AI edit (1 credit, `kind: EDIT`, `editRequest: "Vẽ lại chữ"`) whose prompt names every front text from the answers (team name, front number, sponsor, shirt text, quoted crest lettering) with its spelling and asks the AI to redraw only the lettering. 400 when the answers put no text on the front; otherwise the same rules as an edit.
+- `GET /design/sessions/:id/workspace`: everything the design screen needs, including the latest whole-shirt task and each view's latest task. `printedTexts` (`{ front: string[], back: string[] }`) lists the texts the AI prints from the answers, and each view has `source` (`AI`, `DESIGNER` or `null`); the web shows the note "AI có thể vẽ sai chữ hoặc dấu…" on AI images with text, and "Vẽ lại chữ" in the studio.
 - `POST /design/sessions/:id/main-image` (customer)
-- `POST /design/sessions/:id/views/:viewId/generate | regenerate | approve`, `POST /design/sessions/:id/views`, `POST /design/sessions/:id/lock` (customer)
+- `POST /design/sessions/:id/views/:viewId/generate | regenerate | approve`, `POST /design/sessions/:id/views`, `POST /design/sessions/:id/lock` (customer). `regenerate` takes an optional `note` (up to 1000 characters): with it, the AI edits the view's current image as asked (the job's `parentVersionId` is that image and `editRequest` is the note; a back drawn from the answers also names its texts with their spelling); without it, the view is drawn again from the front. 1 credit either way.
 - `GET /design/locked-products/:id`
 
 Tasks and chat:

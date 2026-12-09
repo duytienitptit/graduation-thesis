@@ -1,5 +1,7 @@
 'use client';
 
+import { MemberList } from '@/components/kit-roster';
+
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -121,7 +123,7 @@ export default function OrderPage() {
               <dt className="text-muted-foreground">Chất liệu</dt>
               <dd className="text-foreground">{order.snapshot.material.name}</dd>
               <dt className="text-muted-foreground">Kích cỡ</dt>
-              <dd className="text-foreground tabular-nums">{order.snapshot.size}</dd>
+              <dd className="text-foreground tabular-nums">{order.snapshot.size}{order.snapshot.members && <MemberList members={order.snapshot.members} />}</dd>
               <dt className="text-muted-foreground">Số lượng</dt>
               <dd className="text-foreground tabular-nums">{order.snapshot.quantity} áo</dd>
               <dt className="text-muted-foreground">

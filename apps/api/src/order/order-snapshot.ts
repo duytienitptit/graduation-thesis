@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import type { SpecSnapshot } from '../design/design-session.service.js';
 import { Product, Quote } from '../integrations/catalog/catalog.port.js';
-import { chooseOptions, quote } from '../integrations/catalog/pricing.js';
+import { chooseOptions, quote, rosterQuote } from '../integrations/catalog/pricing.js';
 
 /**
  * Where the order's price came from.
@@ -18,6 +18,7 @@ export interface OrderSnapshot {
   size: string;
   quantity: number;
   quote: Quote | null;
+  members?: NonNullable<SpecSnapshot['kitOrder']>['members'];
   priceSource: PriceSource;
   coupon?: { id:string; code:string; kind:'PERCENT'|'FIXED'; value:number; subtotal:number; discountAmount:number };
 }
@@ -30,8 +31,10 @@ export function orderSnapshot(specs: SpecSnapshot, product: Product | null): Ord
     material: specs.material,
     size: specs.size,
     quantity: specs.quantity,
+    ...(specs.kitOrder ? { members: specs.kitOrder.members } : {}),
   };
   try {
+    if (specs.kitOrder?.ready) return { ...base, quote: rosterQuote(product, specs, specs.kitOrder.members), priceSource: 'CATALOG' };
     const chosen = chooseOptions(product, {
       productId: specs.product.id,
       colourId: specs.colour.id,

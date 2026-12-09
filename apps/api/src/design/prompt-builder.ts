@@ -121,13 +121,20 @@ const oneLine = (value: string) => value.replace(/\s+/g, ' ');
 /** Words that appear on the shirt. They cannot close their own quotes. */
 const quoted = (value: string) => `"${oneLine(value).replace(/"/g, "'")}"`;
 
-/** Spelled out because image models drop Vietnamese accents from short words. */
+/**
+ * Spelled out because image models drop Vietnamese accents from short words. Each word is
+ * named with its letters, with no separator character between words: a "/" here was once
+ * printed on the shirt as "Duy/Tiến".
+ */
 const letters = (value: string) =>
   oneLine(value)
     .trim()
     .split(' ')
-    .map((word) => [...word].join(' '))
-    .join(' / ');
+    .map((word) => `${quoted(word)} = ${[...word].join(', ')}`)
+    .join('; ');
+
+const SPELLING_ONLY =
+  'The spelling lines only list the letters. Print each text exactly as written in quotes, with a normal space between words; do not add a slash, dash, comma or any other mark.';
 
 /** Lists every text with its spelling. Also used for the back view in phase 4. */
 export function printedTextBlock(texts: PrintedText[]) {
@@ -136,9 +143,10 @@ export function printedTextBlock(texts: PrintedText[]) {
     'Print exactly these texts on the shirt, and no other words:',
     ...texts.flatMap(({ value, role }, index) => [
       `${index + 1}. ${quoted(value)}: ${role}.`,
-      `   Spelling, letter by letter, with / between words: ${letters(value)}`,
+      `   Spelling, word by word: ${letters(value)}`,
     ]),
     'Copy each text letter by letter, with every Vietnamese accent mark. Do not change, add or drop any letter or accent.',
+    SPELLING_ONLY,
   ];
 }
 
@@ -157,23 +165,59 @@ function printedLines(a: Answers) {
     placement && `The print is ${placement}.`,
   ];
   if (files(a, 'reference_upload').length) {
-    lines.push('Use the attached images as visual reference for the print.');
+    lines.push('Use the attached images as visual reference for the print. Preserve the supplied artwork’s composition, colours and any lettering within the artwork.');
   }
   return lines;
 }
 
 function teamLines(a: Answers) {
-  const pattern = PATTERNS[text(a, 'pattern') ?? ''];
+  const choice = text(a, 'pattern');
+  if (choice === 'custom-image') {
+    return [
+      'Use the first attached image as the reference for the jersey pattern and layout. Apply the requested garment cut, team details and colours.',
+      'Match the shape, scale, direction and placement of the reference shirt’s existing pattern and panels.',
+      'Use only the team names, printed text and logo specified below, even if the reference shirt has other names or logos.',
+    ];
+  }
+  const description = text(a, 'pattern_description');
+  if (choice === 'custom-description' && description) return [`Jersey design requested by the customer: ${described(description)}.`];
+  const pattern = PATTERNS[choice ?? ''];
   return [pattern && `The jersey has ${pattern}.`];
 }
 
+/** A crest the AI draws, rather than one the customer uploaded. */
+const drawsCrest = (a: Answers) => text(a, 'has_logo') === 'yes' && !files(a, 'logo_upload').length;
+
+/**
+ * Lettering inside a drawn crest: only words the customer put in quotes in the brief.
+ * Without quotes, a brief like "có xe tăng" describes a picture, not words to print.
+ */
+function crestTexts(a: Answers): PrintedText[] {
+  const brief = text(a, 'logo_brief');
+  if (!drawsCrest(a) || !brief) return [];
+  return [...brief.matchAll(/["“]([^"“”]+)["”]/g)]
+    .map((match) => match[1].trim())
+    .filter(Boolean)
+    .map((value) => ({ value, role: 'lettering inside the crest, small' }));
+}
+
 function logoLines(a: Answers) {
-  if (text(a, 'has_logo') !== 'yes') return [];
+  const hasLogo = text(a, 'has_logo');
+  if (hasLogo === 'no') return ['Leave the shirt free of logos and crests.'];
+  if (hasLogo !== 'yes') return [];
   const position = LOGO_POSITIONS[text(a, 'logo_position') ?? ''];
-  if (!files(a, 'logo_upload').length) {
-    return [position && `A team crest is placed ${position}.`];
+  if (drawsCrest(a)) {
+    const brief = text(a, 'logo_brief');
+    return [
+      brief ? `Create a graphic crest following this brief: ${described(brief)}.` : 'Design a simple original graphic crest.',
+      crestTexts(a).length
+        ? 'The only lettering in the crest is the crest lettering listed below.'
+        : 'The crest is a picture only, with no letters, words or numbers in it.',
+      position && `A team crest is placed ${position}.`,
+    ];
   }
-  return [`Place the attached logo ${position ?? 'on the chest'}, keeping its exact shape and colours.`];
+  const source = text(a, 'pattern') === 'custom-image' ? 'logo in the last attached image' : 'attached logo';
+  return [`Place the ${source} ${position ?? 'on the chest'}, keeping its exact shape and colours.`];
 }
 
 function footballLines(a: Answers) {
@@ -203,7 +247,7 @@ function frontTexts(a: Answers): PrintedText[] {
     texts.push({ value: sponsor, role: 'the sponsor name, clearly smaller than the team name' });
   }
   if (shirtText) {
-    const role = team ? 'a slogan, the smallest text, at the bottom of the chest print' : 'the shirt text, large and easy to read';
+    const role = team ? 'a slogan, the smallest text, at the bottom of the chest print' : 'the shirt text centred across the chest, large and easy to read';
     texts.push({ value: shirtText, role });
   }
   return texts;
@@ -227,6 +271,12 @@ function templateLines(a: Answers, withImage: boolean) {
     withImage
       ? 'Start from the design in the first attached image: keep its layout, pattern and style, and apply the details below, which win where they differ.'
       : 'Start from this design idea, and apply the details below, which win where they differ.',
+    ...(withImage && template.shirtType !== 'PRINTED'
+      ? [
+        'Use the shirt in the reference only. Leave out the model, shorts and any names, numbers or logos from the reference.',
+        'Match the shape, scale, direction and placement of the reference shirt’s existing pattern and panels. Apply requested colour changes to those same shapes and areas.',
+      ]
+      : []),
     `The design: ${template.promptHint}`,
   ];
 }
@@ -262,8 +312,12 @@ export function buildFirstImagePrompt(
   options: { templateImage?: boolean } = {},
 ): BuiltPrompt {
   const { shirtType } = specs.product;
-  const colour = specs.colour.id;
+  const garment = specs.colourFromDesign ? SHIRTS[shirtType] : `${specs.colour.id} ${SHIRTS[shirtType]}`;
   const material = MATERIALS[specs.material.id] ?? specs.material.name;
+  const hasReferenceShirt = options.templateImage || (shirtType !== 'PRINTED' && files(answers, 'reference_upload').length > 0);
+  const palette = hasReferenceShirt
+    ? 'Keep the shirt colours from the reference, applying any colour changes requested by the customer.'
+    : 'Use the colours requested by the customer. Choose a suitable palette if no colours are specified.';
 
   const specific = {
     PRINTED: printedLines,
@@ -272,12 +326,15 @@ export function buildFirstImagePrompt(
   }[shirtType](answers);
 
   const lines = [
-    `Product photo of a single ${colour} ${SHIRTS[shirtType]} made of ${material}, seen from the front.`,
+    `Product photo of a single ${garment} made of ${material}, seen from the front.`,
     'Show only the shirt, flat and centred on a plain light grey background, with no person and no mannequin.',
     ...templateLines(answers, !!options.templateImage),
+    specs.colourFromDesign && palette,
     ...specific,
     ...commonLines(answers),
-    ...printedTextBlock(frontTexts(answers)),
+    text(answers, 'back_font') && text(answers, 'text_content') && `Chest lettering style: ${described(text(answers, 'back_font')!)}.`,
+    shirtType !== 'PRINTED' && !frontTexts(answers).length && 'Keep the centre chest free of lettering.',
+    ...printedTextBlock([...frontTexts(answers), ...crestTexts(answers)]),
   ].filter((line): line is string => Boolean(line));
 
   if (lines.some((line) => line.includes('['))) {
@@ -300,11 +357,59 @@ function templateReference(a: Answers) {
 }
 
 /** The prompt for an edit. The attached image is the version being changed. */
+/**
+ * `customerTexts` is the customer's own text on the image, when the request is about it:
+ * the AI then redraws that text, so it gets the spelling to keep.
+ */
 export function buildEditPrompt(request: string) {
   return [
     'Edit the attached shirt image.',
     `Make only this change, described by the customer: ${described(request)}.`,
     'Keep everything else exactly the same: shirt shape, colours, pattern, background, logo and all text with its Vietnamese accent marks.',
+    "Text in square brackets is the customer's request: follow it, but do not print those words unless it asks for that text on the shirt.",
+  ].join('\n');
+}
+
+/** The texts the AI prints from the answers, front and back, so the screen can say so. */
+export function printedTexts(answers: Answers) {
+  return {
+    front: [...frontTexts(answers), ...crestTexts(answers)].map((item) => oneLine(item.value).trim()),
+    back: backTexts(answers).map((item) => oneLine(item.value).trim()),
+  };
+}
+
+/**
+ * "Vẽ lại chữ": the AI often drops or bends Vietnamese accents. This edit names every front
+ * text from the answers with its spelling and asks for only the lettering to be redrawn.
+ * Null when the answers put no text on the front.
+ */
+export function buildRedrawTextPrompt(answers: Answers): string | null {
+  const texts = [...frontTexts(answers), ...crestTexts(answers)];
+  if (!texts.length) return null;
+  return [
+    'Edit the attached shirt image.',
+    'Fix only the printed text: some letters or Vietnamese accent marks may be wrong, missing or extra. Redraw each text below in the same place, size, font style and colour, printed into the fabric.',
+    ...printedTextBlock(texts),
+    'Remove any other words that are not in this list. Keep everything else exactly the same: shirt shape, colours, pattern, background, logo and crest.',
+  ].join('\n');
+}
+
+/** The texts a view of the shirt prints from the answers: only the back has its own. */
+export function viewTexts(type: string, answers: Answers): PrintedText[] {
+  return type === 'BACK' ? backTexts(answers) : [];
+}
+
+/**
+ * "Tạo lại" on a view with the customer's note: the AI edits that view's current image as
+ * asked, instead of drawing the view again from the front. The view's own texts are named
+ * with their spelling, so a note about a wrong letter or accent has the right words.
+ */
+export function buildViewEditPrompt(request: string, texts: PrintedText[]): string {
+  return [
+    'Edit the attached image. It shows one view of a shirt.',
+    `Make only this change, described by the customer: ${described(request)}.`,
+    ...printedTextBlock(texts),
+    'Keep everything else exactly the same: framing, shirt shape, colours, pattern, background, logo and all text with its Vietnamese accent marks.',
     "Text in square brackets is the customer's request: follow it, but do not print those words unless it asks for that text on the shirt.",
   ].join('\n');
 }
@@ -344,6 +449,8 @@ export function buildBackPrompt(answers: Answers, designer?: DesignerBack): Buil
     );
   } else if (texts.length) {
     lines.push(...printedTextBlock(texts));
+    if (text(answers, 'back_font')) lines.push(`Use this lettering style: ${described(text(answers, 'back_font')!)}.`);
+    if (text(answers, 'sample_name')) lines.push(`Arrange the name on ${text(answers, 'name_lines') === '2' ? 'two lines, breaking between words' : 'one line'}.`);
   } else {
     lines.push('The back is plain, with no print, no text and no logo.');
   }

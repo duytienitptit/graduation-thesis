@@ -13,7 +13,17 @@ import {
   Query,
   StreamableFile,
 } from '@nestjs/common';
-import { IsIn, IsObject, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsIn,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 import { Role } from '../generated/prisma/enums.js';
 import { CurrentUser, Public, Roles } from '../integrations/auth/auth.decorators.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
@@ -25,6 +35,18 @@ import { DesignViewsService } from './design-views.service.js';
 import { QUESTION_SETS } from './question-sets.js';
 import { hasTemplateImage, templateCard, templateImagePath } from './templates.js';
 import { TEMPLATES } from './templates.data.js';
+import { MAX_ROSTER } from './roster.js';
+
+class StartDraftDto {
+  @IsString() productId!: string;
+  /** Left out when a team template gives the colour. */
+  @IsOptional() @IsString() colourId?: string;
+  @IsOptional() @IsString() @MaxLength(80) templateId?: string;
+}
+class RosterDto {
+  /** One row per shirt; the service checks each row. */
+  @IsArray() @ArrayMaxSize(MAX_ROSTER) members!: unknown[];
+}
 
 class CreateSessionDto extends ChosenSpecsDto {
   /** The gallery template the customer picked; without it the question page asks. */
@@ -57,6 +79,19 @@ class EditImageDto {
   @MinLength(1)
   @MaxLength(1000)
   request!: string;
+}
+
+class RedrawTextDto {
+  @IsUUID()
+  versionId!: string;
+}
+
+class RegenerateViewDto {
+  /** What to change on this view; empty draws the view again from the front. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
 }
 
 class ChooseMainDto {
@@ -107,6 +142,23 @@ export class DesignController {
   templateImage(@Param('id') id: string) {
     if (!hasTemplateImage(id)) throw new NotFoundException();
     return new StreamableFile(createReadStream(templateImagePath(id)));
+  }
+
+  /** A studio draft for any shirt type; size and quantity come in step 2. */
+  @Roles(Role.CUSTOMER)
+  @Post('kits')
+  startDraft(@CurrentUser() user: AuthUser, @Body() body: StartDraftDto) {
+    return this.sessions.startDraft(user, body.productId, body.colourId, body.templateId);
+  }
+
+  @Roles(Role.CUSTOMER)
+  @Put('sessions/:id/roster')
+  saveRoster(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: RosterDto,
+  ) {
+    return this.sessions.saveRoster(user, id, body.members);
   }
 
   @Roles(Role.CUSTOMER)
@@ -160,6 +212,16 @@ export class DesignController {
     return this.images.edit(user, id, body.versionId, body.request);
   }
 
+  @Roles(Role.CUSTOMER)
+  @Post('sessions/:id/text-redraws')
+  redrawText(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: RedrawTextDto,
+  ) {
+    return this.images.redrawText(user, id, body.versionId);
+  }
+
   @Get('sessions/:id/workspace')
   workspace(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.images.workspace(user, id);
@@ -191,8 +253,9 @@ export class DesignController {
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('viewId', ParseUUIDPipe) viewId: string,
+    @Body() body: RegenerateViewDto,
   ) {
-    return this.views.regenerate(user, id, viewId);
+    return this.views.regenerate(user, id, viewId, body.note);
   }
 
   @Roles(Role.CUSTOMER)

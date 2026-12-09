@@ -71,7 +71,8 @@ describe('the shopping-style questions', () => {
   });
 
   it('takes a template of the same shirt type, or none', () => {
-    expect(cleanAnswers(FOOTBALL, { template: 'football-hoops' }).errors).toEqual([]);
+    expect(cleanAnswers(QUESTION_SETS.PRINTED, { template: 'printed-01-capybara-chill' }).errors).toEqual([]);
+    expect(cleanAnswers(FOOTBALL, { template: 'football-hoops' }).errors[0]?.code).toBe('invalid');
     expect(cleanAnswers(FOOTBALL, { template: 'none' }).errors).toEqual([]);
     expect(cleanAnswers(FOOTBALL, { template: 'volleyball-wave' }).errors[0]?.code).toBe('invalid');
   });
@@ -84,7 +85,7 @@ describe('the shopping-style questions', () => {
 
   it('asks occasion, style and theme only when starting from scratch', () => {
     const printed = QUESTION_SETS.PRINTED;
-    const fromTemplate = missingRequired(printed, { template: 'printed-cute-cat' }).map((e) => e.questionId);
+    const fromTemplate = missingRequired(printed, { template: 'printed-01-capybara-chill' }).map((e) => e.questionId);
     expect(fromTemplate).not.toEqual(expect.arrayContaining(['occasion']));
     expect(fromTemplate).not.toContain('theme');
     const fromScratch = missingRequired(printed, { template: 'none' }).map((e) => e.questionId);
@@ -117,6 +118,15 @@ describe('missingRequired', () => {
     expect(missingRequired(FOOTBALL, COMPLETE_FOOTBALL)).toEqual([]);
   });
 
+  it.each([
+    ['custom-description', 'pattern_description', 'Sóng xanh hai bên sườn'],
+    ['custom-image', 'reference_upload', ['jersey-image']],
+  ])('requires the matching input when the customer chooses %s', (pattern, questionId, value) => {
+    const answers = { ...COMPLETE_FOOTBALL, pattern };
+    expect(missingRequired(FOOTBALL, answers)).toEqual([{ questionId, code: 'required' }]);
+    expect(missingRequired(FOOTBALL, { ...answers, [questionId]: value })).toEqual([]);
+  });
+
   it('requires a follow-up only once it is visible', () => {
     const answers = { ...COMPLETE_FOOTBALL, has_text: 'yes' };
     expect(missingRequired(FOOTBALL, answers)).toEqual([
@@ -126,7 +136,8 @@ describe('missingRequired', () => {
 
   it('does not require optional questions', () => {
     const missing = missingRequired(FOOTBALL, {}).map((error) => error.questionId);
-    expect(missing).toContain('team_name');
+    expect(missing).toContain('pattern');
+    expect(missing).not.toContain('team_name');
     expect(missing).not.toContain('sponsor');
     expect(missing).not.toContain('logo_upload');
   });

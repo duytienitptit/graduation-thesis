@@ -102,9 +102,12 @@ const shirtText: Question[] = [
   },
 ];
 
-const teamName: Question = { id: 'team_name', type: 'text', label: 'Tên đội là gì?', required: true };
+const teamName: Question = { id: 'team_name', type: 'text', label: 'Tên đội (nếu cần in)', required: false };
 
 const sampleNameAndNumber: Question[] = [
+  { id: 'back_font', type: 'text', label: 'Kiểu chữ in', required: false },
+  { id: 'name_lines', type: 'text', label: 'Số dòng cho tên dài', required: false },
+  { id: 'logo_brief', type: 'text', label: 'Mô tả logo', required: false },
   {
     id: 'sample_name',
     type: 'text',
@@ -181,13 +184,28 @@ const notes: QuestionSection = {
   ],
 };
 
-const pattern = choice('pattern', 'Bạn muốn họa tiết nào?', [
-  { value: 'plain', label: 'Trơn' },
-  { value: 'vertical-stripes', label: 'Sọc dọc' },
-  { value: 'horizontal-stripes', label: 'Sọc ngang' },
-  { value: 'diagonal-stripes', label: 'Sọc chéo' },
-  { value: 'gradient', label: 'Chuyển màu' },
-]);
+const patternQuestions: Question[] = [
+  {
+    id: 'pattern', type: 'choice', label: 'Mẫu áo đội', required: true,
+    options: [
+      { value: 'plain', label: 'Trơn' },
+      { value: 'vertical-stripes', label: 'Sọc dọc' },
+      { value: 'horizontal-stripes', label: 'Sọc ngang' },
+      { value: 'diagonal-stripes', label: 'Sọc chéo' },
+      { value: 'gradient', label: 'Chuyển màu' },
+      { value: 'custom-description', label: 'Mô tả mẫu' },
+      { value: 'custom-image', label: 'Gửi ảnh mẫu' },
+    ],
+  },
+  {
+    id: 'pattern_description', type: 'longText', label: 'Mô tả mẫu áo đội', required: true,
+    visibleWhen: { questionId: 'pattern', equals: 'custom-description' },
+  },
+  {
+    id: 'reference_upload', type: 'upload', label: 'Ảnh áo mẫu', required: true, maxFiles: 1,
+    visibleWhen: { questionId: 'pattern', equals: 'custom-image' },
+  },
+];
 
 const PRINTED: QuestionSet = {
   sections: [
@@ -287,7 +305,7 @@ const FOOTBALL: QuestionSet = {
     {
       title: 'Chi tiết áo',
       questions: [
-        pattern,
+        ...patternQuestions,
         choice('collar', 'Bạn muốn kiểu cổ nào?', [
           { value: 'round', label: 'Cổ tròn' },
           { value: 'v-neck', label: 'Cổ tim' },
@@ -316,7 +334,7 @@ const VOLLEYBALL: QuestionSet = {
           { value: 'sleeveless', label: 'Sát nách' },
           { value: 'short', label: 'Tay ngắn' },
         ]),
-        pattern,
+        ...patternQuestions,
         choice('number_position', 'Số áo in ở đâu?', [
           { value: 'front', label: 'Mặt trước' },
           { value: 'back', label: 'Mặt sau' },

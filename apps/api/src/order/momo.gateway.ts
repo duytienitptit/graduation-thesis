@@ -45,7 +45,8 @@ export class MomoGateway {
 
   async create(id: string, amount: number, sessionId: string) {
     const s = this.required();
-    const redirectUrl = `${s.origin}/design/${sessionId}?payment=return`;
+    // Back on the deposit page, which reads the payment state itself.
+    const redirectUrl = `${s.origin}/design/${sessionId}/dat-coc?payment=return`;
     const body = {
       partnerCode: s.partnerCode, requestId: id, orderId: id, amount,
       orderInfo: `FaxTech - Coc 30% ${id}`, redirectUrl, ipnUrl: s.ipnUrl,

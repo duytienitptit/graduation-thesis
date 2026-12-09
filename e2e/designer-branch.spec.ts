@@ -1,9 +1,7 @@
 import { deflateSync } from 'node:zlib';
-import { APIRequestContext, Browser, expect, Page, test } from '@playwright/test';
-import { API_PORT } from '../playwright.config';
-import { CUSTOMER, DESIGNER, PASSWORD } from './test-data';
-
-const API = `http://localhost:${API_PORT}`;
+import { APIRequestContext, expect, Page, test } from '@playwright/test';
+import { API, auth, open, orderAndLock, sessionWithImage, tokenFor } from './helpers';
+import { CUSTOMER, DESIGNER } from './test-data';
 
 /** A real PNG of one colour, so the browser shows it. */
 function png(red: number, green: number, blue: number) {
@@ -54,71 +52,6 @@ const pdf = {
   mimeType: 'application/pdf',
   buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
 };
-
-/** Logs in through the API and keeps the session token from its cookie, to send as Bearer. */
-async function tokenFor(request: APIRequestContext, email: string) {
-  const res = await request.post(`${API}/auth/login`, { data: { email, password: PASSWORD } });
-  expect(res.ok()).toBe(true);
-  const cookie = res.headersArray().find(
-    (header) => header.name.toLowerCase() === 'set-cookie' && header.value.startsWith('session='),
-  );
-  return cookie!.value.split(';')[0].slice('session='.length);
-}
-
-const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
-
-/** Questions and the first AI image come before this flow, so they are set up directly. */
-async function sessionWithImage(request: APIRequestContext, token: string) {
-  const headers = auth(token);
-  const session = await (
-    await request.post(`${API}/design/sessions`, {
-      headers,
-      data: {
-        productId: 'printed-shirt',
-        colourId: 'white',
-        materialId: 'cotton',
-        size: 'M',
-        quantity: 2,
-      },
-    })
-  ).json();
-
-  const answers = {
-    main_image: 'Một con mèo đội mũ',
-    image_style: 'cartoon',
-    print_placement: 'large-centre-chest',
-    back_print: 'plain',
-    template: 'none',
-    theme: 'animals',
-    occasion: 'personal',
-    style: 'minimal',
-    has_text: 'no',
-  };
-  const saved = await request.put(`${API}/design/sessions/${session.id}/answers`, {
-    headers,
-    data: { answers },
-  });
-  expect(saved.ok()).toBe(true);
-  const submitted = await request.post(`${API}/design/sessions/${session.id}/answers/submit`, {
-    headers,
-  });
-  expect(submitted.ok()).toBe(true);
-  const created = await request.post(`${API}/design/sessions/${session.id}/images`, { headers });
-  expect(created.ok()).toBe(true);
-  return session.id as string;
-}
-
-/** Logs in through the real login screen, in a browser of its own. */
-async function open(browser: Browser, person: { email: string }) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-  const page = await context.newPage();
-  await page.goto('/login');
-  await page.getByLabel('Email').fill(person.email);
-  await page.getByLabel('Mật khẩu').fill(PASSWORD);
-  await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
-  await page.waitForURL((url) => url.pathname !== '/login');
-  return page;
-}
 
 const say = async (page: Page, text: string) => {
   await page.getByLabel('Tin nhắn', { exact: true }).last().fill(text);
@@ -230,9 +163,7 @@ test('a task goes from the customer through a designer to a locked product', asy
       await expect(customer.getByTestId(type).getByText('Đã duyệt')).toBeVisible();
     }
 
-    await customer.getByRole('button', { name: 'Chốt sản phẩm' }).click();
-    await customer.getByRole('button', { name: 'Chốt sản phẩm' }).click();
-    await expect(customer.getByText('Sản phẩm đã được chốt.')).toBeVisible();
+    await orderAndLock(customer);
     await customer.screenshot({ path: 'test-results/customer-locked.png', fullPage: true });
   });
 
@@ -320,7 +251,7 @@ test('a designer redoes one view, and the customer approves it and locks', async
   await back.getByLabel('Góc này cần sửa gì?').fill('Chữ ở lưng bị lệch');
   await back.getByRole('button', { name: 'Gửi cho designer' }).click();
   await expect(back.getByText('Đang tìm designer')).toBeVisible();
-  await expect(customer.getByRole('button', { name: 'Chốt sản phẩm' })).toBeDisabled();
+  await expect(customer.getByRole('button', { name: 'Tiếp tục: Số lượng và size' })).toBeDisabled();
 
   const { views } = await workspaceOf(request, tokens.customer, sessionId);
   const backTask = views.find((view: { type: string }) => view.type === 'BACK').task;
@@ -342,11 +273,15 @@ test('a designer redoes one view, and the customer approves it and locks', async
   await expect(back.getByText('Designer đang làm góc này')).toHaveCount(0);
   await back.getByRole('button', { name: 'Duyệt' }).click();
   const closeUp = customer.getByTestId('view-CLOSE_UP');
+  // "Tạo lại" asks what to change; with a note the AI edits this view's image.
+  const before = await closeUp.getByRole('img').getAttribute('src');
+  await closeUp.getByRole('button', { name: 'Tạo lại' }).click();
+  await closeUp.getByLabel('Góc này cần sửa gì?').fill('Logo to hơn một chút');
+  await closeUp.getByRole('button', { name: 'Sửa góc này' }).click();
+  await expect(closeUp.getByRole('img')).not.toHaveAttribute('src', before!);
   await closeUp.getByRole('button', { name: 'Duyệt' }).click();
   await expect(closeUp.getByText('Đã duyệt')).toBeVisible();
-  await customer.getByRole('button', { name: 'Chốt sản phẩm' }).click();
-  await customer.getByRole('button', { name: 'Chốt sản phẩm' }).click();
-  await expect(customer.getByText('Sản phẩm đã được chốt.')).toBeVisible();
+  await orderAndLock(customer);
 
   const { lockedProductId } = await workspaceOf(request, tokens.customer, sessionId);
   const locked = await (

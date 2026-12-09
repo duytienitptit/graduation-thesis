@@ -30,7 +30,7 @@ const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',
 );
-const WITH_IMAGE = 'printed-cute-cat';
+const WITH_IMAGE = 'printed-01-capybara-chill';
 
 describe('design templates', () => {
   let app: INestApplication;
@@ -85,9 +85,13 @@ describe('design templates', () => {
     expect(all[0]).not.toHaveProperty('promptHint');
 
     const teams = (await request(server()).get('/design/templates?shirtType=FOOTBALL&occasion=team').expect(200))
-      .body as { shirtType: string; occasions: string[] }[];
-    expect(teams.length).toBeGreaterThan(0);
-    expect(teams.every((t) => t.shirtType === 'FOOTBALL' && t.occasions.includes('team'))).toBe(true);
+      .body as { id: string; shirtType: string; image: string | null }[];
+    const expectedFootballIds = TEMPLATES
+      .filter(t => t.shirtType === 'FOOTBALL' && t.occasions.includes('team'))
+      .map(t => t.id);
+    expect(teams).toHaveLength(expectedFootballIds.length);
+    expect(teams.map(t => t.id)).toEqual(expectedFootballIds);
+    expect(teams.every(t => t.shirtType === 'FOOTBALL' && t.image === `/design/templates/${t.id}/image`)).toBe(true);
 
     await request(server()).get('/design/templates?shirtType=HAT').expect(400);
   });
@@ -106,9 +110,9 @@ describe('design templates', () => {
   });
 
   it('starts a session with the template answers filled in', async () => {
-    const res = await startSession({ ...printed, templateId: 'printed-family-heart' }).expect(201);
-    const template = TEMPLATES.find((t) => t.id === 'printed-family-heart')!;
-    expect(res.body.answers).toEqual({ template: 'printed-family-heart', ...template.defaults });
+    const res = await startSession({ ...printed, templateId: 'printed-26-cheems-bonk' }).expect(201);
+    const template = TEMPLATES.find((t) => t.id === 'printed-26-cheems-bonk')!;
+    expect(res.body.answers).toEqual({ template: 'printed-26-cheems-bonk', ...template.defaults });
 
     const plain = await startSession(printed).expect(201);
     expect(plain.body.answers).toEqual({});
@@ -116,7 +120,7 @@ describe('design templates', () => {
 
   it('refuses an unknown template or one for another shirt type', async () => {
     expect((await startSession({ ...printed, templateId: 'nope' }).expect(400)).body.code).toBe('unknown-template');
-    expect((await startSession({ ...printed, templateId: 'football-hoops' }).expect(400)).body.code).toBe(
+    expect((await startSession({ ...printed, productId: 'football-shirt', colourId: 'red', materialId: 'mesh', templateId: WITH_IMAGE }).expect(400)).body.code).toBe(
       'template-mismatch',
     );
   });
@@ -136,7 +140,7 @@ describe('design templates', () => {
     }
     expect(done).toMatchObject({ status: 'DONE', referenceFileIds: [`template:${WITH_IMAGE}`] });
 
-    const sent = provider.requests.find((r) => r.prompt.includes('coffee cup'))!;
+    const sent = provider.requests.find((r) => r.prompt.includes('capybara'))!;
     expect(sent.prompt).toContain('Start from the design in the first attached image');
     expect(sent.images[0]).toEqual({ mimeType: 'image/webp', data: expect.any(Buffer) });
   });

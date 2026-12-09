@@ -13,6 +13,7 @@ import {
   AppliedDiscount,
   getDeposit,
   getOrder,
+  listOrders,
   DepositState,
   CheckoutDetails,
   money,
@@ -84,7 +85,7 @@ export function PriceLine({ quote,coupon }: { quote: Quote | null; coupon?: Appl
       <strong className="font-medium text-foreground">{money(quote.total)}</strong>
       <span className="text-muted-foreground">
         {' '}
-        ({quote.quantity} áo × {money(quote.unitPrice)}
+        ({quote.quantity} áo · {money(quote.unitPrice)}/áo bình quân
         {quote.discountPercent ? `, đã giảm ${quote.discountPercent}%` : ''})
       </span>
       {coupon&&<span className="mt-1 block break-words text-sm text-muted-foreground">Mã {coupon.code}: −{money(coupon.discountAmount)}</span>}
@@ -107,8 +108,20 @@ export function OrderPanel({ lockedProductId }: { lockedProductId: string }) {
     if (user?.role !== 'CUSTOMER') return;
     getDeposit(lockedProductId)
       .then(async (deposit) => {
-        if (deposit.orderId) setOrder(await getOrder(deposit.orderId));
-        else setOrder(previous => previous ?? null);
+        if (deposit.orderId) {
+          setOrder(await getOrder(deposit.orderId));
+          return;
+        }
+        setOrder((previous) => previous ?? null);
+        // A returning customer gets the phone and address of their latest order filled in,
+        // unless the form already holds a draft or the deposit's saved details.
+        const orders = await listOrders().catch(() => [] as Order[]);
+        const last = [...orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+        if (last) {
+          setPhone((current) => current || last.phone);
+          setDeliveryAddress((current) => current || last.deliveryAddress);
+          if (last.contactName) setContactName((current) => current || last.contactName);
+        }
       })
       .catch((e: ApiError) => setError(e.message));
   }, [lockedProductId, user?.id, user?.role]);

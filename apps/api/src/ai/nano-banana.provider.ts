@@ -9,9 +9,13 @@ import {
 export const NANO_BANANA_2 = 'gemini-3.1-flash-image';
 
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
-const TIMEOUT_MS = 60_000;
-// Third-party figure from the design doc. Check it against Google's price list.
-const COST_PER_IMAGE_USD = 0.067;
+const TIMEOUT_MS = 120_000;
+// Third-party figures per 1K image. Check them against Google's price list.
+const COST_PER_IMAGE_USD: Record<string, number> = {
+  [NANO_BANANA_2]: 0.067,
+  'gemini-2.5-flash-image': 0.039,
+  'gemini-3.1-flash-lite-image': 0.034,
+};
 
 interface GeminiPart {
   inlineData?: { mimeType: string; data: string };
@@ -34,7 +38,7 @@ export class NanoBananaProvider extends ImageProvider {
   async generate(request: ImageRequest): Promise<ImageResult> {
     const body = await this.call(request);
     const image = this.extractImage(body);
-    return { image, model: this.model, costUsd: COST_PER_IMAGE_USD };
+    return { image, model: this.model, costUsd: COST_PER_IMAGE_USD[this.model] ?? COST_PER_IMAGE_USD[NANO_BANANA_2] };
   }
 
   private async call({ prompt, images }: ImageRequest) {
@@ -61,8 +65,12 @@ export class NanoBananaProvider extends ImageProvider {
           generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '1:1' } },
         }),
       });
-    } catch {
-      throw new ImageProviderError('Image API could not be reached', true);
+    } catch (error) {
+      const cause = error instanceof Error ? error.cause : undefined;
+      const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : undefined;
+      const reason = error instanceof Error && error.name === 'TimeoutError' ? 'TIMEOUT' : code;
+      const suffix = typeof reason === 'string' && /^[A-Z_0-9]{1,48}$/.test(reason) ? ` (${reason})` : '';
+      throw new ImageProviderError('Image API could not be reached' + suffix, true);
     }
 
     if (!res.ok) {
