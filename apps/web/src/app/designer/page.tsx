@@ -107,7 +107,11 @@ function WaitingRow({
         </p>
         <p className="mt-1 line-clamp-3 text-sm">{task.requirement}</p>
       </div>
-      <Button className="shrink-0 self-center max-sm:w-full" disabled={!canTake || busy} onClick={onTake}>
+      <Button
+        className="shrink-0 self-center max-sm:w-full"
+        disabled={!canTake || busy}
+        onClick={onTake}
+      >
         Nhận task
       </Button>
     </div>
@@ -164,16 +168,18 @@ function DesignerHome() {
 
   return (
     <div className="mx-auto max-w-4xl">
-
       <div>
-        <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">Khu vực designer</h1>
+        <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
+          Khu vực designer
+        </h1>
 
         {error && <ErrorNote>{error}</ErrorNote>}
 
         {me && (
           <>
             <p className="mt-2 text-sm text-muted-foreground">
-              Trạng thái của bạn: <span className="font-medium text-foreground">{STATE_LABELS[me.state]}</span>
+              Trạng thái của bạn:{' '}
+              <span className="font-medium text-foreground">{STATE_LABELS[me.state]}</span>
             </p>
 
             <section className="mt-8 border-t border-border pt-6" data-testid="current-task">

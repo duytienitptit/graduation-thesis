@@ -1,4 +1,16 @@
-import { Body, Controller, Delete, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Req, RawBodyRequest } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Headers,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Req,
+  RawBodyRequest,
+} from '@nestjs/common';
 import type { Request } from 'express';
 import { StartDepositDto, CheckoutDetailsDto } from './checkout-details.dto.js';
 import { SepayWebhookDto } from './sepay-webhook.dto.js';
@@ -33,37 +45,68 @@ export class DepositsController {
 
   @Roles(Role.ADMIN)
   @Get('admin/list')
-  list(@Page() page: number) { return this.deposits.adminList(page); }
+  list(@Page() page: number) {
+    return this.deposits.adminList(page);
+  }
 
   @Roles(Role.CUSTOMER)
   @Get(':lockedId')
-  status(@CurrentUser() user: AuthUser, @Param('lockedId', ParseUUIDPipe) id: string) { return this.deposits.status(user, id); }
+  status(@CurrentUser() user: AuthUser, @Param('lockedId', ParseUUIDPipe) id: string) {
+    return this.deposits.status(user, id);
+  }
 
   @Roles(Role.CUSTOMER)
   @Post(':lockedId/check')
   @HttpCode(200)
-  check(@CurrentUser() user: AuthUser, @Param('lockedId', ParseUUIDPipe) id: string) { return this.deposits.check(user, id); }
+  check(@CurrentUser() user: AuthUser, @Param('lockedId', ParseUUIDPipe) id: string) {
+    return this.deposits.check(user, id);
+  }
 
   @Roles(Role.CUSTOMER)
   @Post(':lockedId/coupon')
-  coupon(@CurrentUser() user: AuthUser, @Param('lockedId', ParseUUIDPipe) id: string, @Body() body: ApplyDiscountDto) { return this.deposits.selectCoupon(user, id, body.code); }
+  coupon(
+    @CurrentUser() user: AuthUser,
+    @Param('lockedId', ParseUUIDPipe) id: string,
+    @Body() body: ApplyDiscountDto,
+  ) {
+    return this.deposits.selectCoupon(user, id, body.code);
+  }
 
   @Roles(Role.CUSTOMER)
   @Delete(':lockedId/coupon')
-  removeCoupon(@CurrentUser() user: AuthUser, @Param('lockedId', ParseUUIDPipe) id: string) { return this.deposits.selectCoupon(user, id, null); }
+  removeCoupon(@CurrentUser() user: AuthUser, @Param('lockedId', ParseUUIDPipe) id: string) {
+    return this.deposits.selectCoupon(user, id, null);
+  }
 
   @Roles(Role.CUSTOMER)
   @Post(':lockedId/start')
-  start(@CurrentUser() user: AuthUser, @Param('lockedId', ParseUUIDPipe) id: string, @Body() body: StartDepositDto) { return this.deposits.begin(user, id, body); }
+  start(
+    @CurrentUser() user: AuthUser,
+    @Param('lockedId', ParseUUIDPipe) id: string,
+    @Body() body: StartDepositDto,
+  ) {
+    return this.deposits.begin(user, id, body);
+  }
 
   @Roles(Role.CUSTOMER)
   @Post(':lockedId/checkout')
-  checkout(@CurrentUser() user: AuthUser, @Param('lockedId', ParseUUIDPipe) id: string, @Body() body: CheckoutDetailsDto) { return this.deposits.completeCheckout(user, id, body); }
+  checkout(
+    @CurrentUser() user: AuthUser,
+    @Param('lockedId', ParseUUIDPipe) id: string,
+    @Body() body: CheckoutDetailsDto,
+  ) {
+    return this.deposits.completeCheckout(user, id, body);
+  }
 
   @Public()
   @Post('sepay/webhook')
   @HttpCode(201)
-  async bankWebhook(@Req() req: RawBodyRequest<Request>, @Body() body: SepayWebhookDto, @Headers('x-sepay-signature') signature?: string, @Headers('x-sepay-timestamp') timestamp?: string) {
+  async bankWebhook(
+    @Req() req: RawBodyRequest<Request>,
+    @Body() body: SepayWebhookDto,
+    @Headers('x-sepay-signature') signature?: string,
+    @Headers('x-sepay-timestamp') timestamp?: string,
+  ) {
     await this.deposits.bankWebhook(body, req.rawBody, signature, timestamp);
     return { success: true };
   }
@@ -71,5 +114,7 @@ export class DepositsController {
   @Public()
   @Post('momo/ipn')
   @HttpCode(204)
-  async ipn(@Body() body: MomoIpnDto) { await this.deposits.ipn(body); }
+  async ipn(@Body() body: MomoIpnDto) {
+    await this.deposits.ipn(body);
+  }
 }

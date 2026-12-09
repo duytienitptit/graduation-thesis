@@ -15,7 +15,10 @@ const indexForShirt = (variant: number, shirtType?: string) => {
 function ShirtArt({ shirtType }: { shirtType?: string }) {
   const plateIndex = indexForShirt(0, shirtType);
   return (
-    <div aria-hidden="true" className="flex aspect-square items-center justify-center bg-surface-stone">
+    <div
+      aria-hidden="true"
+      className="flex aspect-square items-center justify-center bg-surface-stone"
+    >
       <TechnicalGarmentSvg index={plateIndex} />
     </div>
   );
@@ -29,8 +32,22 @@ function TechnicalGarmentSvg({ index }: { index: number }) {
       className="size-[78%] text-foreground transition-transform duration-200 ease-[var(--ease-out-expo)] group-hover:scale-[1.03]"
     >
       <defs>
-        <pattern id={`hatch-${index}`} width="6" height="6" patternTransform="rotate(45 0 0)" patternUnits="userSpaceOnUse">
-          <line x1="0" y1="0" x2="0" y2="6" stroke="currentColor" strokeOpacity="0.14" strokeWidth="1" />
+        <pattern
+          id={`hatch-${index}`}
+          width="6"
+          height="6"
+          patternTransform="rotate(45 0 0)"
+          patternUnits="userSpaceOnUse"
+        >
+          <line
+            x1="0"
+            y1="0"
+            x2="0"
+            y2="6"
+            stroke="currentColor"
+            strokeOpacity="0.14"
+            strokeWidth="1"
+          />
         </pattern>
       </defs>
 
@@ -45,7 +62,15 @@ function TechnicalGarmentSvg({ index }: { index: number }) {
             strokeLinejoin="round"
           />
           <path d="M99 36C106 56 134 56 141 36" stroke="currentColor" strokeWidth="1.75" />
-          <rect x="96" y="88" width="48" height="58" stroke="currentColor" strokeWidth="1.5" fill={`url(#hatch-${index})`} />
+          <rect
+            x="96"
+            y="88"
+            width="48"
+            height="58"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            fill={`url(#hatch-${index})`}
+          />
         </>
       )}
 
@@ -151,11 +176,7 @@ function parseHexColour(hex: string): [number, number, number] {
       parseByte(clean[2] + clean[2]),
     ];
   }
-  return [
-    parseByte(clean.slice(0, 2)),
-    parseByte(clean.slice(2, 4)),
-    parseByte(clean.slice(4, 6)),
-  ];
+  return [parseByte(clean.slice(0, 2)), parseByte(clean.slice(2, 4)), parseByte(clean.slice(4, 6))];
 }
 
 /**

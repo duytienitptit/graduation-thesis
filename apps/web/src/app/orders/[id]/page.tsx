@@ -26,7 +26,6 @@ import {
 import { useUser } from '@/lib/use-user';
 import { hasLogo, viewLabel } from '@/lib/views';
 
-
 /** One order: where it stands, what was ordered, the locked images and what happened. */
 export default function OrderPage() {
   const { id } = useParams<{ id: string }>();
@@ -73,7 +72,8 @@ export default function OrderPage() {
         <>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
-              {order.snapshot.product.name}{colourSuffix(order.snapshot)}
+              {order.snapshot.product.name}
+              {colourSuffix(order.snapshot)}
             </h1>
             <Link
               href={`/design/${order.design.sessionId}`}
@@ -82,7 +82,10 @@ export default function OrderPage() {
               Xem lại thiết kế
             </Link>
           </div>
-          <p className="mt-2 break-words text-sm text-muted-foreground">Mã đơn: <strong className="font-medium text-foreground tabular-nums">{orderCode(order)}</strong></p>
+          <p className="mt-2 break-words text-sm text-muted-foreground">
+            Mã đơn:{' '}
+            <strong className="font-medium text-foreground tabular-nums">{orderCode(order)}</strong>
+          </p>
 
           <section
             className="mt-6 rounded-md border border-border bg-surface-subtle p-5 sm:p-6"
@@ -97,7 +100,12 @@ export default function OrderPage() {
             </p>
           </section>
 
-          <DepositReceipt amount={order.depositAmount} total={order.snapshot.quote?.total} paidAt={order.depositPaidAt} transactionId={order.depositTransId} />
+          <DepositReceipt
+            amount={order.depositAmount}
+            total={order.snapshot.quote?.total}
+            paidAt={order.depositPaidAt}
+            transactionId={order.depositTransId}
+          />
           <ProductionProgress status={order.status} />
 
           <section
@@ -115,7 +123,10 @@ export default function OrderPage() {
               <dt className="text-muted-foreground">Chất liệu</dt>
               <dd className="text-foreground">{order.snapshot.material.name}</dd>
               <dt className="text-muted-foreground">Kích cỡ</dt>
-              <dd className="text-foreground tabular-nums">{order.snapshot.size}{order.snapshot.members && <MemberList members={order.snapshot.members} />}</dd>
+              <dd className="text-foreground tabular-nums">
+                {order.snapshot.size}
+                {order.snapshot.members && <MemberList members={order.snapshot.members} />}
+              </dd>
               <dt className="text-muted-foreground">Số lượng</dt>
               <dd className="text-foreground tabular-nums">{order.snapshot.quantity} áo</dd>
               <dt className="text-muted-foreground">
@@ -140,7 +151,9 @@ export default function OrderPage() {
                 </>
               )}
               <dt className="text-muted-foreground">Địa chỉ nhận hàng</dt>
-              <dd className="whitespace-pre-line break-words text-foreground">{order.deliveryAddress || 'Chưa có địa chỉ nhận hàng'}</dd>
+              <dd className="whitespace-pre-line break-words text-foreground">
+                {order.deliveryAddress || 'Chưa có địa chỉ nhận hàng'}
+              </dd>
               {order.note && (
                 <>
                   <dt className="text-muted-foreground">Ghi chú</dt>

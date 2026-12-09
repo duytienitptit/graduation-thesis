@@ -1,11 +1,16 @@
 import { expect, test } from '@playwright/test';
 import { CUSTOMER, PASSWORD } from './test-data';
 
-test('personalizes a printed gallery sample in the studio and generates the first image', async ({ page }) => {
+test('personalizes a printed gallery sample in the studio and generates the first image', async ({
+  page,
+}) => {
   await page.goto('/gallery');
   await page.getByRole('link', { name: /Capybara Chill Đi/ }).click();
   await expect(page.getByRole('navigation', { name: 'Các bước đặt áo' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Capybara Chill Đi' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Capybara Chill Đi' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page.getByTestId('price-from')).toContainText('Giá từ');
 
   await page.getByRole('button', { name: 'Giữa ngực', exact: true }).click();
@@ -26,7 +31,10 @@ test('personalizes a printed gallery sample in the studio and generates the firs
   await page.goBack();
   await expect(page).toHaveURL(/\?buoc=cau-hoi$/);
   await expect(page.getByText('Đây là câu trả lời của thiết kế này.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Capybara Chill Đi' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: 'Capybara Chill Đi' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await page.goForward();
   await expect(page.getByAltText('Ảnh áo đang xem')).toBeVisible();
 

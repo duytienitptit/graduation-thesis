@@ -9,12 +9,27 @@ import { Button } from '@/components/ui/button';
 import { DESIGNER_STATE_LABELS, getDaily, getDesignerFigures, getStats } from '@/lib/admin-api';
 import { money } from '@/lib/api';
 
-function Stat({ label, value, sub, href }: { label: string; value: string | number; sub?: string; href?: string }) {
+function Stat({
+  label,
+  value,
+  sub,
+  href,
+}: {
+  label: string;
+  value: string | number;
+  sub?: string;
+  href?: string;
+}) {
   const body = (
     <>
       <div className="flex items-center justify-between gap-2">
         <span>{label}</span>
-        {href && <ArrowUpRight aria-hidden="true" className="size-4 text-muted-foreground transition-colors group-hover:text-foreground" />}
+        {href && (
+          <ArrowUpRight
+            aria-hidden="true"
+            className="size-4 text-muted-foreground transition-colors group-hover:text-foreground"
+          />
+        )}
       </div>
       <strong>{value}</strong>
       {sub && <small>{sub}</small>}
@@ -22,7 +37,10 @@ function Stat({ label, value, sub, href }: { label: string; value: string | numb
   );
   // Linked cards are bordered and show an arrow; figures without a page sit flat on a tint.
   return href ? (
-    <Link href={href} className="stat-card group block hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+    <Link
+      href={href}
+      className="stat-card group block hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
       {body}
     </Link>
   ) : (
@@ -42,8 +60,10 @@ function Overview() {
   function apply(event: FormEvent) {
     event.preventDefault();
     // The API refuses these too; checking here gives one clear note instead of an error per table.
-    if (from && to && from > to) return setRangeError('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.');
-    if (from && to && (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 > 366) return setRangeError('Khoảng ngày tối đa một năm.');
+    if (from && to && from > to)
+      return setRangeError('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.');
+    if (from && to && (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 > 366)
+      return setRangeError('Khoảng ngày tối đa một năm.');
     setRangeError('');
     setRange({ from: from || undefined, to: to || undefined });
   }
@@ -56,15 +76,29 @@ function Overview() {
       <Loading error={error} data={s} />
       {s && (
         <div className="stats-grid">
-          <Stat label="Đơn hàng" value={s.orders} sub={`${s.confirmedOrders} đơn đã xác nhận trở đi`} href="/admin/orders" />
-          <Stat label="Doanh thu đã chốt" value={money(s.revenue)} sub="Đơn đã xác nhận, bàn giao, xưởng nhận" />
+          <Stat
+            label="Đơn hàng"
+            value={s.orders}
+            sub={`${s.confirmedOrders} đơn đã xác nhận trở đi`}
+            href="/admin/orders"
+          />
+          <Stat
+            label="Doanh thu đã chốt"
+            value={money(s.revenue)}
+            sub="Đơn đã xác nhận, bàn giao, xưởng nhận"
+          />
           <Stat
             label="Task designer"
             value={`${s.activeTasks} đang làm`}
             sub={`${s.waitingTasks} đang chờ · ${s.slowTasks} cần chú ý`}
             href="/admin/tasks"
           />
-          <Stat label="Designer" value={s.designers} sub={`${s.freeDesigners} đang rảnh`} href="/admin/designers" />
+          <Stat
+            label="Designer"
+            value={s.designers}
+            sub={`${s.freeDesigners} đang rảnh`}
+            href="/admin/designers"
+          />
           <Stat label="Người dùng" value={s.users} href="/admin/users" />
           <Stat label="Phiên thiết kế" value={s.designSessions} />
           <Stat label="Ảnh AI" value={s.aiJobs} sub={`${s.failedAiJobs} lỗi`} href="/admin/logs" />

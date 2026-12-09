@@ -24,16 +24,14 @@ const STATUS_LABELS: Record<DesignSession['status'], string> = {
   DESIGNER: 'Đang làm với designer',
 };
 
-const STATUS_TONES: Record<
-  DesignSession['status'],
-  'neutral' | 'active' | 'pending' | 'success'
-> = {
-  ANSWERING: 'neutral',
-  ANSWERED: 'active',
-  DESIGNER: 'pending',
-  VIEWS: 'active',
-  LOCKED: 'success',
-};
+const STATUS_TONES: Record<DesignSession['status'], 'neutral' | 'active' | 'pending' | 'success'> =
+  {
+    ANSWERING: 'neutral',
+    ANSWERED: 'active',
+    DESIGNER: 'pending',
+    VIEWS: 'active',
+    LOCKED: 'success',
+  };
 
 type Filter = 'all' | 'open' | 'locked';
 
@@ -61,7 +59,9 @@ function details(spec: DesignSession['specSnapshot']) {
 }
 
 const titleOf = (spec: DesignSession['specSnapshot']) =>
-  spec.colourFromDesign ? spec.product.name : `${spec.product.name}, ${spec.colour.name.toLowerCase()}`;
+  spec.colourFromDesign
+    ? spec.product.name
+    : `${spec.product.name}, ${spec.colour.name.toLowerCase()}`;
 
 /** A locked shirt or one with the designer stays; the API also refuses a draft with a view task open. */
 const removable = (status: DesignSession['status']) => status !== 'LOCKED' && status !== 'DESIGNER';
@@ -84,7 +84,12 @@ function SessionRow({
           <div className="size-16 shrink-0 overflow-hidden rounded-xs bg-surface-stone">
             {imageUrl && !broken ? (
               // eslint-disable-next-line @next/next/no-img-element -- expiring storage link
-              <img src={imageUrl} alt="" onError={() => setBroken(true)} className="size-full object-contain" />
+              <img
+                src={imageUrl}
+                alt=""
+                onError={() => setBroken(true)}
+                className="size-full object-contain"
+              />
             ) : (
               <ColouredShirtPreview
                 shirtType={spec.product.shirtType}
@@ -94,16 +99,20 @@ function SessionRow({
           </div>
           <div className="min-w-0">
             <p className="truncate text-base font-medium text-foreground">{titleOf(spec)}</p>
-            <p className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums sm:text-sm">{details(spec)}</p>
+            <p className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums sm:text-sm">
+              {details(spec)}
+            </p>
             {changedAt && (
-              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">Sửa lần cuối {changed(changedAt)}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                Sửa lần cuối {changed(changedAt)}
+              </p>
             )}
             <Badge tone={STATUS_TONES[status]} className="mt-2 sm:hidden">
               {STATUS_LABELS[status]}
             </Badge>
           </div>
         </div>
-  
+
         <div className="flex shrink-0 items-center gap-3">
           <Badge tone={STATUS_TONES[status]} className="max-sm:hidden">
             {STATUS_LABELS[status]}
@@ -165,7 +174,8 @@ function RemoveDraft({
   return (
     <Modal title="Xóa bản nháp?" close={close}>
       <p className="text-sm text-muted-foreground">
-        “{titleOf(session.specSnapshot)}” sẽ biến mất khỏi danh sách và không mở lại được. Lượt AI đã dùng không được hoàn lại.
+        “{titleOf(session.specSnapshot)}” sẽ biến mất khỏi danh sách và không mở lại được. Lượt AI
+        đã dùng không được hoàn lại.
       </p>
       {error && <ErrorNote className="mt-3">{error}</ErrorNote>}
       <div className="mt-5 flex flex-wrap justify-end gap-2">
@@ -193,7 +203,9 @@ function CustomerDesigns() {
   const sorted = useMemo(
     () =>
       sessions &&
-      [...sessions].sort((a, b) => (b.changedAt ?? b.createdAt).localeCompare(a.changedAt ?? a.createdAt)),
+      [...sessions].sort((a, b) =>
+        (b.changedAt ?? b.createdAt).localeCompare(a.changedAt ?? a.createdAt),
+      ),
     [sessions],
   );
   const counts = {
@@ -201,7 +213,9 @@ function CustomerDesigns() {
     open: sorted?.filter((s) => s.status !== 'LOCKED').length ?? 0,
     locked: sorted?.filter((s) => s.status === 'LOCKED').length ?? 0,
   };
-  const shown = sorted?.filter((s) => filter === 'all' || (filter === 'locked') === (s.status === 'LOCKED'));
+  const shown = sorted?.filter(
+    (s) => filter === 'all' || (filter === 'locked') === (s.status === 'LOCKED'),
+  );
 
   useEffect(() => {
     if (user?.role !== 'CUSTOMER') return;
@@ -212,7 +226,6 @@ function CustomerDesigns() {
 
   return (
     <div className="mx-auto max-w-5xl pb-16">
-
       {user?.role === 'CUSTOMER' && (
         <>
           <Heading
@@ -269,7 +282,9 @@ function CustomerDesigns() {
                   </ul>
                 ) : (
                   <p className="py-6 text-sm text-muted-foreground">
-                    {filter === 'locked' ? 'Chưa có áo nào đã chốt.' : 'Không có bản nháp nào đang làm.'}
+                    {filter === 'locked'
+                      ? 'Chưa có áo nào đã chốt.'
+                      : 'Không có bản nháp nào đang làm.'}
                   </p>
                 )}
               </TabsContent>

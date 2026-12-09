@@ -28,8 +28,7 @@ type SummaryTask = Prisma.TaskGetPayload<{
 }>;
 
 export type ClaimResult =
-  | { ok: true; taskId: string }
-  | { ok: false; reason: 'already-taken' | 'designer-busy' };
+  { ok: true; taskId: string } | { ok: false; reason: 'already-taken' | 'designer-busy' };
 
 class ClaimRefused extends Error {
   constructor(readonly reason: 'already-taken' | 'designer-busy') {

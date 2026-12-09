@@ -15,13 +15,25 @@ function RefImage({ src, alt, className }: { src: string; alt: string; className
   const [failed, setFailed] = useState(false);
   if (failed) {
     return (
-      <div className={cn('grid place-items-center rounded-sm bg-surface-subtle p-3 text-center text-xs text-muted-foreground', className)}>
+      <div
+        className={cn(
+          'grid place-items-center rounded-sm bg-surface-subtle p-3 text-center text-xs text-muted-foreground',
+          className,
+        )}
+      >
         Không tải được ảnh. Tải lại trang để thử lại.
       </div>
     );
   }
   // eslint-disable-next-line @next/next/no-img-element -- expiring storage link
-  return <img src={src} alt={alt} onError={() => setFailed(true)} className={cn('rounded-sm bg-surface-stone object-contain', className)} />;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      onError={() => setFailed(true)}
+      className={cn('rounded-sm bg-surface-stone object-contain', className)}
+    />
+  );
 }
 
 const NOTE = 'mt-4 rounded-md border px-3.5 py-2.5 text-sm';
@@ -52,7 +64,9 @@ export default function DesignerTaskPage() {
       {task && (
         <>
           <header className="mt-3 border-b border-border pb-5">
-            <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">{task.product.name}</h1>
+            <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
+              {task.product.name}
+            </h1>
             <p className="mt-1.5 text-sm text-muted-foreground tabular-nums">
               {/* Size and count stay empty until the customer fills in the order list. */}
               {[
@@ -67,17 +81,35 @@ export default function DesignerTaskPage() {
             </p>
 
             {task.targetView && (
-              <p className={cn(NOTE, 'border-status-active-border bg-status-active-bg text-status-active-fg')}>
-                Chỉ làm một góc: {task.targetView.label}. Mặt trước khách đã chốt, ảnh của bạn sẽ vào góc này để khách duyệt.
+              <p
+                className={cn(
+                  NOTE,
+                  'border-status-active-border bg-status-active-bg text-status-active-fg',
+                )}
+              >
+                Chỉ làm một góc: {task.targetView.label}. Mặt trước khách đã chốt, ảnh của bạn sẽ
+                vào góc này để khách duyệt.
               </p>
             )}
             {task.status === 'CLOSED' && (
-              <p role="status" className={cn(NOTE, 'border-status-neutral-border bg-status-neutral-bg text-status-neutral-fg')}>
+              <p
+                role="status"
+                className={cn(
+                  NOTE,
+                  'border-status-neutral-border bg-status-neutral-bg text-status-neutral-fg',
+                )}
+              >
                 Task đã đóng. Lý do: {task.closeReason}
               </p>
             )}
             {task.status === 'DONE' && (
-              <p role="status" className={cn(NOTE, 'border-status-success-border bg-status-success-bg text-status-success-fg')}>
+              <p
+                role="status"
+                className={cn(
+                  NOTE,
+                  'border-status-success-border bg-status-success-bg text-status-success-fg',
+                )}
+              >
                 Task đã hoàn thành. Bạn đã trở lại trạng thái rảnh nếu không bị tạm dừng.
               </p>
             )}
@@ -88,7 +120,10 @@ export default function DesignerTaskPage() {
             <aside aria-label="Thông tin khách gửi" className="space-y-6">
               <section>
                 <h2 className="text-base font-medium text-foreground">Khách cần</h2>
-                <p className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed" data-testid="task-requirement">
+                <p
+                  className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed"
+                  data-testid="task-requirement"
+                >
                   {task.requirement}
                 </p>
               </section>
@@ -97,7 +132,12 @@ export default function DesignerTaskPage() {
                 <h2 className="text-base font-medium text-foreground">
                   {task.targetView ? 'Mặt trước khách đã chốt' : 'Ảnh AI khách gửi'}
                 </h2>
-                <a href={task.referenceImageUrl} target="_blank" rel="noreferrer" className="mt-2 block">
+                <a
+                  href={task.referenceImageUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-2 block"
+                >
                   <RefImage
                     src={task.referenceImageUrl}
                     alt={task.targetView ? 'Mặt trước khách đã chốt' : 'Ảnh AI khách gửi'}
@@ -113,7 +153,11 @@ export default function DesignerTaskPage() {
                     {task.uploads.map((url) => (
                       <li key={url}>
                         <a href={url} target="_blank" rel="noreferrer" className="block">
-                          <RefImage src={url} alt="Ảnh khách tải lên" className="aspect-square w-full" />
+                          <RefImage
+                            src={url}
+                            alt="Ảnh khách tải lên"
+                            className="aspect-square w-full"
+                          />
                         </a>
                       </li>
                     ))}
@@ -136,7 +180,9 @@ export default function DesignerTaskPage() {
 
             <div>
               <TaskChat room={room} />
-              {task.status === 'ASSIGNED' && task.side === 'DESIGNER' && <TaskFinish task={task} reload={room.reloadTask} />}
+              {task.status === 'ASSIGNED' && task.side === 'DESIGNER' && (
+                <TaskFinish task={task} reload={room.reloadTask} />
+              )}
             </div>
           </div>
         </>

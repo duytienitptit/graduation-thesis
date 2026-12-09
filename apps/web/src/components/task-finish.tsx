@@ -126,7 +126,9 @@ export function TaskFinish({ task, reload }: { task: TaskDetail; reload: () => P
 
   return (
     <section aria-label="Hoàn thành task" className="mt-8 border-t border-border pt-6">
-      <h2 className="text-base font-medium text-foreground">{viewTask ? `Ảnh ${task.targetView!.label}` : 'Bản cuối'}</h2>
+      <h2 className="text-base font-medium text-foreground">
+        {viewTask ? `Ảnh ${task.targetView!.label}` : 'Bản cuối'}
+      </h2>
 
       {!agreed && (
         <p className="mt-2 text-sm text-muted-foreground" data-testid="final-hint">

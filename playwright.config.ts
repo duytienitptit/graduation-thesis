@@ -27,7 +27,8 @@ export default defineConfig({
   },
   webServer: [
     {
-      command: 'pnpm --filter @shirt-design/shared build && pnpm --filter api build && pnpm --filter api start',
+      command:
+        'pnpm --filter @shirt-design/shared build && pnpm --filter api build && pnpm --filter api start',
       url: `http://localhost:${API_PORT}/health`,
       env: api,
       timeout: 120_000,

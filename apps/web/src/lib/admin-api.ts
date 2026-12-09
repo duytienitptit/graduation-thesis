@@ -86,7 +86,10 @@ export interface WorkshopOverview {
   counts: Partial<Record<OrderStatus, number>>;
 }
 
-export function listWorkshopOrders(filters: { page: number; status: OrderStatus | ''; search: string; sort: string }, production = false) {
+export function listWorkshopOrders(
+  filters: { page: number; status: OrderStatus | ''; search: string; sort: string },
+  production = false,
+) {
   const query = new URLSearchParams({ page: String(filters.page), sort: filters.sort });
   if (filters.status) query.set('status', filters.status);
   if (filters.search) query.set('search', filters.search);
@@ -227,10 +230,8 @@ export interface AdminUser {
 export const listUsers = (n: number) => api<AdminUser[]>(`/admin/users?${page(n)}`);
 export const createUser = (body: { name: string; email: string; password: string; role: Role }) =>
   send<AdminUser>('/admin/users', 'POST', body);
-export const updateUser = (
-  id: string,
-  body: { name: string; role: Role; active: boolean },
-) => send<AdminUser>(`/admin/users/${id}`, 'PATCH', body);
+export const updateUser = (id: string, body: { name: string; role: Role; active: boolean }) =>
+  send<AdminUser>(`/admin/users/${id}`, 'PATCH', body);
 
 /* Products. */
 
@@ -259,7 +260,8 @@ export interface AdminProduct {
 export type ProductInput = Omit<AdminProduct, 'id'>;
 
 export const listAdminProducts = () => api<AdminProduct[]>('/admin/products');
-export const createProduct = (body: ProductInput) => send<AdminProduct>('/admin/products', 'POST', body);
+export const createProduct = (body: ProductInput) =>
+  send<AdminProduct>('/admin/products', 'POST', body);
 export const updateProduct = (id: string, body: ProductInput) =>
   send<AdminProduct>(`/admin/products/${id}`, 'PATCH', body);
 
@@ -339,7 +341,11 @@ export interface TemplateFields {
 export const listAdminTemplates = () => api<AdminTemplate[]>('/admin/templates');
 
 /** The API converts the picture to WebP; the other answers come from the shirt type's usual values. */
-export function createTemplate(shirtType: AdminTemplate['shirtType'], fields: TemplateFields, image: File) {
+export function createTemplate(
+  shirtType: AdminTemplate['shirtType'],
+  fields: TemplateFields,
+  image: File,
+) {
   const form = new FormData();
   form.set('shirtType', shirtType);
   form.set('name', fields.name);
@@ -352,8 +358,10 @@ export function createTemplate(shirtType: AdminTemplate['shirtType'], fields: Te
 }
 
 /** Any fields, or `{ active }` alone to hide or show the template. */
-export const updateTemplate = (id: string, changes: Partial<TemplateFields> & { active?: boolean }) =>
-  send<AdminTemplate>(`/admin/templates/${id}`, 'PATCH', changes);
+export const updateTemplate = (
+  id: string,
+  changes: Partial<TemplateFields> & { active?: boolean },
+) => send<AdminTemplate>(`/admin/templates/${id}`, 'PATCH', changes);
 
 export function replaceTemplateImage(id: string, image: File) {
   const form = new FormData();

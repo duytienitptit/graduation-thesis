@@ -26,7 +26,10 @@ function LoginPanel() {
         {signingUp ? 'Tạo tài khoản FaxTech' : 'Đăng nhập FaxTech'}
       </h1>
       {changed && !signingUp && (
-        <p role="status" className="mt-3 rounded-md border border-status-success-border bg-status-success-bg px-3 py-2 text-sm text-status-success-fg">
+        <p
+          role="status"
+          className="mt-3 rounded-md border border-status-success-border bg-status-success-bg px-3 py-2 text-sm text-status-success-fg"
+        >
           Đã đổi mật khẩu. Bạn đăng nhập lại bằng mật khẩu mới nhé.
         </p>
       )}

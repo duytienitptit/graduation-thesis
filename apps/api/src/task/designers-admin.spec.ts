@@ -19,7 +19,10 @@ describe('designers for admins', () => {
   const server = () => app.getHttpServer();
   const as = (token: string) => ['Authorization', `Bearer ${token}`] as const;
   const setState = (userId: string, state: string) =>
-    request(server()).patch(`/admin/designers/${userId}/state`).set(...as(admin)).send({ state });
+    request(server())
+      .patch(`/admin/designers/${userId}/state`)
+      .set(...as(admin))
+      .send({ state });
 
   async function user(role: Role, designer?: { state: State }, active = true) {
     const email = `${crypto.randomUUID()}@designers-admin.test`;
@@ -30,14 +33,16 @@ describe('designers for admins', () => {
         name: `Người ${role}`,
         role,
         active,
-        ...(designer
-          ? { designer: { create: { state: designer.state } } }
-          : {}),
+        ...(designer ? { designer: { create: { state: designer.state } } } : {}),
       },
       include: { designer: true },
     });
     userIds.push(created.id);
-    return { id: created.id, designerId: created.designer?.id, token: (await loginAs(app, email)).token };
+    return {
+      id: created.id,
+      designerId: created.designer?.id,
+      token: (await loginAs(app, email)).token,
+    };
   }
 
   /** A task held by the designer, made directly; the task flow has its own tests. */
@@ -94,7 +99,10 @@ describe('designers for admins', () => {
   });
 
   it('is for admins only', async () => {
-    await request(server()).get('/admin/designers').set(...as(customer.token)).expect(403);
+    await request(server())
+      .get('/admin/designers')
+      .set(...as(customer.token))
+      .expect(403);
     await request(server()).get('/admin/designers').expect(401);
   });
 
@@ -104,7 +112,12 @@ describe('designers for admins', () => {
     await heldTask(busy.designerId!, 'DONE');
     await heldTask(busy.designerId!, 'DONE');
 
-    const list = (await request(server()).get('/admin/designers').set(...as(admin)).expect(200)).body;
+    const list = (
+      await request(server())
+        .get('/admin/designers')
+        .set(...as(admin))
+        .expect(200)
+    ).body;
     expect(list.find((row: { userId: string }) => row.userId === busy.id)).toMatchObject({
       state: 'BUSY',
       active: true,

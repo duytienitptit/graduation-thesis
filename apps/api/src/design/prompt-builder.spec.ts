@@ -103,7 +103,10 @@ describe('buildFirstImagePrompt', () => {
 
   it('keeps a reference jersey separate from the team logo', () => {
     const result = buildFirstImagePrompt(specs('FOOTBALL'), {
-      ...FOOTBALL, pattern: 'custom-image', reference_upload: ['jersey'], logo_upload: ['crest'],
+      ...FOOTBALL,
+      pattern: 'custom-image',
+      reference_upload: ['jersey'],
+      logo_upload: ['crest'],
     });
     expect(result.referenceFileIds).toEqual(['jersey', 'crest']);
     expect(result.prompt).toContain('first attached image as the reference for the jersey');
@@ -112,10 +115,14 @@ describe('buildFirstImagePrompt', () => {
 
   it('uses the selected kit preview as the reference for the shirt', () => {
     const template = 'football-01-yellow-blue';
-    const result = buildFirstImagePrompt(specs('FOOTBALL'), { ...FOOTBALL, template }, {
-      template: seeded(template),
-      templateImage: true,
-    });
+    const result = buildFirstImagePrompt(
+      specs('FOOTBALL'),
+      { ...FOOTBALL, template },
+      {
+        template: seeded(template),
+        templateImage: true,
+      },
+    );
     expect(result.referenceFileIds).toEqual([`template:${template}`, 'logo-1']);
     expect(result.prompt).toContain('Use the shirt in the reference only.');
     expect(result.prompt).toContain('"FC Sài Gòn"');
@@ -123,7 +130,9 @@ describe('buildFirstImagePrompt', () => {
 
   it('uses the custom pattern description on a volleyball shirt', () => {
     const { prompt } = buildFirstImagePrompt(specs('VOLLEYBALL'), {
-      ...VOLLEYBALL, pattern: 'custom-description', pattern_description: 'Sóng xanh ở hai bên sườn',
+      ...VOLLEYBALL,
+      pattern: 'custom-description',
+      pattern_description: 'Sóng xanh ở hai bên sườn',
     });
     expect(prompt).toContain('[Sóng xanh ở hai bên sườn]');
   });
@@ -150,7 +159,9 @@ describe('buildFirstImagePrompt', () => {
   });
 
   it('keeps back content out of the front image', () => {
-    expect(buildFirstImagePrompt(specs('PRINTED'), PRINTED).prompt).not.toContain('Dòng chữ ở lưng');
+    expect(buildFirstImagePrompt(specs('PRINTED'), PRINTED).prompt).not.toContain(
+      'Dòng chữ ở lưng',
+    );
   });
 
   it('describes a crest when the team has a logo but uploaded none', () => {
@@ -164,7 +175,9 @@ describe('buildFirstImagePrompt', () => {
     const answers = { ...FOOTBALL, logo_upload: [], logo_brief: 'có xe tăng' };
     const { prompt } = buildFirstImagePrompt(specs('FOOTBALL'), answers);
     expect(prompt).toContain('Create a graphic crest following this brief: [có xe tăng].');
-    expect(prompt).toContain('The crest is a picture only, with no letters, words or numbers in it.');
+    expect(prompt).toContain(
+      'The crest is a picture only, with no letters, words or numbers in it.',
+    );
     expect(prompt).not.toContain('including any requested lettering');
     expect(prompt).not.toContain('"có xe tăng"');
   });
@@ -172,7 +185,9 @@ describe('buildFirstImagePrompt', () => {
   it('prints only the quoted words of the brief inside the crest', () => {
     const answers = { ...FOOTBALL, logo_upload: [], logo_brief: 'đầu sói, chữ “SÓI XÁM”' };
     const { prompt } = buildFirstImagePrompt(specs('FOOTBALL'), answers);
-    expect(prompt).toContain('The only lettering in the crest is the crest lettering listed below.');
+    expect(prompt).toContain(
+      'The only lettering in the crest is the crest lettering listed below.',
+    );
     expect(prompt).toContain('"SÓI XÁM": lettering inside the crest, small.');
     expect(prompt).toContain('"SÓI" = S, Ó, I; "XÁM" = X, Á, M');
     expect(prompt).not.toContain('picture only');
@@ -217,7 +232,9 @@ describe('buildFirstImagePrompt', () => {
   it('spells every text letter by letter, keeping accents', () => {
     const answers = { ...COMMON, has_text: 'yes', text_content: 'Quyết thắng' };
     const { prompt } = buildFirstImagePrompt(specs('PRINTED'), answers);
-    expect(prompt).toContain('Spelling, word by word: "Quyết" = Q, u, y, ế, t; "thắng" = t, h, ắ, n, g');
+    expect(prompt).toContain(
+      'Spelling, word by word: "Quyết" = Q, u, y, ế, t; "thắng" = t, h, ắ, n, g',
+    );
   });
 
   it('puts no separator mark between words, so none gets printed', () => {
@@ -260,21 +277,28 @@ describe('buildFirstImagePrompt from the gallery', () => {
   const ramen = seeded('printed-02-neko-ramen');
 
   it('starts from the template image, sent first, and its description', () => {
-    const { prompt, referenceFileIds } = buildFirstImagePrompt(specs('PRINTED'), cat, { template: ramen, templateImage: true });
+    const { prompt, referenceFileIds } = buildFirstImagePrompt(specs('PRINTED'), cat, {
+      template: ramen,
+      templateImage: true,
+    });
     expect(prompt).toContain('Start from the design in the first attached image');
     expect(prompt).toContain('wide-eyed black cat slurping ramen noodles');
     expect(referenceFileIds).toEqual(['template:printed-02-neko-ramen']);
   });
 
   it('describes the template in words while it has no image yet', () => {
-    const { prompt, referenceFileIds } = buildFirstImagePrompt(specs('PRINTED'), cat, { template: ramen });
+    const { prompt, referenceFileIds } = buildFirstImagePrompt(specs('PRINTED'), cat, {
+      template: ramen,
+    });
     expect(prompt).toContain('Start from this design idea');
     expect(prompt).not.toContain('first attached image');
     expect(referenceFileIds).toEqual([]);
   });
 
   it("takes the template's style unless the customer chose one", () => {
-    expect(buildFirstImagePrompt(specs('PRINTED'), cat, { template: ramen }).prompt).toContain('The overall style is cute.');
+    expect(buildFirstImagePrompt(specs('PRINTED'), cat, { template: ramen }).prompt).toContain(
+      'The overall style is cute.',
+    );
   });
 
   it('names the accent colours with their exact shade', () => {
@@ -284,8 +308,15 @@ describe('buildFirstImagePrompt from the gallery', () => {
   });
 
   it('adds no template on "Tự thiết kế từ đầu", and follows the chosen theme', () => {
-    const answers: Answers = { ...cat, template: 'none', theme: 'landscape', print_placement: 'full-front' };
-    const { prompt, referenceFileIds } = buildFirstImagePrompt(specs('PRINTED'), answers, { templateImage: true });
+    const answers: Answers = {
+      ...cat,
+      template: 'none',
+      theme: 'landscape',
+      print_placement: 'full-front',
+    };
+    const { prompt, referenceFileIds } = buildFirstImagePrompt(specs('PRINTED'), answers, {
+      templateImage: true,
+    });
     expect(prompt).not.toContain('Start from');
     expect(prompt).toContain('The print shows a landscape scene.');
     expect(prompt).toContain('covering the whole front');
@@ -335,7 +366,10 @@ describe('buildViewEditPrompt', () => {
 
 describe('printedTexts', () => {
   it('lists the front and back texts from the answers', () => {
-    expect(printedTexts(VOLLEYBALL)).toEqual({ front: ['Bóng chuyền Hà Nội', '7'], back: ['Lan', '7'] });
+    expect(printedTexts(VOLLEYBALL)).toEqual({
+      front: ['Bóng chuyền Hà Nội', '7'],
+      back: ['Lan', '7'],
+    });
     expect(printedTexts(PRINTED)).toEqual({ front: [], back: [] });
   });
 });
@@ -351,7 +385,7 @@ describe('buildBackPrompt', () => {
     expect(referenceFileIds).toEqual([]);
   });
 
-  it('sends the designer\'s back image as the second image', () => {
+  it("sends the designer's back image as the second image", () => {
     const { prompt, referenceFileIds } = buildBackPrompt(FOOTBALL, {
       description: null,
       fileId: 'back-file',
@@ -371,7 +405,9 @@ describe('buildBackPrompt', () => {
 
   it('follows where the volleyball number is printed', () => {
     expect(buildBackPrompt({ ...VOLLEYBALL, number_position: 'both' }).prompt).toContain('"7"');
-    expect(buildBackPrompt({ ...VOLLEYBALL, number_position: 'front' }).prompt).not.toContain('"7"');
+    expect(buildBackPrompt({ ...VOLLEYBALL, number_position: 'front' }).prompt).not.toContain(
+      '"7"',
+    );
   });
 
   it('uses the back description on a printed shirt, and may print its words', () => {
@@ -407,7 +443,9 @@ describe('buildCloseUpPrompt', () => {
   });
 
   it('forbids adding or repeating anything', () => {
-    expect(buildCloseUpPrompt(PRINTED).prompt).toContain('Do not add, remove, repeat, move or redraw');
+    expect(buildCloseUpPrompt(PRINTED).prompt).toContain(
+      'Do not add, remove, repeat, move or redraw',
+    );
     expect(buildCloseUpPrompt(PRINTED).prompt).toContain('Do not turn it into embroidery');
   });
 });

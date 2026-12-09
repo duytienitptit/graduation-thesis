@@ -45,7 +45,12 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    throw new ApiError(`Máy chủ từ chối yêu cầu (mã ${res.status}).`, res.status, body?.errors, body?.code);
+    throw new ApiError(
+      `Máy chủ từ chối yêu cầu (mã ${res.status}).`,
+      res.status,
+      body?.errors,
+      body?.code,
+    );
   }
   return res.status === 204 ? (undefined as T) : res.json();
 }

@@ -4,7 +4,8 @@ import { cn } from '@/lib/utils';
 type Spec = { colourFromDesign?: boolean; colour: { name: string; hex: string } };
 
 /** ", đỏ" after a product name, or nothing for a team kit coloured by its design. */
-export const colourSuffix = (spec: Spec) => (colourFromDesign(spec) ? '' : `, ${spec.colour.name.toLowerCase()}`);
+export const colourSuffix = (spec: Spec) =>
+  colourFromDesign(spec) ? '' : `, ${spec.colour.name.toLowerCase()}`;
 
 /** The shirt colour with its swatch, or "Theo thiết kế" for a team kit coloured by its design. */
 export function ColourName({ spec, className }: { spec: Spec; className?: string }) {

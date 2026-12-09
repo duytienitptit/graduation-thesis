@@ -41,7 +41,10 @@ function Products() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageTitle title="Sản phẩm & giá" text="Giá mới áp dụng cho các báo giá và đơn sau; đơn đã đặt giữ giá cũ.">
+      <PageTitle
+        title="Sản phẩm & giá"
+        text="Giá mới áp dụng cho các báo giá và đơn sau; đơn đã đặt giữ giá cũ."
+      >
         <Button onClick={() => setEditing(null)}>Thêm sản phẩm</Button>
       </PageTitle>
       <Loading error={error} data={data} />
@@ -69,10 +72,16 @@ function Products() {
                   <td data-label="Loại">{SHIRT_TYPES[p.shirtType]}</td>
                   <td data-label="Giá gốc">{money(p.basePrice)}</td>
                   <td data-label="Lựa chọn">
-                    {p.shirtType === 'PRINTED' ? `${p.colours.length} màu · ` : ''}{p.materials.length} chất liệu · {p.sizes.length} size
+                    {p.shirtType === 'PRINTED' ? `${p.colours.length} màu · ` : ''}
+                    {p.materials.length} chất liệu · {p.sizes.length} size
                   </td>
-                  <td data-label="Giảm theo số lượng">{p.discounts.map((d) => `từ ${d.minQuantity}: -${d.percent}%`).join(', ') || '—'}</td>
-                  <td data-label="Trạng thái">{p.active ? <Badge tone="green">Đang bán</Badge> : <Badge>Tạm ẩn</Badge>}</td>
+                  <td data-label="Giảm theo số lượng">
+                    {p.discounts.map((d) => `từ ${d.minQuantity}: -${d.percent}%`).join(', ') ||
+                      '—'}
+                  </td>
+                  <td data-label="Trạng thái">
+                    {p.active ? <Badge tone="green">Đang bán</Badge> : <Badge>Tạm ẩn</Badge>}
+                  </td>
                   <td>
                     <Button size="sm" variant="outline" onClick={() => setEditing(p)}>
                       Sửa
@@ -118,7 +127,12 @@ function OptionList({
         <div key={i} className="grid grid-cols-[1fr_1.4fr_1fr_auto] items-end gap-2 text-sm">
           <label className="grid gap-1">
             Mã
-            <input required pattern="[A-Za-z0-9\-]{1,40}" value={item.id} onChange={(e) => set(i, { id: e.target.value })} />
+            <input
+              required
+              pattern="[A-Za-z0-9\-]{1,40}"
+              value={item.id}
+              onChange={(e) => set(i, { id: e.target.value })}
+            />
           </label>
           <label className="grid gap-1">
             Tên
@@ -132,7 +146,12 @@ function OptionList({
                   aria-label="Màu"
                 />
               )}
-              <input required maxLength={80} value={item.name} onChange={(e) => set(i, { name: e.target.value })} />
+              <input
+                required
+                maxLength={80}
+                value={item.name}
+                onChange={(e) => set(i, { name: e.target.value })}
+              />
             </span>
           </label>
           <label className="grid gap-1">
@@ -145,7 +164,13 @@ function OptionList({
               onChange={(e) => set(i, { price: Number(e.target.value) })}
             />
           </label>
-          <Button type="button" variant="ghost" size="sm" disabled={items.length === 1} onClick={() => onChange(items.filter((_, j) => j !== i))}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={items.length === 1}
+            onClick={() => onChange(items.filter((_, j) => j !== i))}
+          >
             Xóa
           </Button>
         </div>
@@ -155,7 +180,12 @@ function OptionList({
         variant="outline"
         size="sm"
         className="justify-self-start"
-        onClick={() => onChange([...items, { id: '', name: '', price: 0, ...(withHex ? { hex: '#000000' } : {}) }])}
+        onClick={() =>
+          onChange([
+            ...items,
+            { id: '', name: '', price: 0, ...(withHex ? { hex: '#000000' } : {}) },
+          ])
+        }
       >
         Thêm
       </Button>
@@ -163,7 +193,15 @@ function OptionList({
   );
 }
 
-function ProductForm({ product, close, done }: { product: AdminProduct | null; close: () => void; done: () => void }) {
+function ProductForm({
+  product,
+  close,
+  done,
+}: {
+  product: AdminProduct | null;
+  close: () => void;
+  done: () => void;
+}) {
   const [form, setForm] = useState<ProductInput>(() => {
     if (!product) return EMPTY;
     const { id: _, ...rest } = product;
@@ -184,11 +222,20 @@ function ProductForm({ product, close, done }: { product: AdminProduct | null; c
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1.5">
             <span className="font-semibold">Tên</span>
-            <input required minLength={2} maxLength={160} value={form.name} onChange={(e) => set({ name: e.target.value })} />
+            <input
+              required
+              minLength={2}
+              maxLength={160}
+              value={form.name}
+              onChange={(e) => set({ name: e.target.value })}
+            />
           </label>
           <label className="grid gap-1.5">
             <span className="font-semibold">Loại áo (bộ câu hỏi)</span>
-            <select value={form.shirtType} onChange={(e) => set({ shirtType: e.target.value as ShirtType })}>
+            <select
+              value={form.shirtType}
+              onChange={(e) => set({ shirtType: e.target.value as ShirtType })}
+            >
               {(Object.keys(SHIRT_TYPES) as ShirtType[]).map((t) => (
                 <option key={t} value={t}>
                   {SHIRT_TYPES[t]}
@@ -198,12 +245,23 @@ function ProductForm({ product, close, done }: { product: AdminProduct | null; c
           </label>
           <label className="grid gap-1.5">
             <span className="font-semibold">Giá gốc mỗi áo (đ)</span>
-            <input type="number" min={0} required value={form.basePrice} onChange={(e) => set({ basePrice: Number(e.target.value) })} />
+            <input
+              type="number"
+              min={0}
+              required
+              value={form.basePrice}
+              onChange={(e) => set({ basePrice: Number(e.target.value) })}
+            />
           </label>
         </div>
         <label className="grid gap-1.5">
           <span className="font-semibold">Mô tả</span>
-          <textarea rows={2} maxLength={2000} value={form.description} onChange={(e) => set({ description: e.target.value })} />
+          <textarea
+            rows={2}
+            maxLength={2000}
+            value={form.description}
+            onChange={(e) => set({ description: e.target.value })}
+          />
         </label>
         {form.shirtType === 'PRINTED' ? (
           <OptionList
@@ -214,10 +272,20 @@ function ProductForm({ product, close, done }: { product: AdminProduct | null; c
           />
         ) : (
           // Team kits take their colours from the design; the first colour only prices the draft.
-          <p className="rounded-lg border p-3 text-sm text-muted-foreground">Áo đội lấy màu theo thiết kế của khách, nên không cần cấu hình màu.</p>
+          <p className="rounded-lg border p-3 text-sm text-muted-foreground">
+            Áo đội lấy màu theo thiết kế của khách, nên không cần cấu hình màu.
+          </p>
         )}
-        <OptionList title="Chất liệu" items={form.materials} onChange={(materials) => set({ materials })} />
-        <OptionList title="Kích cỡ (mã là nhãn size, ví dụ M)" items={form.sizes} onChange={(sizes) => set({ sizes })} />
+        <OptionList
+          title="Chất liệu"
+          items={form.materials}
+          onChange={(materials) => set({ materials })}
+        />
+        <OptionList
+          title="Kích cỡ (mã là nhãn size, ví dụ M)"
+          items={form.sizes}
+          onChange={(sizes) => set({ sizes })}
+        />
         <fieldset className="grid gap-2 rounded-lg border p-3">
           <legend className="px-1 font-semibold">Giảm theo số lượng</legend>
           {form.discounts.map((d, i) => (
@@ -230,7 +298,11 @@ function ProductForm({ product, close, done }: { product: AdminProduct | null; c
                   required
                   value={d.minQuantity}
                   onChange={(e) =>
-                    set({ discounts: form.discounts.map((x, j) => (j === i ? { ...x, minQuantity: Number(e.target.value) } : x)) })
+                    set({
+                      discounts: form.discounts.map((x, j) =>
+                        j === i ? { ...x, minQuantity: Number(e.target.value) } : x,
+                      ),
+                    })
                   }
                 />
               </label>
@@ -243,11 +315,20 @@ function ProductForm({ product, close, done }: { product: AdminProduct | null; c
                   required
                   value={d.percent}
                   onChange={(e) =>
-                    set({ discounts: form.discounts.map((x, j) => (j === i ? { ...x, percent: Number(e.target.value) } : x)) })
+                    set({
+                      discounts: form.discounts.map((x, j) =>
+                        j === i ? { ...x, percent: Number(e.target.value) } : x,
+                      ),
+                    })
                   }
                 />
               </label>
-              <Button type="button" variant="ghost" size="sm" onClick={() => set({ discounts: form.discounts.filter((_, j) => j !== i) })}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => set({ discounts: form.discounts.filter((_, j) => j !== i) })}
+              >
                 Xóa
               </Button>
             </div>
@@ -263,7 +344,12 @@ function ProductForm({ product, close, done }: { product: AdminProduct | null; c
           </Button>
         </fieldset>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="!w-auto" checked={form.active} onChange={(e) => set({ active: e.target.checked })} />
+          <input
+            type="checkbox"
+            className="!w-auto"
+            checked={form.active}
+            onChange={(e) => set({ active: e.target.checked })}
+          />
           Hiện trong danh mục và nhận thiết kế mới
         </label>
         {error && <ErrorNote>{error}</ErrorNote>}

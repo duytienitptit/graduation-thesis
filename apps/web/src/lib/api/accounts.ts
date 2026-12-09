@@ -27,4 +27,7 @@ export const logout = () => api<void>('/auth/logout', { method: 'POST' });
 
 /** Ends every login of the account, this one too: the user logs in again with the new password. */
 export const changePassword = (currentPassword: string, password: string) =>
-  api<{ ok: true }>('/auth/password', { method: 'POST', body: JSON.stringify({ currentPassword, password }) });
+  api<{ ok: true }>('/auth/password', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, password }),
+  });

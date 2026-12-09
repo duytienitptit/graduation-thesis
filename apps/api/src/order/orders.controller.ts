@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Query, Res, StreamableFile } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
 import type { Response } from 'express';
 import { Page } from '../common/paging.js';
 import { Role } from '../generated/prisma/enums.js';
@@ -27,14 +38,22 @@ export class OrdersController {
   /** Workshop queue: 20 per page, with global filters and counts. */
   @Roles(Role.PRODUCTION)
   @Get('production')
-  production(@CurrentUser() user: AuthUser, @Page() page: number, @Query() query: WorkshopOrdersQuery) {
+  production(
+    @CurrentUser() user: AuthUser,
+    @Page() page: number,
+    @Query() query: WorkshopOrdersQuery,
+  ) {
     return this.orders.workshopList(user, page, query);
   }
 
   /** Staff overview: filter and count handed-off orders across all pages. */
   @Roles(Role.ADMIN)
   @Get('workshop')
-  workshop(@CurrentUser() user: AuthUser, @Page() page: number, @Query() query: WorkshopOrdersQuery) {
+  workshop(
+    @CurrentUser() user: AuthUser,
+    @Page() page: number,
+    @Query() query: WorkshopOrdersQuery,
+  ) {
     return this.orders.workshopList(user, page, query);
   }
 

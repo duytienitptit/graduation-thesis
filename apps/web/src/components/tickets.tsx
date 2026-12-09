@@ -114,8 +114,8 @@ function NewTicket({ done }: { done: () => void }) {
   // Other pages open this form with a question filled in (`supportUrl`).
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
-    setSubject(current => current || (query.get('tieu-de') ?? '').slice(0, 150));
-    setBody(current => current || (query.get('noi-dung') ?? '').slice(0, 5000));
+    setSubject((current) => current || (query.get('tieu-de') ?? '').slice(0, 150));
+    setBody((current) => current || (query.get('noi-dung') ?? '').slice(0, 5000));
   }, []);
 
   async function submit(event: FormEvent) {

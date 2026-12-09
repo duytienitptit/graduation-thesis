@@ -19,7 +19,10 @@ export async function toTemplateWebp(data: Buffer): Promise<Buffer> {
     format = undefined;
   }
   if (!format || !FORMATS.includes(format)) {
-    throw new BadRequestException({ code: 'invalid-image', message: 'Send a PNG, JPEG or WebP image' });
+    throw new BadRequestException({
+      code: 'invalid-image',
+      message: 'Send a PNG, JPEG or WebP image',
+    });
   }
   return sharp(data)
     .rotate()

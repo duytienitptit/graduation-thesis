@@ -39,12 +39,6 @@ import { TemplatesModule } from '../design/templates.module.js';
     TasksService,
     ...TASK_CHECKS_PROVIDERS,
   ],
-  exports: [
-    DesignersService,
-    TaskAccessService,
-    TaskChecksService,
-    TasksService,
-    BullModule,
-  ],
+  exports: [DesignersService, TaskAccessService, TaskChecksService, TasksService, BullModule],
 })
 export class TaskModule {}

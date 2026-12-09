@@ -2,12 +2,27 @@
 
 import { useSearchParams } from 'next/navigation';
 import { FormEvent, Suspense, useState } from 'react';
-import { Badge, Empty, Loading, PageTitle, Pager, time, useAction, useLoad } from '@/components/admin-ui';
+import {
+  Badge,
+  Empty,
+  Loading,
+  PageTitle,
+  Pager,
+  time,
+  useAction,
+  useLoad,
+} from '@/components/admin-ui';
 import { Modal } from '@/components/common';
 import { ErrorNote } from '@/components/error-note';
 import { RoleGate } from '@/components/role-gate';
 import { Button } from '@/components/ui/button';
-import { AdminTask, cancelAdminTask, listAdminTasks, requeueTask, TASK_STATUS_LABELS } from '@/lib/admin-api';
+import {
+  AdminTask,
+  cancelAdminTask,
+  listAdminTasks,
+  requeueTask,
+  TASK_STATUS_LABELS,
+} from '@/lib/admin-api';
 import { TaskStatus } from '@/lib/api';
 
 type Pending = { task: AdminTask; kind: 'requeue' | 'cancel' };
@@ -56,7 +71,9 @@ function Tasks() {
               setPage(1);
             }}
           />
-          <span title="Không ai nhận sau 2 giờ làm việc, hoặc designer im lặng 24 giờ">Chỉ task cần chú ý</span>
+          <span title="Không ai nhận sau 2 giờ làm việc, hoặc designer im lặng 24 giờ">
+            Chỉ task cần chú ý
+          </span>
         </label>
       </div>
       <Loading error={error} data={data} />
@@ -80,14 +97,23 @@ function Tasks() {
                   <td className="max-w-sm">
                     <strong>
                       {t.productName}
-                      {t.targetView && `, chỉ ${({ BACK: "mặt sau", CLOSE_UP: "góc cận", EXTRA: "góc thêm" } as Record<string, string>)[t.targetView] ?? t.targetView}`}
+                      {t.targetView &&
+                        `, chỉ ${({ BACK: 'mặt sau', CLOSE_UP: 'góc cận', EXTRA: 'góc thêm' } as Record<string, string>)[t.targetView] ?? t.targetView}`}
                     </strong>
                     <small className="block">{t.requirement}</small>
                   </td>
                   <td>{t.customer.name}</td>
                   <td>{t.designer?.name ?? '—'}</td>
                   <td>
-                    <Badge tone={t.status === 'DONE' ? 'green' : t.status === 'CANCELLED' || t.status === 'CLOSED' ? 'red' : 'amber'}>
+                    <Badge
+                      tone={
+                        t.status === 'DONE'
+                          ? 'green'
+                          : t.status === 'CANCELLED' || t.status === 'CLOSED'
+                            ? 'red'
+                            : 'amber'
+                      }
+                    >
                       {TASK_STATUS_LABELS[t.status]}
                     </Badge>
                     {t.slow && (
@@ -96,19 +122,29 @@ function Tasks() {
                       </small>
                     )}
                     {(t.cancelReason || t.closeReason) && (
-                      <small className="block text-muted-foreground">{t.cancelReason || t.closeReason}</small>
+                      <small className="block text-muted-foreground">
+                        {t.cancelReason || t.closeReason}
+                      </small>
                     )}
                   </td>
                   <td className="whitespace-nowrap">{time(t.queuedAt)}</td>
                   <td>
                     <div className="flex flex-wrap gap-2">
                       {t.status === 'ASSIGNED' && (
-                        <Button size="sm" variant="outline" onClick={() => setPending({ task: t, kind: 'requeue' })}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setPending({ task: t, kind: 'requeue' })}
+                        >
                           Trả về hàng chờ
                         </Button>
                       )}
                       {(t.status === 'ASSIGNED' || t.status === 'WAITING') && (
-                        <Button size="sm" variant="destructive" onClick={() => setPending({ task: t, kind: 'cancel' })}>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => setPending({ task: t, kind: 'cancel' })}
+                        >
                           Hủy
                         </Button>
                       )}
@@ -135,7 +171,15 @@ function Tasks() {
   );
 }
 
-function ReasonDialog({ pending, close, done }: { pending: Pending; close: () => void; done: () => void }) {
+function ReasonDialog({
+  pending,
+  close,
+  done,
+}: {
+  pending: Pending;
+  close: () => void;
+  done: () => void;
+}) {
   const [reason, setReason] = useState('');
   const { busy, error, run } = useAction();
   const requeue = pending.kind === 'requeue';
@@ -143,7 +187,9 @@ function ReasonDialog({ pending, close, done }: { pending: Pending; close: () =>
   async function submit(event: FormEvent) {
     event.preventDefault();
     const ok = await run(() =>
-      requeue ? requeueTask(pending.task.id, reason.trim()) : cancelAdminTask(pending.task.id, reason.trim()),
+      requeue
+        ? requeueTask(pending.task.id, reason.trim())
+        : cancelAdminTask(pending.task.id, reason.trim()),
     );
     if (ok) done();
   }
@@ -158,11 +204,21 @@ function ReasonDialog({ pending, close, done }: { pending: Pending; close: () =>
         </p>
         <label className="grid gap-1.5">
           <span className="font-semibold">Lý do</span>
-          <textarea rows={3} required maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} />
+          <textarea
+            rows={3}
+            required
+            maxLength={1000}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
         </label>
         {error && <ErrorNote>{error}</ErrorNote>}
         <div>
-          <Button type="submit" disabled={busy || !reason.trim()} variant={requeue ? 'default' : 'destructive'}>
+          <Button
+            type="submit"
+            disabled={busy || !reason.trim()}
+            variant={requeue ? 'default' : 'destructive'}
+          >
             {requeue ? 'Trả về hàng chờ' : 'Hủy task'}
           </Button>
         </div>

@@ -150,7 +150,9 @@ test('a task goes from the customer through a designer to a locked product', asy
     await designer.screenshot({ path: 'test-results/designer-before-done.png', fullPage: true });
     await customer.screenshot({ path: 'test-results/customer-chat.png', fullPage: true });
     await designer.getByRole('button', { name: 'Xác nhận hoàn thành' }).click();
-    await expect(designer.getByRole('status').filter({ hasText: 'Task đã hoàn thành.' })).toBeVisible();
+    await expect(
+      designer.getByRole('status').filter({ hasText: 'Task đã hoàn thành.' }),
+    ).toBeVisible();
   });
 
   await test.step('the customer moves to the views without reloading', async () => {
@@ -246,7 +248,9 @@ test('a designer redoes one view, and the customer approves it and locks', async
   await customer.goto(`/design/${sessionId}`);
 
   const back = customer.getByTestId('view-BACK');
-  await expect(customer.getByTestId('view-FRONT').getByRole('button', { name: 'Nhờ designer' })).toHaveCount(0);
+  await expect(
+    customer.getByTestId('view-FRONT').getByRole('button', { name: 'Nhờ designer' }),
+  ).toHaveCount(0);
   await back.getByRole('button', { name: 'Nhờ designer' }).click();
   await back.getByLabel('Góc này cần sửa gì?').fill('Chữ ở lưng bị lệch');
   await back.getByRole('button', { name: 'Gửi cho designer' }).click();
@@ -268,7 +272,9 @@ test('a designer redoes one view, and the customer approves it and locks', async
   await designer.getByRole('button', { name: 'Gửi bản cuối' }).click();
   await designer.getByRole('button', { name: 'Hoàn thành', exact: true }).click();
   await designer.getByRole('button', { name: 'Xác nhận hoàn thành' }).click();
-  await expect(designer.getByRole('status').filter({ hasText: 'Task đã hoàn thành.' })).toBeVisible();
+  await expect(
+    designer.getByRole('status').filter({ hasText: 'Task đã hoàn thành.' }),
+  ).toBeVisible();
 
   await expect(back.getByText('Designer đang làm góc này')).toHaveCount(0);
   await back.getByRole('button', { name: 'Duyệt' }).click();
@@ -296,7 +302,8 @@ test('a designer redoes one view, and the customer approves it and locks', async
   // Step 2 of a locked design only shows its list: nothing tries to save it again.
   const rosterSaves: string[] = [];
   customer.on('request', (req) => {
-    if (req.method() === 'PUT' && req.url().endsWith(`/design/sessions/${sessionId}/roster`)) rosterSaves.push(req.url());
+    if (req.method() === 'PUT' && req.url().endsWith(`/design/sessions/${sessionId}/roster`))
+      rosterSaves.push(req.url());
   });
   await customer.goto(`/design/${sessionId}?buoc=2`);
   const lockedList = customer.getByTestId('locked-order-list');
@@ -332,7 +339,9 @@ test('a designer closes a task with a reason, and the customer can go on with AI
   await customer.getByRole('button', { name: 'Gửi cho designer' }).click();
   await expect(customer.getByTestId('task-waiting')).toBeVisible();
   // The customer may cancel at once, until a designer takes it.
-  await expect(customer.getByTestId('task-waiting').getByRole('button', { name: 'Hủy yêu cầu' })).toBeVisible();
+  await expect(
+    customer.getByTestId('task-waiting').getByRole('button', { name: 'Hủy yêu cầu' }),
+  ).toBeVisible();
 
   const { task } = await workspaceOf(request, tokens.customer, sessionId);
   await claimLatest(request, tokens, task.id);
@@ -342,7 +351,9 @@ test('a designer closes a task with a reason, and the customer can go on with AI
   await designer.getByLabel('Lý do đóng').fill('Khách không trả lời sau 3 ngày');
   await designer.getByRole('button', { name: 'Đóng task' }).click();
   await designer.getByRole('button', { name: 'Xác nhận đóng task' }).click();
-  await expect(designer.getByText('Task đã đóng. Lý do: Khách không trả lời sau 3 ngày')).toBeVisible();
+  await expect(
+    designer.getByText('Task đã đóng. Lý do: Khách không trả lời sau 3 ngày'),
+  ).toBeVisible();
 
   await expect(
     customer.getByText('Designer đã đóng yêu cầu với lý do: "Khách không trả lời sau 3 ngày".'),

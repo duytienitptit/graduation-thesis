@@ -11,7 +11,8 @@ const buttonVariants = cva(
         secondary: 'border-transparent bg-surface-subtle text-foreground hover:bg-[#e5e5e5]',
         outline:
           'border-border-strong bg-background text-foreground hover:border-foreground aria-expanded:bg-surface-subtle',
-        ghost: 'border-transparent text-foreground hover:bg-surface-subtle aria-expanded:bg-surface-subtle',
+        ghost:
+          'border-transparent text-foreground hover:bg-surface-subtle aria-expanded:bg-surface-subtle',
         destructive:
           'border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/90 focus-visible:ring-destructive',
         signal:

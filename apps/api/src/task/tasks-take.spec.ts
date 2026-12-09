@@ -20,9 +20,16 @@ describe('taking a task on the web', () => {
   const server = () => app.getHttpServer();
   const as = (who: Person) => ['Authorization', `Bearer ${who.token}`] as const;
   const take = (who: Person, taskId: string) =>
-    request(server()).post(`/tasks/${taskId}/take`).set(...as(who));
+    request(server())
+      .post(`/tasks/${taskId}/take`)
+      .set(...as(who));
   const myTasks = async (who: Person) =>
-    (await request(server()).get('/designers/me/tasks').set(...as(who)).expect(200)).body;
+    (
+      await request(server())
+        .get('/designers/me/tasks')
+        .set(...as(who))
+        .expect(200)
+    ).body;
 
   async function person(role: Role, state?: 'FREE' | 'BUSY' | 'PAUSED'): Promise<Person> {
     const email = `${crypto.randomUUID()}@tasks-take.test`;
@@ -129,9 +136,9 @@ describe('taking a task on the web', () => {
       status: 'ASSIGNED',
       designerId: taker.designerId,
     });
-    expect((await prisma.designerProfile.findUniqueOrThrow({ where: { id: taker.designerId } })).state).toBe(
-      'BUSY',
-    );
+    expect(
+      (await prisma.designerProfile.findUniqueOrThrow({ where: { id: taker.designerId } })).state,
+    ).toBe('BUSY');
     expect(emit).toHaveBeenCalledWith(Role.DESIGNER, 'design.queue', {});
     emit.mockRestore();
 
@@ -147,7 +154,9 @@ describe('taking a task on the web', () => {
     const paused = await person(Role.DESIGNER, 'PAUSED');
     const task = await waitingTask();
     expect((await take(paused, task.id).expect(409)).body.code).toBe('designer-busy');
-    expect((await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).status).toBe('WAITING');
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).status).toBe(
+      'WAITING',
+    );
 
     await take(customer, task.id).expect(403);
     await take(paused, crypto.randomUUID()).expect(409);

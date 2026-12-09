@@ -25,9 +25,11 @@ export async function orderAndLock(customer: Page) {
 export async function tokenFor(request: APIRequestContext, email: string) {
   const res = await request.post(`${API}/auth/login`, { data: { email, password: PASSWORD } });
   expect(res.ok()).toBe(true);
-  const cookie = res.headersArray().find(
-    (header) => header.name.toLowerCase() === 'set-cookie' && header.value.startsWith('session='),
-  );
+  const cookie = res
+    .headersArray()
+    .find(
+      (header) => header.name.toLowerCase() === 'set-cookie' && header.value.startsWith('session='),
+    );
   return cookie!.value.split(';')[0].slice('session='.length);
 }
 

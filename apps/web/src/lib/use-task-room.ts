@@ -2,14 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
-import {
-  ApiError,
-  apiUrl,
-  getTask,
-  getTaskMessages,
-  TaskDetail,
-  TaskMessage,
-} from '@/lib/api';
+import { ApiError, apiUrl, getTask, getTaskMessages, TaskDetail, TaskMessage } from '@/lib/api';
 
 /** A task and its chat, kept live over Socket.IO. */
 export function useTaskRoom(taskId: string) {
@@ -27,7 +20,10 @@ export function useTaskRoom(taskId: string) {
 
   const reload = useCallback(async () => {
     try {
-      const [nextTask, nextMessages] = await Promise.all([getTask(taskId), getTaskMessages(taskId)]);
+      const [nextTask, nextMessages] = await Promise.all([
+        getTask(taskId),
+        getTaskMessages(taskId),
+      ]);
       setTask(nextTask);
       setMessages(nextMessages);
     } catch (e) {

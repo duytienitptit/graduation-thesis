@@ -29,7 +29,12 @@ const sentAt = (iso: string) =>
 
 function ChatImage({ url, alt }: { url: string; alt: string }) {
   return (
-    <a href={url} target="_blank" rel="noreferrer" className="mt-2 block overflow-hidden rounded-sm">
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className="mt-2 block overflow-hidden rounded-sm"
+    >
       {/* eslint-disable-next-line @next/next/no-img-element -- expiring storage link */}
       <img
         src={url}
@@ -77,9 +82,7 @@ function Bubble({ message, task, busy, onAgree }: BubbleProps) {
       data-testid={`message-${message.kind}`}
       className={cn(
         'max-w-[88%] rounded-md border px-3.5 py-2.5 sm:max-w-[82%]',
-        own
-          ? 'ml-auto border-foreground/20 bg-background'
-          : 'mr-auto border-border bg-card',
+        own ? 'ml-auto border-foreground/20 bg-background' : 'mr-auto border-border bg-card',
       )}
     >
       <p className="text-xs text-muted-foreground tabular-nums">
@@ -239,7 +242,9 @@ export function TaskChat({ room }: { room: TaskRoom }) {
         className="flex h-[28rem] flex-col gap-3 overflow-y-auto rounded-md border border-border bg-surface-subtle p-3.5 sm:p-4"
       >
         {messages.length === 0 && (
-          <li className="m-auto text-center text-sm text-muted-foreground">Chưa có tin nhắn nào.</li>
+          <li className="m-auto text-center text-sm text-muted-foreground">
+            Chưa có tin nhắn nào.
+          </li>
         )}
         {messages.map((message) => (
           <Bubble key={message.id} message={message} task={task} busy={busy} onAgree={agree} />

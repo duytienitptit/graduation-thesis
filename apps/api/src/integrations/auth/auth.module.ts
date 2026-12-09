@@ -1,12 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { AuthController } from './auth.controller.js';
-import {
-  AuthGuard,
-  LoginRateLimitGuard,
-  OriginGuard,
-  RolesGuard,
-} from './auth.guards.js';
+import { AuthGuard, LoginRateLimitGuard, OriginGuard, RolesGuard } from './auth.guards.js';
 import { AuthPort } from './auth.port.js';
 import { SessionAuthService } from './session-auth.service.js';
 

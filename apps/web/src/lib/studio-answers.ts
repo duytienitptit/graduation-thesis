@@ -122,27 +122,40 @@ export function applyTemplate(values: StudioValues, template?: DesignTemplate): 
 export function missingItems(values: StudioValues): string[] {
   const missing: string[] = [];
   if (!isTeam(values.service)) {
-    if (!values.templateId && !values.art && !values.description.trim()) missing.push('Hình in: chọn mẫu, tải hình hoặc mô tả hình');
+    if (!values.templateId && !values.art && !values.description.trim())
+      missing.push('Hình in: chọn mẫu, tải hình hoặc mô tả hình');
     if (!values.colourId) missing.push('Màu áo');
-    if (values.backPrint === 'printed' && !values.backText.trim()) missing.push('Nội dung in mặt sau');
+    if (values.backPrint === 'printed' && !values.backText.trim())
+      missing.push('Nội dung in mặt sau');
     return missing;
   }
-  if (values.pattern === 'template' && !values.templateId) missing.push('Mẫu áo: chọn mẫu, mô tả hoặc tải ảnh áo mẫu');
-  if (values.pattern === 'custom-description' && !values.patternText.trim()) missing.push('Mô tả mẫu áo');
+  if (values.pattern === 'template' && !values.templateId)
+    missing.push('Mẫu áo: chọn mẫu, mô tả hoặc tải ảnh áo mẫu');
+  if (values.pattern === 'custom-description' && !values.patternText.trim())
+    missing.push('Mô tả mẫu áo');
   if (values.pattern === 'custom-image' && !values.reference) missing.push('Ảnh áo mẫu');
   // A team kit takes its colours from the design, so it has no colour step.
   if (values.logo === 'upload' && !values.logoFile) missing.push('Tệp logo');
   if (printsName(values.back) && !values.sampleName.trim()) missing.push('Tên mẫu ở lưng áo');
-  if (printsName(values.back) && [...values.sampleName.trim()].length > LONG_NAME && !values.nameLines) {
+  if (
+    printsName(values.back) &&
+    [...values.sampleName.trim()].length > LONG_NAME &&
+    !values.nameLines
+  ) {
     missing.push('Số dòng cho tên dài');
   }
-  if (printsNumber(values.back) && !/^\d{1,3}$/.test(values.sampleNumber.trim())) missing.push('Số áo mẫu (0 đến 999)');
+  if (printsNumber(values.back) && !/^\d{1,3}$/.test(values.sampleNumber.trim()))
+    missing.push('Số áo mẫu (0 đến 999)');
   return missing;
 }
 
 /** Uses the template only when no own artwork replaces it. */
 export const effectiveTemplate = (values: StudioValues) =>
-  !isTeam(values.service) && values.art ? '' : isTeam(values.service) && values.pattern !== 'template' ? '' : values.templateId;
+  !isTeam(values.service) && values.art
+    ? ''
+    : isTeam(values.service) && values.pattern !== 'template'
+      ? ''
+      : values.templateId;
 
 /**
  * The API's answers for these values. `ids` are the uploaded file ids.
@@ -153,9 +166,12 @@ export function buildAnswers(
   template: DesignTemplate | undefined,
   ids: { art?: string; logo?: string; reference?: string },
 ): Answers {
-  const answers: Answers = template ? { ...template.defaults, template: template.id } : { template: 'none' };
+  const answers: Answers = template
+    ? { ...template.defaults, template: template.id }
+    : { template: 'none' };
   const put = (key: string, value: string | string[] | undefined) => {
-    if (Array.isArray(value) ? value.length : value?.trim()) answers[key] = Array.isArray(value) ? value : value!.trim();
+    if (Array.isArray(value) ? value.length : value?.trim())
+      answers[key] = Array.isArray(value) ? value : value!.trim();
     else delete answers[key];
   };
   put('notes', values.notes);
@@ -181,7 +197,12 @@ export function buildAnswers(
       });
       if (values.description.trim()) answers.main_image += ` ${values.description.trim()}`;
     } else if (!template) {
-      Object.assign(answers, { occasion: 'personal', style: 'minimal', theme: 'other', image_style: values.imageStyle });
+      Object.assign(answers, {
+        occasion: 'personal',
+        style: 'minimal',
+        theme: 'other',
+        image_style: values.imageStyle,
+      });
       put('main_image', values.description);
     } else {
       answers.image_style = values.imageStyle;
@@ -198,7 +219,10 @@ export function buildAnswers(
   if (!template) {
     answers.pattern = values.pattern === 'template' ? 'custom-description' : values.pattern;
     put('pattern_description', values.pattern === 'custom-description' ? values.patternText : '');
-    put('reference_upload', values.pattern === 'custom-image' && ids.reference ? [ids.reference] : undefined);
+    put(
+      'reference_upload',
+      values.pattern === 'custom-image' && ids.reference ? [ids.reference] : undefined,
+    );
   }
   put('logo_position', values.logo === 'none' ? '' : values.logoPosition);
   put('logo_upload', values.logo === 'upload' && ids.logo ? [ids.logo] : undefined);
@@ -209,15 +233,25 @@ export function buildAnswers(
   put('sample_number', printsNumber(values.back) ? values.sampleNumber : '');
   put('back_font', values.back !== 'none' || text ? values.font : '');
   if (values.service === 'FOOTBALL') answers.collar ??= 'round';
-  else Object.assign(answers, { sleeve: answers.sleeve ?? 'short', libero: answers.libero ?? 'no', number_position: answers.number_position ?? 'back' });
+  else
+    Object.assign(answers, {
+      sleeve: answers.sleeve ?? 'short',
+      libero: answers.libero ?? 'no',
+      number_position: answers.number_position ?? 'back',
+    });
   return answers;
 }
 
 const one = (value: Answers[string] | undefined) => (typeof value === 'string' ? value : '');
-const firstId = (value: Answers[string] | undefined) => (Array.isArray(value) ? value[0] : undefined);
+const firstId = (value: Answers[string] | undefined) =>
+  Array.isArray(value) ? value[0] : undefined;
 
 /** Reads a saved draft back into the panels. */
-export function valuesFromAnswers(service: Service, answers: Answers, colourId: string): StudioValues {
+export function valuesFromAnswers(
+  service: Service,
+  answers: Answers,
+  colourId: string,
+): StudioValues {
   const values = emptyValues(service);
   const template = one(answers.template);
   values.templateId = template && template !== 'none' ? template : '';
@@ -231,12 +265,15 @@ export function valuesFromAnswers(service: Service, answers: Answers, colourId: 
     values.backText = one(answers.back_description);
     const art = firstId(answers.reference_upload);
     if (art && !values.templateId) values.art = { id: art, name: 'Hình đã tải lên' };
-    const main = one(answers.main_image).replace('In đúng hình khách tải lên, giữ các chi tiết và chữ gốc.', '').trim();
+    const main = one(answers.main_image)
+      .replace('In đúng hình khách tải lên, giữ các chi tiết và chữ gốc.', '')
+      .trim();
     values.description = main;
     return values;
   }
   const pattern = one(answers.pattern);
-  if (!values.templateId && (pattern === 'custom-description' || pattern === 'custom-image')) values.pattern = pattern;
+  if (!values.templateId && (pattern === 'custom-description' || pattern === 'custom-image'))
+    values.pattern = pattern;
   values.patternText = one(answers.pattern_description);
   const reference = firstId(answers.reference_upload);
   if (reference) values.reference = { id: reference, name: 'Ảnh áo mẫu đã tải lên' };
@@ -249,7 +286,14 @@ export function valuesFromAnswers(service: Service, answers: Answers, colourId: 
   values.sampleNumber = one(answers.sample_number);
   values.nameLines = one(answers.name_lines);
   values.font = one(answers.back_font) || values.font;
-  values.back = values.sampleName && values.sampleNumber ? 'both' : values.sampleName ? 'name' : values.sampleNumber ? 'number' : 'none';
+  values.back =
+    values.sampleName && values.sampleNumber
+      ? 'both'
+      : values.sampleName
+        ? 'name'
+        : values.sampleNumber
+          ? 'number'
+          : 'none';
   return values;
 }
 
@@ -259,7 +303,12 @@ const DRAFT_KEY = 'faxtech-studio-draft';
 export function saveLocalDraft(values: StudioValues) {
   try {
     const strip = (file?: StudioFile) => (file?.id ? { id: file.id, name: file.name } : undefined);
-    const kept = { ...values, art: strip(values.art), reference: strip(values.reference), logoFile: strip(values.logoFile) };
+    const kept = {
+      ...values,
+      art: strip(values.art),
+      reference: strip(values.reference),
+      logoFile: strip(values.logoFile),
+    };
     localStorage.setItem(DRAFT_KEY, JSON.stringify(kept));
   } catch {
     // Private mode or a full store: the draft is only lost on reload.

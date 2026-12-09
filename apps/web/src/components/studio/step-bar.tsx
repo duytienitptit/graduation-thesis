@@ -34,7 +34,11 @@ export function StepBar({
                 <span
                   className={cn(
                     'grid size-5 shrink-0 place-items-center rounded-full text-[0.6875rem] font-semibold tabular-nums',
-                    isCurrent ? 'bg-foreground text-background' : done ? 'bg-foreground/15 text-foreground' : 'bg-surface-subtle text-muted-foreground',
+                    isCurrent
+                      ? 'bg-foreground text-background'
+                      : done
+                        ? 'bg-foreground/15 text-foreground'
+                        : 'bg-surface-subtle text-muted-foreground',
                   )}
                 >
                   {done ? <Check className="size-3" aria-hidden="true" /> : index + 1}
@@ -43,7 +47,9 @@ export function StepBar({
                 <span
                   className={cn(
                     'truncate',
-                    isCurrent ? 'font-semibold text-foreground' : 'sr-only text-muted-foreground sm:not-sr-only',
+                    isCurrent
+                      ? 'font-semibold text-foreground'
+                      : 'sr-only text-muted-foreground sm:not-sr-only',
                   )}
                 >
                   {label}

@@ -97,7 +97,12 @@ const shirtText: Question[] = [
   },
 ];
 
-const teamName: Question = { id: 'team_name', type: 'text', label: 'Tên đội (nếu cần in)', required: false };
+const teamName: Question = {
+  id: 'team_name',
+  type: 'text',
+  label: 'Tên đội (nếu cần in)',
+  required: false,
+};
 
 const sampleNameAndNumber: Question[] = [
   { id: 'back_font', type: 'text', label: 'Kiểu chữ in', required: false },
@@ -138,7 +143,13 @@ const colours: QuestionSection = {
 const logo: QuestionSection = {
   title: 'Logo',
   questions: [
-    { id: 'has_logo', type: 'choice', label: 'Đội có logo không?', required: true, options: YES_NO },
+    {
+      id: 'has_logo',
+      type: 'choice',
+      label: 'Đội có logo không?',
+      required: true,
+      options: YES_NO,
+    },
     choice(
       'logo_position',
       'Logo đặt ở đâu?',
@@ -181,7 +192,10 @@ const notes: QuestionSection = {
 
 const patternQuestions: Question[] = [
   {
-    id: 'pattern', type: 'choice', label: 'Mẫu áo đội', required: true,
+    id: 'pattern',
+    type: 'choice',
+    label: 'Mẫu áo đội',
+    required: true,
     options: [
       { value: 'plain', label: 'Trơn' },
       { value: 'vertical-stripes', label: 'Sọc dọc' },
@@ -193,11 +207,18 @@ const patternQuestions: Question[] = [
     ],
   },
   {
-    id: 'pattern_description', type: 'longText', label: 'Mô tả mẫu áo đội', required: true,
+    id: 'pattern_description',
+    type: 'longText',
+    label: 'Mô tả mẫu áo đội',
+    required: true,
     visibleWhen: { questionId: 'pattern', equals: 'custom-description' },
   },
   {
-    id: 'reference_upload', type: 'upload', label: 'Ảnh áo mẫu', required: true, maxFiles: 1,
+    id: 'reference_upload',
+    type: 'upload',
+    label: 'Ảnh áo mẫu',
+    required: true,
+    maxFiles: 1,
     visibleWhen: { questionId: 'pattern', equals: 'custom-image' },
   },
 ];
@@ -342,7 +363,9 @@ const VOLLEYBALL: QuestionSet = {
             { value: 'no', label: 'Không cần' },
             { value: 'yes', label: 'Có, thêm áo libero' },
           ],
-          { hint: 'Libero là cầu thủ chuyên phòng thủ, theo luật phải mặc áo khác màu với cả đội.' },
+          {
+            hint: 'Libero là cầu thủ chuyên phòng thủ, theo luật phải mặc áo khác màu với cả đội.',
+          },
         ),
         {
           id: 'libero_note',

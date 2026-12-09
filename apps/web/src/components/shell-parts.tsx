@@ -97,8 +97,14 @@ export function MobileNavDrawer({
           <div className="border-t border-border pt-4">
             {user ? (
               <div className="flex items-center justify-between gap-3">
-                <Link href="/account" onClick={() => onOpenChange(false)} className="min-w-0 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
-                  <p className="truncate text-sm font-medium text-foreground underline-offset-4 hover:underline">{user.name}</p>
+                <Link
+                  href="/account"
+                  onClick={() => onOpenChange(false)}
+                  className="min-w-0 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  <p className="truncate text-sm font-medium text-foreground underline-offset-4 hover:underline">
+                    {user.name}
+                  </p>
                   <p className="truncate text-xs text-muted-foreground">
                     {ROLE_LABELS[user.role]} · Tài khoản
                   </p>

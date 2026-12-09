@@ -20,14 +20,12 @@ import {
   Workspace,
 } from '@/lib/api';
 
-
 interface Props {
   sessionId: string;
   workspace: Workspace;
   hasLogo: boolean;
   logoPosition?: string;
 }
-
 
 export function ProductViews({
   sessionId,
@@ -53,9 +51,7 @@ export function ProductViews({
     : workspace.views;
   const required = views.filter((view) => view.type !== 'EXTRA');
   const allApproved = required.length === 3 && required.every((view) => view.status === 'APPROVED');
-  const working = views.some(
-    (view) => view.jobStatus === 'QUEUED' || view.jobStatus === 'RUNNING',
-  );
+  const working = views.some((view) => view.jobStatus === 'QUEUED' || view.jobStatus === 'RUNNING');
   const noCredits = usage.remaining === 0;
   const withDesigner = views.filter((view) => isOpenTask(view.task));
   // Only the front and back carry the answers' texts.
@@ -114,8 +110,8 @@ export function ProductViews({
         </p>
       ) : (
         <p className="text-sm leading-relaxed text-muted-foreground">
-          Duyệt từng góc của sản phẩm. Góc chưa ưng có thể tạo lại riêng hoặc nhờ designer chỉnh sửa,
-          các góc đã duyệt giữ nguyên.
+          Duyệt từng góc của sản phẩm. Góc chưa ưng có thể tạo lại riêng hoặc nhờ designer chỉnh
+          sửa, các góc đã duyệt giữ nguyên.
         </p>
       )}
 
@@ -125,9 +121,10 @@ export function ProductViews({
         </p>
       )}
       {/* One note for the whole grid, not one under every view with text. */}
-      {!locked && views.some((view) => view.status === 'READY' && view.source === 'AI' && hasText(view)) && (
-        <AiTextNote className="mt-2" />
-      )}
+      {!locked &&
+        views.some((view) => view.status === 'READY' && view.source === 'AI' && hasText(view)) && (
+          <AiTextNote className="mt-2" />
+        )}
 
       {error && <ErrorNote className="mt-4">{error}</ErrorNote>}
 
@@ -163,7 +160,9 @@ export function ProductViews({
                     role="status"
                     className="absolute inset-x-2.5 bottom-2.5 rounded-xs bg-foreground px-3 py-2 text-center text-xs font-medium text-background"
                   >
-                    {view.task!.status === 'ASSIGNED' ? 'Designer đang làm góc này' : 'Đang tìm designer'}
+                    {view.task!.status === 'ASSIGNED'
+                      ? 'Designer đang làm góc này'
+                      : 'Đang tìm designer'}
                   </p>
                 )}
               </div>
@@ -237,38 +236,50 @@ export function ProductViews({
                 </div>
               )}
 
-              {!locked && redoFor === view.id && view.status === 'READY' && !generating && !designerOpen && (
-                <form
-                  onSubmit={(event) => void submitRedo(event, view.id)}
-                  className="mt-3 rounded-md border border-border bg-surface-subtle p-3.5"
-                  data-testid={`view-redo-${view.type}`}
-                >
-                  <label htmlFor={`view-redo-${view.id}`} className="block text-sm font-medium text-foreground">
-                    Góc này cần sửa gì?
-                  </label>
-                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                    Không bắt buộc. Có mô tả thì AI sửa ngay trên ảnh này; để trống thì AI vẽ lại góc
-                    này từ mặt trước. Dùng 1 lượt.
-                  </p>
-                  <Textarea
-                    id={`view-redo-${view.id}`}
-                    rows={3}
-                    maxLength={1000}
-                    value={note}
-                    onChange={(event) => setNote(event.target.value)}
-                    placeholder="Ví dụ: chữ Tiến bị sai dấu, số 7 to hơn"
-                    className="mt-2.5 bg-background"
-                  />
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    <Button size="sm" type="submit" disabled={busy || noCredits}>
-                      {note.trim() ? 'Sửa góc này' : 'Vẽ lại góc này'}
-                    </Button>
-                    <Button size="sm" type="button" variant="outline" onClick={() => setRedoFor(null)}>
-                      Thôi
-                    </Button>
-                  </div>
-                </form>
-              )}
+              {!locked &&
+                redoFor === view.id &&
+                view.status === 'READY' &&
+                !generating &&
+                !designerOpen && (
+                  <form
+                    onSubmit={(event) => void submitRedo(event, view.id)}
+                    className="mt-3 rounded-md border border-border bg-surface-subtle p-3.5"
+                    data-testid={`view-redo-${view.type}`}
+                  >
+                    <label
+                      htmlFor={`view-redo-${view.id}`}
+                      className="block text-sm font-medium text-foreground"
+                    >
+                      Góc này cần sửa gì?
+                    </label>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                      Không bắt buộc. Có mô tả thì AI sửa ngay trên ảnh này; để trống thì AI vẽ lại
+                      góc này từ mặt trước. Dùng 1 lượt.
+                    </p>
+                    <Textarea
+                      id={`view-redo-${view.id}`}
+                      rows={3}
+                      maxLength={1000}
+                      value={note}
+                      onChange={(event) => setNote(event.target.value)}
+                      placeholder="Ví dụ: chữ Tiến bị sai dấu, số 7 to hơn"
+                      className="mt-2.5 bg-background"
+                    />
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                      <Button size="sm" type="submit" disabled={busy || noCredits}>
+                        {note.trim() ? 'Sửa góc này' : 'Vẽ lại góc này'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                        onClick={() => setRedoFor(null)}
+                      >
+                        Thôi
+                      </Button>
+                    </div>
+                  </form>
+                )}
 
               {!locked && askingFor === view.id && canAskDesigner && (
                 <form
@@ -359,7 +370,8 @@ export function ProductViews({
             )}
             {!allApproved && (
               <p className="mt-2 text-xs text-muted-foreground">
-                Hãy duyệt đủ mặt trước, mặt sau và {closeUpLabel(hasLogo).toLowerCase()} để sang bước số lượng và size.
+                Hãy duyệt đủ mặt trước, mặt sau và {closeUpLabel(hasLogo).toLowerCase()} để sang
+                bước số lượng và size.
               </p>
             )}
           </div>

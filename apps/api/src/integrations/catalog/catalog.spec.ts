@@ -111,7 +111,9 @@ describe('catalog', () => {
   });
 
   it('quotes chosen specs from the seeded prices, to visitors too', async () => {
-    const product = ((await request(server()).get('/catalog/products')).body as Product[]).find((p) => p.id === 'printed-shirt')!;
+    const product = ((await request(server()).get('/catalog/products')).body as Product[]).find(
+      (p) => p.id === 'printed-shirt',
+    )!;
     const coolKnit = product.materials.find((material) => material.id === 'cool-knit')!;
     const big = product.sizes.find((size) => size.id === '3XL')!;
     const res = await quoteFor({ materialId: 'cool-knit', size: '3XL', quantity: 20 }).expect(200);

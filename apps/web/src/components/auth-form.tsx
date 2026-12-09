@@ -11,7 +11,8 @@ import { SHOP_PHONE_LABEL, SHOP_PHONE_URL } from '@/lib/contact';
 function message(error: ApiError, signingUp: boolean) {
   if (error.code === 'wrong-login') return 'Email hoặc mật khẩu không đúng.';
   if (error.code === 'email-taken') return 'Email này đã có tài khoản. Hãy đăng nhập.';
-  if (error.code === 'too-many-tries') return 'Bạn đã thử quá nhiều lần. Hãy đợi một phút rồi thử lại.';
+  if (error.code === 'too-many-tries')
+    return 'Bạn đã thử quá nhiều lần. Hãy đợi một phút rồi thử lại.';
   if (error.status === 400) {
     return signingUp
       ? 'Hãy nhập họ tên từ 2 kí tự, email hợp lệ và mật khẩu từ 10 kí tự.'
@@ -110,7 +111,10 @@ export function AuthForm({
           ) : (
             <span className="text-xs text-muted-foreground">
               Quên mật khẩu? Gọi{' '}
-              <a href={SHOP_PHONE_URL} className="font-medium text-foreground underline underline-offset-4 tabular-nums">
+              <a
+                href={SHOP_PHONE_URL}
+                className="font-medium text-foreground underline underline-offset-4 tabular-nums"
+              >
                 {SHOP_PHONE_LABEL}
               </a>{' '}
               để được đặt lại.

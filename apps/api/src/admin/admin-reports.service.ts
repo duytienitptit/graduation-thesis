@@ -40,7 +40,13 @@ export class AdminReportsService {
       db.task.count({ where: { status: 'WAITING', noTakerNoticeAt: { not: null } } }),
       db.task.count({ where: { status: 'ASSIGNED', silenceAlertAt: { not: null } } }),
       db.order.count(),
-      db.order.count({ where: { status: { in: ['CONFIRMED', 'HANDED_OFF', 'RECEIVED', 'IN_PRODUCTION', 'PRODUCED', 'SHIPPED'] } } }),
+      db.order.count({
+        where: {
+          status: {
+            in: ['CONFIRMED', 'HANDED_OFF', 'RECEIVED', 'IN_PRODUCTION', 'PRODUCED', 'SHIPPED'],
+          },
+        },
+      }),
       // Confirmed onwards, at each order's current price.
       db.$queryRaw<{ total: bigint | null }[]>`
         SELECT SUM(("snapshot" -> 'quote' ->> 'total')::bigint) AS total

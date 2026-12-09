@@ -2,7 +2,11 @@ import { type Occasion } from '@shirt-design/shared';
 import { api, apiUrl } from './client';
 import { type Answers } from './design';
 
-const VND = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 });
+const VND = new Intl.NumberFormat('vi-VN', {
+  style: 'currency',
+  currency: 'VND',
+  maximumFractionDigits: 0,
+});
 
 export interface Option {
   id: string;

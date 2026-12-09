@@ -25,7 +25,8 @@ function Account({ user }: { user: User }) {
     const form = new FormData(event.currentTarget);
     const current = String(form.get('current'));
     const next = String(form.get('next'));
-    if (next !== String(form.get('repeat'))) return setError('Hai lần nhập mật khẩu mới chưa giống nhau.');
+    if (next !== String(form.get('repeat')))
+      return setError('Hai lần nhập mật khẩu mới chưa giống nhau.');
     if (next === current) return setError('Mật khẩu mới cần khác mật khẩu hiện tại.');
     setBusy(true);
     setError('');
@@ -55,24 +56,57 @@ function Account({ user }: { user: User }) {
         <div>
           <h2 className="text-lg font-medium">Đổi mật khẩu</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Sau khi đổi, mọi nơi đang đăng nhập tài khoản này sẽ bị đăng xuất. Bạn đăng nhập lại bằng mật khẩu mới.
+            Sau khi đổi, mọi nơi đang đăng nhập tài khoản này sẽ bị đăng xuất. Bạn đăng nhập lại
+            bằng mật khẩu mới.
           </p>
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="current-password" className="text-sm font-medium">Mật khẩu hiện tại</label>
-          <PasswordInput id="current-password" name="current" autoComplete="current-password" required maxLength={128} />
+          <label htmlFor="current-password" className="text-sm font-medium">
+            Mật khẩu hiện tại
+          </label>
+          <PasswordInput
+            id="current-password"
+            name="current"
+            autoComplete="current-password"
+            required
+            maxLength={128}
+          />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="new-password" className="text-sm font-medium">Mật khẩu mới</label>
-          <PasswordInput id="new-password" name="next" autoComplete="new-password" required minLength={MIN_LENGTH} maxLength={128} />
+          <label htmlFor="new-password" className="text-sm font-medium">
+            Mật khẩu mới
+          </label>
+          <PasswordInput
+            id="new-password"
+            name="next"
+            autoComplete="new-password"
+            required
+            minLength={MIN_LENGTH}
+            maxLength={128}
+          />
           <span className="text-xs text-muted-foreground">Tối thiểu {MIN_LENGTH} kí tự.</span>
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="repeat-password" className="text-sm font-medium">Nhập lại mật khẩu mới</label>
-          <PasswordInput id="repeat-password" name="repeat" autoComplete="new-password" required minLength={MIN_LENGTH} maxLength={128} />
+          <label htmlFor="repeat-password" className="text-sm font-medium">
+            Nhập lại mật khẩu mới
+          </label>
+          <PasswordInput
+            id="repeat-password"
+            name="repeat"
+            autoComplete="new-password"
+            required
+            minLength={MIN_LENGTH}
+            maxLength={128}
+          />
         </div>
-        {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
-        <Button type="submit" disabled={busy}>{busy ? 'Đang đổi…' : 'Đổi mật khẩu'}</Button>
+        {error && (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {error}
+          </p>
+        )}
+        <Button type="submit" disabled={busy}>
+          {busy ? 'Đang đổi…' : 'Đổi mật khẩu'}
+        </Button>
       </form>
     </div>
   );
@@ -80,6 +114,8 @@ function Account({ user }: { user: User }) {
 
 export default function AccountPage() {
   return (
-    <RoleGate roles={['CUSTOMER', 'DESIGNER', 'PRODUCTION', 'ADMIN']}>{(user) => <Account user={user} />}</RoleGate>
+    <RoleGate roles={['CUSTOMER', 'DESIGNER', 'PRODUCTION', 'ADMIN']}>
+      {(user) => <Account user={user} />}
+    </RoleGate>
   );
 }

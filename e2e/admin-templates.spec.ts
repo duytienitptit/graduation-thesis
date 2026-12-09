@@ -8,20 +8,26 @@ const PNG = Buffer.from(
   'base64',
 );
 
-test('a manager adds a template that customers then see in the gallery, and hides it again', async ({ browser }) => {
+test('a manager adds a template that customers then see in the gallery, and hides it again', async ({
+  browser,
+}) => {
   const name = `Mẫu E2E ${Date.now().toString(36)}`;
   const admin = await open(browser, ADMIN);
   await admin.goto('/admin/templates');
   await admin.getByRole('button', { name: 'Thêm mẫu' }).click();
 
   const form = admin.getByRole('dialog');
-  await form.locator('input[type=file]').setInputFiles({ name: 'mau.png', mimeType: 'image/png', buffer: PNG });
+  await form
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'mau.png', mimeType: 'image/png', buffer: PNG });
   await form.getByLabel('Tên mẫu *').fill(name);
   await form.getByLabel('Dòng phụ trên thẻ').fill('Robot · Minh họa giữa ngực');
   await form.getByLabel('Loại áo').selectOption('PRINTED');
   await form.getByLabel('Phong cách').selectOption('cute');
   await form.getByText('Bạn bè', { exact: true }).click();
-  await form.getByLabel('Mô tả cho AI *').fill('A small test robot holding a paper lantern, with no text.');
+  await form
+    .getByLabel('Mô tả cho AI *')
+    .fill('A small test robot holding a paper lantern, with no text.');
   await form.getByRole('button', { name: 'Thêm mẫu' }).click();
   await expect(form).toBeHidden();
 
@@ -36,7 +42,9 @@ test('a manager adds a template that customers then see in the gallery, and hide
   // New templates go last, and gallery pictures load lazily, so scroll to it first.
   await picture.scrollIntoViewIfNeeded();
   await expect(picture).toBeVisible();
-  await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect
+    .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBeGreaterThan(0);
   const galleryCard = visitor.getByRole('link').filter({ has: picture });
   await expect(galleryCard).toContainText('Robot · Minh họa giữa ngực');
   // Its card starts the studio from it.

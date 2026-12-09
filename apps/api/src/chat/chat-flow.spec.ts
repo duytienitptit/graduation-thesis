@@ -229,7 +229,9 @@ describe('chat and completion', () => {
       const room = await takenTask();
       const pdf = await storedFile(room.customer.id, 'application/pdf');
 
-      await post(room.customer, `/tasks/${room.taskId}/messages`, { text: ' Chào bạn ' }).expect(201);
+      await post(room.customer, `/tasks/${room.taskId}/messages`, { text: ' Chào bạn ' }).expect(
+        201,
+      );
       now = new Date(now.getTime() + 1000);
       await post(room.customer, `/tasks/${room.taskId}/messages`, { fileId: pdf }).expect(201);
       now = new Date(now.getTime() + 1000);
@@ -242,7 +244,7 @@ describe('chat and completion', () => {
       expect(res.body[2].senderRole).toBe('DESIGNER');
     });
 
-    it('refuses an empty message and someone else\'s file', async () => {
+    it("refuses an empty message and someone else's file", async () => {
       const room = await takenTask();
       const path = `/tasks/${room.taskId}/messages`;
       await post(room.customer, path, { text: '   ' }).expect(400);
@@ -267,7 +269,9 @@ describe('chat and completion', () => {
         ),
       );
 
-      await post(room.customer, `/tasks/${room.taskId}/messages`, { text: 'Có ai không?' }).expect(201);
+      await post(room.customer, `/tasks/${room.taskId}/messages`, { text: 'Có ai không?' }).expect(
+        201,
+      );
 
       await waitFor(async () => people[0].received.length && people[1].received.length);
       expect(people[1].received[0].text).toBe('Có ai không?');
@@ -298,7 +302,9 @@ describe('chat and completion', () => {
     it('keeps samples out of the AI version list, and lets the customer see the workspace', async () => {
       const room = await takenTask();
       await sample(room);
-      const res = await get(room.customer, `/design/sessions/${room.sessionId}/workspace`).expect(200);
+      const res = await get(room.customer, `/design/sessions/${room.sessionId}/workspace`).expect(
+        200,
+      );
       expect(res.body.versions).toHaveLength(1);
       expect(res.body.versions[0].source).toBe('AI');
     });
@@ -365,7 +371,9 @@ describe('chat and completion', () => {
       expect(res.body.code).toBe('not-agreed');
       // The refused final leaves no image behind.
       expect(
-        await prisma.designVersion.count({ where: { sessionId: room.sessionId, source: 'DESIGNER' } }),
+        await prisma.designVersion.count({
+          where: { sessionId: room.sessionId, source: 'DESIGNER' },
+        }),
       ).toBe(1);
     });
 
@@ -411,7 +419,7 @@ describe('chat and completion', () => {
   });
 
   describe('Done', () => {
-    it('needs Agree and the final, and only the task\'s designer can press it', async () => {
+    it("needs Agree and the final, and only the task's designer can press it", async () => {
       const room = await agreedRoom();
       await post(room.designer, `/tasks/${room.taskId}/done`).expect(409);
 
@@ -457,7 +465,7 @@ describe('chat and completion', () => {
       expect(job.prompt).toContain('In chữ "ĐỘI A" ở lưng');
     });
 
-    it('sends the designer\'s back image to the image API as a reference', async () => {
+    it("sends the designer's back image to the image API as a reference", async () => {
       const backFileId = crypto.randomUUID();
       const room = await agreedRoom();
       await prisma.fileObject.create({
@@ -568,8 +576,12 @@ describe('chat and completion', () => {
       ).expect(200);
       expect(workspace.body.views.every((view: { imageUrl: string }) => view.imageUrl)).toBe(true);
 
-      const locked = await post(room.customer, `/design/sessions/${room.sessionId}/lock`).expect(201);
-      const product = await get(room.customer, `/design/locked-products/${locked.body.id}`).expect(200);
+      const locked = await post(room.customer, `/design/sessions/${room.sessionId}/lock`).expect(
+        201,
+      );
+      const product = await get(room.customer, `/design/locked-products/${locked.body.id}`).expect(
+        200,
+      );
       expect(product.body.source).toBe('DESIGNER');
       expect(product.body.views).toHaveLength(3);
       expect((await fetch(product.body.views[0].imageUrl)).status).toBe(200);

@@ -51,7 +51,9 @@ export function TaskWaiting({
         Designer làm việc từ 9:00 đến 17:00 mỗi ngày.
       </p>
       {task.waitReason && (
-        <p className="mt-1.5 text-sm leading-relaxed text-foreground">{WAIT_NOTES[task.waitReason]}</p>
+        <p className="mt-1.5 text-sm leading-relaxed text-foreground">
+          {WAIT_NOTES[task.waitReason]}
+        </p>
       )}
       {task.noTakerNotice && (
         <p

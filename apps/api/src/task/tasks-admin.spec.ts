@@ -21,9 +21,17 @@ describe('tasks for admins', () => {
   const server = () => app.getHttpServer();
   const as = (who: Person) => ['Authorization', `Bearer ${who.token}`] as const;
   const post = (who: Person, path: string, body: object = {}) =>
-    request(server()).post(path).set(...as(who)).send(body);
+    request(server())
+      .post(path)
+      .set(...as(who))
+      .send(body);
   const list = async (query = '') =>
-    (await request(server()).get(`/admin/tasks${query}`).set(...as(admin)).expect(200)).body as {
+    (
+      await request(server())
+        .get(`/admin/tasks${query}`)
+        .set(...as(admin))
+        .expect(200)
+    ).body as {
       id: string;
       slow: boolean;
       status: string;
@@ -131,7 +139,10 @@ describe('tasks for admins', () => {
   });
 
   it('is for admins only', async () => {
-    await request(server()).get('/admin/tasks').set(...as(customer)).expect(403);
+    await request(server())
+      .get('/admin/tasks')
+      .set(...as(customer))
+      .expect(403);
     const designer = await person(Role.DESIGNER, 'BUSY');
     const held = await task({ designer });
     await post(designer, `/admin/tasks/${held.id}/requeue`, { reason: 'Thử quyền' }).expect(403);
@@ -158,7 +169,10 @@ describe('tasks for admins', () => {
         designer: { userId: silentDesigner.id },
         slow: true,
       });
-      await request(server()).get('/admin/tasks?status=LOST').set(...as(admin)).expect(400);
+      await request(server())
+        .get('/admin/tasks?status=LOST')
+        .set(...as(admin))
+        .expect(400);
     });
   });
 
@@ -170,7 +184,12 @@ describe('tasks for admins', () => {
       const res = await post(admin, `/admin/tasks/${held.id}/requeue`, {
         reason: 'Designer im lặng 24 giờ',
       }).expect(200);
-      expect(res.body).toMatchObject({ id: held.id, status: 'WAITING', designer: null, slow: false });
+      expect(res.body).toMatchObject({
+        id: held.id,
+        status: 'WAITING',
+        designer: null,
+        slow: false,
+      });
 
       const after = await prisma.task.findUniqueOrThrow({ where: { id: held.id } });
       expect(after).toMatchObject({
@@ -182,34 +201,50 @@ describe('tasks for admins', () => {
         noTakerNoticeAt: null,
       });
       expect(Date.now() - after.queuedAt.getTime()).toBeLessThan(60_000);
-      expect(await prisma.designerProfile.findUnique({ where: { id: designer.designerId } })).toMatchObject({
+      expect(
+        await prisma.designerProfile.findUnique({ where: { id: designer.designerId } }),
+      ).toMatchObject({
         state: 'FREE',
       });
 
-      const chat = await prisma.taskMessage.findMany({ where: { taskId: held.id }, orderBy: { createdAt: 'asc' } });
+      const chat = await prisma.taskMessage.findMany({
+        where: { taskId: held.id },
+        orderBy: { createdAt: 'asc' },
+      });
       expect(chat.map((m) => m.text)).toEqual([
         'Mình nhận nhé',
         'Quản trị đã trả yêu cầu về hàng chờ để tìm designer khác. Lý do: Designer im lặng 24 giờ',
       ]);
-      expect(await prisma.auditLog.count({ where: { entityId: held.id, action: 'TASK_REQUEUED' } })).toBe(1);
+      expect(
+        await prisma.auditLog.count({ where: { entityId: held.id, action: 'TASK_REQUEUED' } }),
+      ).toBe(1);
 
       // The old designer no longer sees it; waiting again, the customer may cancel it.
-      await request(server()).get(`/tasks/${held.id}`).set(...as(designer)).expect(403);
+      await request(server())
+        .get(`/tasks/${held.id}`)
+        .set(...as(designer))
+        .expect(403);
       await post(customer, `/tasks/${held.id}/cancel`).expect(204);
     });
 
     it('leaves a paused designer paused, and refuses a task that is not taken', async () => {
       const designer = await person(Role.DESIGNER, 'PAUSED');
       const held = await task({ designer });
-      await post(admin, `/admin/tasks/${held.id}/requeue`, { reason: 'Designer nghỉ phép' }).expect(200);
-      expect((await prisma.designerProfile.findUnique({ where: { id: designer.designerId } }))!.state).toBe(
-        'PAUSED',
+      await post(admin, `/admin/tasks/${held.id}/requeue`, { reason: 'Designer nghỉ phép' }).expect(
+        200,
       );
+      expect(
+        (await prisma.designerProfile.findUnique({ where: { id: designer.designerId } }))!.state,
+      ).toBe('PAUSED');
 
-      const again = await post(admin, `/admin/tasks/${held.id}/requeue`, { reason: 'Lần nữa' }).expect(409);
+      const again = await post(admin, `/admin/tasks/${held.id}/requeue`, {
+        reason: 'Lần nữa',
+      }).expect(409);
       expect(again.body.code).toBe('not-assigned');
       await post(admin, `/admin/tasks/${held.id}/requeue`, { reason: '' }).expect(400);
-      await post(admin, `/admin/tasks/${crypto.randomUUID()}/requeue`, { reason: 'Không có' }).expect(404);
+      await post(admin, `/admin/tasks/${crypto.randomUUID()}/requeue`, {
+        reason: 'Không có',
+      }).expect(404);
     });
   });
 
@@ -221,19 +256,37 @@ describe('tasks for admins', () => {
       const res = await post(admin, `/admin/tasks/${held.id}/cancel`, {
         reason: 'Khách đổi ý qua điện thoại',
       }).expect(200);
-      expect(res.body).toMatchObject({ status: 'CANCELLED', cancelReason: 'Khách đổi ý qua điện thoại' });
+      expect(res.body).toMatchObject({
+        status: 'CANCELLED',
+        cancelReason: 'Khách đổi ý qua điện thoại',
+      });
 
-      const seen = (await request(server()).get(`/tasks/${held.id}`).set(...as(customer)).expect(200)).body;
+      const seen = (
+        await request(server())
+          .get(`/tasks/${held.id}`)
+          .set(...as(customer))
+          .expect(200)
+      ).body;
       expect(seen.cancelReason).toBe('Khách đổi ý qua điện thoại');
-      expect((await prisma.designSession.findUnique({ where: { id: held.sessionId } }))!.status).toBe('ANSWERED');
-      expect((await prisma.designerProfile.findUnique({ where: { id: designer.designerId } }))!.state).toBe('FREE');
-      expect(await prisma.auditLog.count({ where: { entityId: held.id, action: 'TASK_CANCELLED' } })).toBe(1);
+      expect(
+        (await prisma.designSession.findUnique({ where: { id: held.sessionId } }))!.status,
+      ).toBe('ANSWERED');
+      expect(
+        (await prisma.designerProfile.findUnique({ where: { id: designer.designerId } }))!.state,
+      ).toBe('FREE');
+      expect(
+        await prisma.auditLog.count({ where: { entityId: held.id, action: 'TASK_CANCELLED' } }),
+      ).toBe(1);
     });
 
     it('cancels a waiting task too, but not one that has ended', async () => {
       const waiting = await task({});
-      await post(admin, `/admin/tasks/${waiting.id}/cancel`, { reason: 'Trùng yêu cầu' }).expect(200);
-      const ended = await post(admin, `/admin/tasks/${waiting.id}/cancel`, { reason: 'Lần nữa' }).expect(409);
+      await post(admin, `/admin/tasks/${waiting.id}/cancel`, { reason: 'Trùng yêu cầu' }).expect(
+        200,
+      );
+      const ended = await post(admin, `/admin/tasks/${waiting.id}/cancel`, {
+        reason: 'Lần nữa',
+      }).expect(409);
       expect(ended.body.code).toBe('not-open');
     });
   });

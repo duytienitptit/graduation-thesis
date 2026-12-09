@@ -77,7 +77,14 @@ interface StudioProps {
   onContinue?: () => void;
 }
 
-export function DesignStudio({ sessionId, printed, hasLogo, logoPosition, onWorkspace, onContinue }: StudioProps) {
+export function DesignStudio({
+  sessionId,
+  printed,
+  hasLogo,
+  logoPosition,
+  onWorkspace,
+  onContinue,
+}: StudioProps) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
@@ -191,9 +198,7 @@ export function DesignStudio({ sessionId, printed, hasLogo, logoPosition, onWork
   if (workspace.status === 'DESIGNER' && workspace.task?.status === 'ASSIGNED') {
     return (
       <section aria-label="Làm việc với designer" className="mt-8" data-testid="task-panel">
-        <h2 className="text-2xl font-medium tracking-tight text-foreground">
-          Đã có designer nhận
-        </h2>
+        <h2 className="text-2xl font-medium tracking-tight text-foreground">Đã có designer nhận</h2>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
           {workspace.task.designerName} đã nhận yêu cầu của bạn. Hai bên trao đổi ở đây. Khi ưng một
           mẫu, bạn bấm &quot;Đồng ý mẫu này&quot;.
@@ -301,9 +306,10 @@ export function DesignStudio({ sessionId, printed, hasLogo, logoPosition, onWork
 
           {failed && workspace.status !== 'DESIGNER' && (
             <ErrorNote className="mb-4">
-               {latestJob?.connectionFailed
+              {latestJob?.connectionFailed
                 ? 'Kết nối tới dịch vụ tạo ảnh bị gián đoạn. Mẫu và các lựa chọn của bạn đã được lưu. Bạn có thể thử lại ngay tại đây.'
-                : 'Dịch vụ chưa tạo được ảnh. Bạn có thể thử lại.'} Lượt này không bị tính.
+                : 'Dịch vụ chưa tạo được ảnh. Bạn có thể thử lại.'}{' '}
+              Lượt này không bị tính.
             </ErrorNote>
           )}
           {error && <ErrorNote className="mb-4">{error}</ErrorNote>}
@@ -336,7 +342,11 @@ export function DesignStudio({ sessionId, printed, hasLogo, logoPosition, onWork
                 value={editText}
                 disabled={generating}
                 onChange={(event) => setEditText(event.target.value)}
-                placeholder={printed ? 'Ví dụ: làm hình to hơn, đổi chữ sang màu trắng' : 'Ví dụ: làm logo to hơn, đổi cổ áo sang cổ tròn'}
+                placeholder={
+                  printed
+                    ? 'Ví dụ: làm hình to hơn, đổi chữ sang màu trắng'
+                    : 'Ví dụ: làm logo to hơn, đổi cổ áo sang cổ tròn'
+                }
                 className="mt-2.5"
               />
               <div className="mt-3.5 flex flex-wrap gap-2">

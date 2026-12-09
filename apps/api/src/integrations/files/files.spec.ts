@@ -77,7 +77,10 @@ describe('files', () => {
 
   it('refuses other types, oversized files and client AI images', async () => {
     const send = (body: object) =>
-      request(server()).post('/files/upload-url').set(...bearer(customer)).send(body);
+      request(server())
+        .post('/files/upload-url')
+        .set(...bearer(customer))
+        .send(body);
     const valid = { mimeType: 'image/png', size: 100, purpose: 'REFERENCE' };
     await send({ ...valid, mimeType: 'application/pdf' }).expect(400);
     await send({ ...valid, size: MAX_FILE_SIZE + 1 }).expect(400);
@@ -156,8 +159,14 @@ describe('files', () => {
 
   it('lets only the owner and managers download', async () => {
     const id = await uploaded();
-    await request(server()).get(`/files/${id}/download-url`).set(...bearer(designer)).expect(403);
-    await request(server()).get(`/files/${id}/download-url`).set(...bearer(manager)).expect(200);
+    await request(server())
+      .get(`/files/${id}/download-url`)
+      .set(...bearer(designer))
+      .expect(403);
+    await request(server())
+      .get(`/files/${id}/download-url`)
+      .set(...bearer(manager))
+      .expect(200);
   });
 
   it('lets only the owner complete an upload', async () => {

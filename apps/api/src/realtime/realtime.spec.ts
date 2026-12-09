@@ -73,9 +73,7 @@ describe('realtime gateway', () => {
     const received: string[] = [];
     other.on('ping-test', () => received.push('other'));
     const both = Promise.all(
-      [tabOne, tabTwo].map(
-        (tab) => new Promise((resolve) => tab.once('ping-test', resolve)),
-      ),
+      [tabOne, tabTwo].map((tab) => new Promise((resolve) => tab.once('ping-test', resolve))),
     );
 
     app.get(RealtimeGateway).emitToUser(customer.user.id, 'ping-test', { hello: 'xin chào' });

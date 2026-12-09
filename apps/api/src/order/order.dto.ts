@@ -33,7 +33,6 @@ export class WorkshopOrdersQuery {
   sort?: 'oldest' | 'newest';
 }
 
-
 /** Person 1's rule: digits with spaces, dots, dashes or brackets, an optional +, 9 to 15 digits. */
 export function isPhone(value: unknown) {
   if (typeof value !== 'string' || !/^\+?[0-9][0-9 .()-]{7,18}[0-9]$/.test(value)) return false;
@@ -73,7 +72,6 @@ export class CreateOrderDto {
   @MaxLength(3000)
   note?: string;
 }
-
 
 /** One call result, production step or shipment, with a required history note. */
 export class OrderActionDto {

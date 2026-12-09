@@ -18,21 +18,34 @@ export function ShopContact({
   className?: string;
 }) {
   return (
-    <div data-testid="shop-contact" className={cn('rounded-md border border-border bg-surface-subtle p-4', className)}>
+    <div
+      data-testid="shop-contact"
+      className={cn('rounded-md border border-border bg-surface-subtle p-4', className)}
+    >
       <p className="text-sm font-medium text-foreground">{title}</p>
       <p className="mt-1 text-sm text-muted-foreground">
-        Gọi hoặc nhắn Zalo <span className="font-medium text-foreground tabular-nums">{SHOP_PHONE_LABEL}</span>, hoặc gửi câu hỏi kèm mã thiết kế.
+        Gọi hoặc nhắn Zalo{' '}
+        <span className="font-medium text-foreground tabular-nums">{SHOP_PHONE_LABEL}</span>, hoặc
+        gửi câu hỏi kèm mã thiết kế.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <a href={SHOP_PHONE_URL} className={buttonVariants({ size: 'sm' })}>
           <Phone aria-hidden="true" />
           Gọi cửa hàng
         </a>
-        <a href={SHOP_ZALO_URL} target="_blank" rel="noreferrer" className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+        <a
+          href={SHOP_ZALO_URL}
+          target="_blank"
+          rel="noreferrer"
+          className={buttonVariants({ size: 'sm', variant: 'outline' })}
+        >
           <MessageCircle aria-hidden="true" />
           Nhắn Zalo
         </a>
-        <Link href={supportUrl(subject, body)} className={buttonVariants({ size: 'sm', variant: 'outline' })}>
+        <Link
+          href={supportUrl(subject, body)}
+          className={buttonVariants({ size: 'sm', variant: 'outline' })}
+        >
           <Send aria-hidden="true" />
           Gửi câu hỏi
         </Link>

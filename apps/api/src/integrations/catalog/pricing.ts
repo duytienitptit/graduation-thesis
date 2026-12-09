@@ -40,17 +40,35 @@ export function quote(
 }
 
 /** Each size keeps its own surcharge. The quantity discount applies across the entire team. */
-export function rosterQuote(product: Product | null, specs: { product: {id:string}; colour: {id:string}; material:{id:string} }, members: {size:string}[]): Quote {
+export function rosterQuote(
+  product: Product | null,
+  specs: { product: { id: string }; colour: { id: string }; material: { id: string } },
+  members: { size: string }[],
+): Quote {
   const counts = new Map<string, number>();
   for (const m of members) counts.set(m.size, (counts.get(m.size) ?? 0) + 1);
-  let total = 0, listTotal = 0, discountPercent = 0;
+  let total = 0,
+    listTotal = 0,
+    discountPercent = 0;
   for (const [size, count] of counts) {
-    const chosen = chooseOptions(product, { productId: specs.product.id, colourId: specs.colour.id, materialId: specs.material.id, size, quantity: members.length });
+    const chosen = chooseOptions(product, {
+      productId: specs.product.id,
+      colourId: specs.colour.id,
+      materialId: specs.material.id,
+      size,
+      quantity: members.length,
+    });
     const price = quote(chosen.product, chosen, members.length);
     total += price.unitPrice * count;
     listTotal += price.listUnitPrice * count;
     discountPercent = price.discountPercent;
   }
-  return { total, quantity: members.length, unitPrice: Math.round(total / members.length),
-    listUnitPrice: Math.round(listTotal / members.length), discountPercent, currency: 'VND' };
+  return {
+    total,
+    quantity: members.length,
+    unitPrice: Math.round(total / members.length),
+    listUnitPrice: Math.round(listTotal / members.length),
+    discountPercent,
+    currency: 'VND',
+  };
 }

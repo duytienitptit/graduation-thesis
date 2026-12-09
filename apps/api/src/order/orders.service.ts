@@ -17,8 +17,19 @@ import { CatalogPort } from '../integrations/catalog/catalog.port.js';
 import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
-import { CreateOrderDto, OrderAction, OrderActionDto, WorkshopOrdersQuery, WORKSHOP_STATUSES } from './order.dto.js';
-import { ACTION_FROM, actionRole, depositBreakdown, WORKSHOP_ACTIONS as SHARED_WORKSHOP_ACTIONS } from '@shirt-design/shared';
+import {
+  CreateOrderDto,
+  OrderAction,
+  OrderActionDto,
+  WorkshopOrdersQuery,
+  WORKSHOP_STATUSES,
+} from './order.dto.js';
+import {
+  ACTION_FROM,
+  actionRole,
+  depositBreakdown,
+  WORKSHOP_ACTIONS as SHARED_WORKSHOP_ACTIONS,
+} from '@shirt-design/shared';
 import { adminQuote, OrderSnapshot, printSpecs } from './order-snapshot.js';
 
 export const ORDER_EVENT = 'order.changed';
@@ -52,22 +63,33 @@ export class OrdersService {
     if (locked.order) throw new ConflictException({ code: 'order-exists' });
 
     const payment = await this.prisma.depositPayment.findFirst({
-      where: { lockedProductId: locked.id, customerId: customer.id, status: 'PAID' }, orderBy: { paidAt: 'asc' },
+      where: { lockedProductId: locked.id, customerId: customer.id, status: 'PAID' },
+      orderBy: { paidAt: 'asc' },
     });
-    if (!payment || !payment.paidAt || !payment.transId) throw new ConflictException({ code: 'deposit-required' });
+    if (!payment || !payment.paidAt || !payment.transId)
+      throw new ConflictException({ code: 'deposit-required' });
     const snapshot = payment.snapshot as unknown as OrderSnapshot;
-    if (!snapshot.quote || payment.total !== snapshot.quote.total || depositBreakdown(snapshot.quote.total).deposit !== payment.amount) throw new ConflictException({ code: 'deposit-amount-mismatch' });
+    if (
+      !snapshot.quote ||
+      payment.total !== snapshot.quote.total ||
+      depositBreakdown(snapshot.quote.total).deposit !== payment.amount
+    )
+      throw new ConflictException({ code: 'deposit-amount-mismatch' });
     const json = snapshot as unknown as Prisma.InputJsonObject;
     let order: OrderWithCustomer;
     try {
-      order = await this.prisma.$transaction(async tx => {
+      order = await this.prisma.$transaction(async (tx) => {
         await tx.$queryRaw`SELECT "id" FROM "LockedProduct" WHERE "id" = ${locked.id} FOR UPDATE`;
-        if (await tx.order.findUnique({ where: { lockedProductId: locked.id } })) throw new ConflictException({ code: 'order-exists' });
+        if (await tx.order.findUnique({ where: { lockedProductId: locked.id } }))
+          throw new ConflictException({ code: 'order-exists' });
         const saved = await tx.order.create({
           data: {
             lockedProductId: locked.id,
             customerId: customer.id,
-            depositId: payment.id, depositAmount: payment.amount, depositPaidAt: payment.paidAt, depositTransId: payment.transId,
+            depositId: payment.id,
+            depositAmount: payment.amount,
+            depositPaidAt: payment.paidAt,
+            depositTransId: payment.transId,
             phone: body.phone,
             contactName: body.contactName ?? '',
             deliveryAddress: body.deliveryAddress ?? '',
@@ -75,12 +97,20 @@ export class OrdersService {
             originalSnapshot: json,
             snapshot: json,
             events: {
-              create: { actorId: customer.id, action: 'CREATED', note: body.note ?? '', data: json },
+              create: {
+                actorId: customer.id,
+                action: 'CREATED',
+                note: body.note ?? '',
+                data: json,
+              },
             },
           },
           include: { customer: { select: { id: true, name: true, email: true } } },
         });
-        await tx.discountReservation.updateMany({where:{lockedProductId:locked.id,redeemedAt:null},data:{redeemedAt:payment.paidAt}});
+        await tx.discountReservation.updateMany({
+          where: { lockedProductId: locked.id, redeemedAt: null },
+          data: { redeemedAt: payment.paidAt },
+        });
         return saved;
       });
     } catch (error) {
@@ -116,13 +146,21 @@ export class OrdersService {
         status: 'APPROVED',
         session: { locked: { id: { in: orders.map((order) => order.lockedProductId) } } },
       },
-      select: { version: { select: { fileId: true } }, session: { select: { locked: { select: { id: true } } } } },
+      select: {
+        version: { select: { fileId: true } },
+        session: { select: { locked: { select: { id: true } } } },
+      },
     });
-    const frontFile = new Map(fronts.map((view) => [view.session.locked?.id, view.version?.fileId]));
+    const frontFile = new Map(
+      fronts.map((view) => [view.session.locked?.id, view.version?.fileId]),
+    );
     return Promise.all(
       orders.map(async (order) => {
         const fileId = frontFile.get(order.lockedProductId);
-        return { ...this.view(user, order), imageUrl: fileId ? (await this.files.getLink(fileId)).url : null };
+        return {
+          ...this.view(user, order),
+          imageUrl: fileId ? (await this.files.getLink(fileId)).url : null,
+        };
       }),
     );
   }
@@ -134,46 +172,63 @@ export class OrdersService {
     const text = query.search?.trim();
     const base: Prisma.OrderWhereInput = {
       status: { in: HANDED },
-      ...(text ? { OR: [
-        { id: { contains: text, mode: 'insensitive' } },
-        { code: { contains: text, mode: 'insensitive' } },
-        { contactName: { contains: text, mode: 'insensitive' } },
-        { phone: { contains: text } },
-        { deliveryAddress: { contains: text, mode: 'insensitive' } },
-        { customer: { name: { contains: text, mode: 'insensitive' } } },
-        { customer: { email: { contains: text, mode: 'insensitive' } } },
-        { snapshot: { path: ['product', 'name'], string_contains: text, mode: 'insensitive' } },
-      ] } : {}),
+      ...(text
+        ? {
+            OR: [
+              { id: { contains: text, mode: 'insensitive' } },
+              { code: { contains: text, mode: 'insensitive' } },
+              { contactName: { contains: text, mode: 'insensitive' } },
+              { phone: { contains: text } },
+              { deliveryAddress: { contains: text, mode: 'insensitive' } },
+              { customer: { name: { contains: text, mode: 'insensitive' } } },
+              { customer: { email: { contains: text, mode: 'insensitive' } } },
+              {
+                snapshot: { path: ['product', 'name'], string_contains: text, mode: 'insensitive' },
+              },
+            ],
+          }
+        : {}),
     };
     const where = query.status ? { ...base, status: query.status } : base;
     const direction = query.sort === 'newest' ? 'desc' : 'asc';
-    const groupQuery = this.prisma.order.groupBy({ by: ['status'], orderBy: { status: 'asc' }, where: base, _count: { _all: true } });
-    const [orders, total, grouped] = await this.prisma.$transaction([
-      this.prisma.order.findMany({
-        where,
-        orderBy: [{ updatedAt: direction }, { id: 'asc' }],
-        ...pageArgs(page, pageSize),
-        include: {
-          customer: { select: { id: true, name: true, email: true } },
-          events: {
-            where: { action: { in: ['HANDOFF', ...WORKSHOP_ACTIONS] } },
-            orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-            include: { actor: { select: { name: true, role: true } } },
+    const groupQuery = this.prisma.order.groupBy({
+      by: ['status'],
+      orderBy: { status: 'asc' },
+      where: base,
+      _count: { _all: true },
+    });
+    const [orders, total, grouped] = await this.prisma.$transaction(
+      [
+        this.prisma.order.findMany({
+          where,
+          orderBy: [{ updatedAt: direction }, { id: 'asc' }],
+          ...pageArgs(page, pageSize),
+          include: {
+            customer: { select: { id: true, name: true, email: true } },
+            events: {
+              where: { action: { in: ['HANDOFF', ...WORKSHOP_ACTIONS] } },
+              orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+              include: { actor: { select: { name: true, role: true } } },
+            },
           },
-        },
-      }),
-      this.prisma.order.count({ where }),
-      groupQuery,
-    ], { isolationLevel: 'RepeatableRead' });
-    const counts = Object.fromEntries(HANDED.map(status => [status, 0]));
+        }),
+        this.prisma.order.count({ where }),
+        groupQuery,
+      ],
+      { isolationLevel: 'RepeatableRead' },
+    );
+    const counts = Object.fromEntries(HANDED.map((status) => [status, 0]));
     for (const group of grouped) counts[group.status] = group._count._all;
     return {
-      items: orders.map(order => ({
+      items: orders.map((order) => ({
         ...this.view(user, order),
-        handedOffAt: order.events.find(event => event.action === 'HANDOFF')?.createdAt ?? null,
+        handedOffAt: order.events.find((event) => event.action === 'HANDOFF')?.createdAt ?? null,
         lastWorkshopUpdate: order.events[0] ? this.history(user, [order.events[0]])[0] : null,
       })),
-      total, page, pageSize, counts,
+      total,
+      page,
+      pageSize,
+      counts,
     };
   }
 
@@ -205,12 +260,22 @@ export class OrdersService {
     const order = await this.prisma.order.findUnique({ where: { id } });
     if (!order || !this.canSee(user, order)) throw new NotFoundException();
     const view = await this.prisma.productView.findFirst({
-      where: { status: 'APPROVED', version: { fileId }, session: { locked: { id: order.lockedProductId } } },
+      where: {
+        status: 'APPROVED',
+        version: { fileId },
+        session: { locked: { id: order.lockedProductId } },
+      },
     });
     if (!view) throw new NotFoundException();
     const image = await this.files.readImage(fileId);
-    const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[image.mimeType] ?? 'bin';
-    const name = { FRONT: 'mat-truoc', BACK: 'mat-sau', CLOSE_UP: 'can-canh', EXTRA: `goc-them-${view.position + 1}` }[view.type];
+    const ext =
+      { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[image.mimeType] ?? 'bin';
+    const name = {
+      FRONT: 'mat-truoc',
+      BACK: 'mat-sau',
+      CLOSE_UP: 'can-canh',
+      EXTRA: `goc-them-${view.position + 1}`,
+    }[view.type];
     return { ...image, fileName: `${order.code}-${name}.${ext}` };
   }
 
@@ -221,10 +286,20 @@ export class OrdersService {
     const before = await this.prisma.order.findUnique({ where: { id } });
     if (!before || !this.canSee(user, before)) throw new NotFoundException();
     // Read outside the transaction; the revision check below catches any change meanwhile.
-    const paidSnapshot=before.snapshot as unknown as OrderSnapshot;
-    if(before.depositId && body.action==='ADJUST' && ((body.quantity!==undefined && body.quantity!==paidSnapshot.quantity) || (body.unitPrice!==undefined && body.unitPrice!==paidSnapshot.quote?.unitPrice)))throw new ConflictException({code:'deposit-price-locked'});
+    const paidSnapshot = before.snapshot as unknown as OrderSnapshot;
+    if (
+      before.depositId &&
+      body.action === 'ADJUST' &&
+      ((body.quantity !== undefined && body.quantity !== paidSnapshot.quantity) ||
+        (body.unitPrice !== undefined && body.unitPrice !== paidSnapshot.quote?.unitPrice))
+    )
+      throw new ConflictException({ code: 'deposit-price-locked' });
     const adjusted = body.action === 'ADJUST' ? await this.adjusted(before, body) : null;
-    if (before.depositId && adjusted?.quote?.total !== undefined && adjusted.quote.total !== (before.snapshot as unknown as OrderSnapshot).quote?.total) {
+    if (
+      before.depositId &&
+      adjusted?.quote?.total !== undefined &&
+      adjusted.quote.total !== (before.snapshot as unknown as OrderSnapshot).quote?.total
+    ) {
       throw new ConflictException({ code: 'deposit-price-locked' });
     }
 
@@ -253,7 +328,9 @@ export class OrdersService {
             nextContactAt: null,
             ...(body.phone ? { phone: body.phone } : {}),
             ...(body.contactName !== undefined ? { contactName: body.contactName } : {}),
-            ...(body.deliveryAddress !== undefined ? { deliveryAddress: body.deliveryAddress } : {}),
+            ...(body.deliveryAddress !== undefined
+              ? { deliveryAddress: body.deliveryAddress }
+              : {}),
           });
           break;
         case 'CANCEL':
@@ -323,8 +400,12 @@ export class OrdersService {
   /** Size, quantity and price may change by phone; shirt, colour and material stay as designed. */
   private async adjusted(order: Order, body: OrderActionDto): Promise<OrderSnapshot> {
     const snapshot = order.snapshot as unknown as OrderSnapshot;
-    if (snapshot.members && ((body.quantity !== undefined && body.quantity !== snapshot.quantity) ||
-      (body.size !== undefined && body.size !== snapshot.size))) throw new BadRequestException('Size and quantity must match the approved roster');
+    if (
+      snapshot.members &&
+      ((body.quantity !== undefined && body.quantity !== snapshot.quantity) ||
+        (body.size !== undefined && body.size !== snapshot.size))
+    )
+      throw new BadRequestException('Size and quantity must match the approved roster');
     if (body.size !== undefined && body.size !== snapshot.size) {
       const product = await this.catalog.getProduct(snapshot.product.id);
       if (!product?.sizes.some((size) => size.id === body.size)) {
@@ -332,7 +413,12 @@ export class OrdersService {
       }
     }
     const quantity = body.quantity ?? snapshot.quantity;
-    if(order.depositId && quantity===snapshot.quantity && (body.unitPrice===undefined || body.unitPrice===snapshot.quote?.unitPrice))return {...snapshot,size:body.size??snapshot.size};
+    if (
+      order.depositId &&
+      quantity === snapshot.quantity &&
+      (body.unitPrice === undefined || body.unitPrice === snapshot.quote?.unitPrice)
+    )
+      return { ...snapshot, size: body.size ?? snapshot.size };
     if (body.unitPrice !== undefined) {
       return {
         ...snapshot,
@@ -345,7 +431,8 @@ export class OrdersService {
     const quote = snapshot.quote && {
       ...snapshot.quote,
       quantity,
-      total: quantity === snapshot.quantity ? snapshot.quote.total : snapshot.quote.unitPrice * quantity,
+      total:
+        quantity === snapshot.quantity ? snapshot.quote.total : snapshot.quote.unitPrice * quantity,
     };
     return { ...snapshot, size: body.size ?? snapshot.size, quantity, quote };
   }
@@ -404,8 +491,17 @@ export class OrdersService {
   private history(user: AuthUser, events: EventWithActor[]) {
     if (user.role === Role.PRODUCTION) {
       return events
-        .filter(event => event.action === 'HANDOFF' || WORKSHOP_ACTIONS.includes(event.action as OrderAction))
-        .map(event => ({ id: event.id, action: event.action, note: event.note, actor: event.actor, createdAt: event.createdAt }));
+        .filter(
+          (event) =>
+            event.action === 'HANDOFF' || WORKSHOP_ACTIONS.includes(event.action as OrderAction),
+        )
+        .map((event) => ({
+          id: event.id,
+          action: event.action,
+          note: event.note,
+          actor: event.actor,
+          createdAt: event.createdAt,
+        }));
     }
     return events.map((event) =>
       user.role === Role.ADMIN

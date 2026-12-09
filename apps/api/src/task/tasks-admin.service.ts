@@ -84,8 +84,7 @@ export class TasksAdminService {
           taskId,
           senderId: admin.id,
           kind: 'TEXT',
-          text:
-            `Quản trị đã trả yêu cầu về hàng chờ để tìm designer khác. Lý do: ${reason}`,
+          text: `Quản trị đã trả yêu cầu về hàng chờ để tìm designer khác. Lý do: ${reason}`,
           createdAt: now,
         },
       });

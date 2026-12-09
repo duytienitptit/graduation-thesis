@@ -27,7 +27,10 @@ describe('the whole path', () => {
 
   function cookieToken(res: Response) {
     const cookies = ([] as string[]).concat(res.headers['set-cookie'] ?? []);
-    return cookies.find((c) => c.startsWith('session='))!.split(';')[0].slice('session='.length);
+    return cookies
+      .find((c) => c.startsWith('session='))!
+      .split(';')[0]
+      .slice('session='.length);
   }
 
   async function until(check: () => Promise<boolean>, what: string) {
@@ -70,7 +73,13 @@ describe('the whole path', () => {
     // A visitor sees the shirts and a price without logging in.
     const products = (await request(server()).get('/catalog/products').expect(200)).body;
     expect(products.map((p: { id: string }) => p.id)).toContain('printed-shirt');
-    const specs = { productId: 'printed-shirt', colourId: 'navy', materialId: 'cotton', size: 'L', quantity: 20 };
+    const specs = {
+      productId: 'printed-shirt',
+      colourId: 'navy',
+      materialId: 'cotton',
+      size: 'L',
+      quantity: 20,
+    };
     const quote = (await request(server()).post('/catalog/quote').send(specs).expect(200)).body;
     expect(quote).toMatchObject({ discountPercent: 5, unitPrice: 90_250, total: 1_805_000 });
 
@@ -82,7 +91,13 @@ describe('the whole path', () => {
     const customer = bearer(cookieToken(signedUp));
 
     // Specs, answers, the first AI image.
-    const session = (await request(server()).post('/design/sessions').set(...customer).send(specs).expect(201)).body;
+    const session = (
+      await request(server())
+        .post('/design/sessions')
+        .set(...customer)
+        .send(specs)
+        .expect(201)
+    ).body;
     expect(session.specSnapshot.quote).toEqual(quote);
     const base = `/design/sessions/${session.id}`;
     await request(server())
@@ -102,8 +117,16 @@ describe('the whole path', () => {
         },
       })
       .expect(200);
-    await request(server()).post(`${base}/answers/submit`).set(...customer).expect(200);
-    const job = (await request(server()).post(`${base}/images`).set(...customer).expect(201)).body;
+    await request(server())
+      .post(`${base}/answers/submit`)
+      .set(...customer)
+      .expect(200);
+    const job = (
+      await request(server())
+        .post(`${base}/images`)
+        .set(...customer)
+        .expect(201)
+    ).body;
     let versionId = '';
     await until(async () => {
       const found = await prisma.aiJob.findUniqueOrThrow({ where: { id: job.id } });
@@ -112,16 +135,36 @@ describe('the whole path', () => {
     }, 'The first image');
 
     // The main image, the generated views, approval and the lock.
-    await request(server()).post(`${base}/main-image`).set(...customer).send({ versionId }).expect(201);
+    await request(server())
+      .post(`${base}/main-image`)
+      .set(...customer)
+      .send({ versionId })
+      .expect(201);
     await until(
-      async () => !(await prisma.aiJob.count({ where: { sessionId: session.id, status: { in: ['QUEUED', 'RUNNING'] } } })),
+      async () =>
+        !(await prisma.aiJob.count({
+          where: { sessionId: session.id, status: { in: ['QUEUED', 'RUNNING'] } },
+        })),
       'The views',
     );
-    const { views } = (await request(server()).get(`${base}/workspace`).set(...customer).expect(200)).body;
+    const { views } = (
+      await request(server())
+        .get(`${base}/workspace`)
+        .set(...customer)
+        .expect(200)
+    ).body;
     for (const view of views.filter((v: { type: string }) => v.type !== 'FRONT')) {
-      await request(server()).post(`${base}/views/${view.id}/approve`).set(...customer).expect(200);
+      await request(server())
+        .post(`${base}/views/${view.id}/approve`)
+        .set(...customer)
+        .expect(200);
     }
-    const locked = (await request(server()).post(`${base}/lock`).set(...customer).expect(201)).body;
+    const locked = (
+      await request(server())
+        .post(`${base}/lock`)
+        .set(...customer)
+        .expect(201)
+    ).body;
 
     // Verified test-only deposit; gateway signature handling has its own integration suite.
     await recordTestDeposit(app, locked.id);
@@ -134,37 +177,80 @@ describe('the whole path', () => {
         .send({ lockedProductId: locked.id, phone: '0912 345 678', contactName: 'Khách' })
         .expect(201)
     ).body;
-    expect(order).toMatchObject({ status: 'WAITING_CONTACT', snapshot: { quote: { total: 1_805_000 }, priceSource: 'CATALOG' } });
+    expect(order).toMatchObject({
+      status: 'WAITING_CONTACT',
+      snapshot: { quote: { total: 1_805_000 }, priceSource: 'CATALOG' },
+    });
 
     // The admin sees it, calls, confirms and hands it off.
     const admin = bearer((await loginAs(app, 'quanli@example.test')).token);
-    const listed = (await request(server()).get('/orders').set(...admin).expect(200)).body;
+    const listed = (
+      await request(server())
+        .get('/orders')
+        .set(...admin)
+        .expect(200)
+    ).body;
     expect(listed.map((o: { id: string }) => o.id)).toContain(order.id);
     const act = (who: readonly [string, string], body: object) =>
-      request(server()).post(`/orders/${order.id}/actions`).set(...who).send(body).expect(200);
+      request(server())
+        .post(`/orders/${order.id}/actions`)
+        .set(...who)
+        .send(body)
+        .expect(200);
     await act(admin, { action: 'CONFIRM', note: 'Khách xác nhận qua điện thoại', revision: 1 });
     await act(admin, { action: 'HANDOFF', note: 'In trong tuần', revision: 2 });
-    const stats = (await request(server()).get('/admin/stats').set(...admin).expect(200)).body;
+    const stats = (
+      await request(server())
+        .get('/admin/stats')
+        .set(...admin)
+        .expect(200)
+    ).body;
     expect(stats.revenue).toBeGreaterThanOrEqual(1_805_000);
 
     // The workshop sees what to print, with the three views and no price, and receives it.
     const workshop = bearer((await loginAs(app, 'xuong@example.test')).token);
-    const toPrint = (await request(server()).get(`/orders/${order.id}`).set(...workshop).expect(200)).body;
+    const toPrint = (
+      await request(server())
+        .get(`/orders/${order.id}`)
+        .set(...workshop)
+        .expect(200)
+    ).body;
     expect(toPrint.snapshot).not.toHaveProperty('quote');
-    expect(toPrint.design.views.map((v: { type: string }) => v.type).sort()).toEqual(['BACK', 'CLOSE_UP', 'FRONT']);
+    expect(toPrint.design.views.map((v: { type: string }) => v.type).sort()).toEqual([
+      'BACK',
+      'CLOSE_UP',
+      'FRONT',
+    ]);
     await act(workshop, { action: 'RECEIVE', note: 'Xưởng đã nhận', revision: 3 });
 
     await act(workshop, { action: 'START_PRODUCTION', note: 'Đang sản xuất', revision: 4 });
-    await act(workshop, { action: 'COMPLETE_PRODUCTION', note: 'Đã sản xuất đủ số lượng', revision: 5 });
+    await act(workshop, {
+      action: 'COMPLETE_PRODUCTION',
+      note: 'Đã sản xuất đủ số lượng',
+      revision: 5,
+    });
     await act(workshop, { action: 'SHIP', note: 'Đã giao đơn vị vận chuyển', revision: 6 });
 
     // The customer follows the complete production and shipment lifecycle.
-    const mine = (await request(server()).get(`/orders/${order.id}`).set(...customer).expect(200)).body;
+    const mine = (
+      await request(server())
+        .get(`/orders/${order.id}`)
+        .set(...customer)
+        .expect(200)
+    ).body;
     expect(mine.status).toBe('SHIPPED');
-    expect(mine.events.map((e: { action: string }) => e.action)).toEqual(['CREATED', 'CONFIRM', 'HANDOFF', 'RECEIVE', 'START_PRODUCTION', 'COMPLETE_PRODUCTION', 'SHIP']);
+    expect(mine.events.map((e: { action: string }) => e.action)).toEqual([
+      'CREATED',
+      'CONFIRM',
+      'HANDOFF',
+      'RECEIVE',
+      'START_PRODUCTION',
+      'COMPLETE_PRODUCTION',
+      'SHIP',
+    ]);
   });
 
-  it('lets an admin return a silent designer\'s task and then cancel it', async () => {
+  it("lets an admin return a silent designer's task and then cancel it", async () => {
     const customerEmail = `${crypto.randomUUID()}@flow.test`;
     emails.push(customerEmail);
     const signedUp = await request(server())
@@ -189,8 +275,20 @@ describe('the whole path', () => {
     }
 
     // A session with an AI image, then a task for a designer.
-    const specs = { productId: 'football-shirt', colourId: 'red', materialId: 'mesh', size: 'M', quantity: 12 };
-    const session = (await request(server()).post('/design/sessions').set(...customer).send(specs).expect(201)).body;
+    const specs = {
+      productId: 'football-shirt',
+      colourId: 'red',
+      materialId: 'mesh',
+      size: 'M',
+      quantity: 12,
+    };
+    const session = (
+      await request(server())
+        .post('/design/sessions')
+        .set(...customer)
+        .send(specs)
+        .expect(201)
+    ).body;
     const base = `/design/sessions/${session.id}`;
     await request(server())
       .put(`${base}/answers`)
@@ -208,8 +306,16 @@ describe('the whole path', () => {
         },
       })
       .expect(200);
-    await request(server()).post(`${base}/answers/submit`).set(...customer).expect(200);
-    const job = (await request(server()).post(`${base}/images`).set(...customer).expect(201)).body;
+    await request(server())
+      .post(`${base}/answers/submit`)
+      .set(...customer)
+      .expect(200);
+    const job = (
+      await request(server())
+        .post(`${base}/images`)
+        .set(...customer)
+        .expect(201)
+    ).body;
     let versionId = '';
     await until(async () => {
       const found = await prisma.aiJob.findUniqueOrThrow({ where: { id: job.id } });
@@ -227,23 +333,49 @@ describe('the whole path', () => {
 
     // A designer takes it and goes silent; the admin returns it to the queue.
     const silent = await designer();
-    await request(server()).post(`/tasks/${task.id}/take`).set(...silent.auth).expect(200);
+    await request(server())
+      .post(`/tasks/${task.id}/take`)
+      .set(...silent.auth)
+      .expect(200);
     const admin = bearer((await loginAs(app, 'quanli@example.test')).token);
-    const taken = (await request(server()).get('/admin/tasks?status=ASSIGNED').set(...admin).expect(200)).body;
+    const taken = (
+      await request(server())
+        .get('/admin/tasks?status=ASSIGNED')
+        .set(...admin)
+        .expect(200)
+    ).body;
     expect(taken.map((t: { id: string }) => t.id)).toContain(task.id);
     await request(server())
       .post(`/admin/tasks/${task.id}/requeue`)
       .set(...admin)
       .send({ reason: 'Designer im lặng 24 giờ' })
       .expect(200);
-    await request(server()).get(`/tasks/${task.id}`).set(...silent.auth).expect(403);
-    const designers = (await request(server()).get('/admin/designers').set(...admin).expect(200)).body;
-    expect(designers.find((d: { userId: string }) => d.userId === silent.id)).toMatchObject({ state: 'FREE' });
+    await request(server())
+      .get(`/tasks/${task.id}`)
+      .set(...silent.auth)
+      .expect(403);
+    const designers = (
+      await request(server())
+        .get('/admin/designers')
+        .set(...admin)
+        .expect(200)
+    ).body;
+    expect(designers.find((d: { userId: string }) => d.userId === silent.id)).toMatchObject({
+      state: 'FREE',
+    });
 
     // A second designer takes it, and the chat still shows why it came back.
     const next = await designer();
-    await request(server()).post(`/tasks/${task.id}/take`).set(...next.auth).expect(200);
-    const chat = (await request(server()).get(`/tasks/${task.id}/messages`).set(...next.auth).expect(200)).body;
+    await request(server())
+      .post(`/tasks/${task.id}/take`)
+      .set(...next.auth)
+      .expect(200);
+    const chat = (
+      await request(server())
+        .get(`/tasks/${task.id}/messages`)
+        .set(...next.auth)
+        .expect(200)
+    ).body;
     expect(chat.at(-1).text).toContain('Designer im lặng 24 giờ');
 
     // The customer changes their mind by phone, so the admin cancels it.
@@ -252,16 +384,33 @@ describe('the whole path', () => {
       .set(...admin)
       .send({ reason: 'Khách muốn tự làm bằng AI' })
       .expect(200);
-    const seen = (await request(server()).get(`/tasks/${task.id}`).set(...customer).expect(200)).body;
+    const seen = (
+      await request(server())
+        .get(`/tasks/${task.id}`)
+        .set(...customer)
+        .expect(200)
+    ).body;
     expect(seen).toMatchObject({ status: 'CANCELLED', cancelReason: 'Khách muốn tự làm bằng AI' });
-    const workspace = (await request(server()).get(`${base}/workspace`).set(...customer).expect(200)).body;
+    const workspace = (
+      await request(server())
+        .get(`${base}/workspace`)
+        .set(...customer)
+        .expect(200)
+    ).body;
     expect(workspace.status).toBe('ANSWERED');
 
     // The figures count the return against the silent designer.
-    const figures = (await request(server()).get('/admin/stats/designers').set(...admin).expect(200)).body;
-    expect(figures.designers.find((d: { userId: string }) => d.userId === silent.id)).toMatchObject({
-      taken: 0,
-      returned: 1,
-    });
+    const figures = (
+      await request(server())
+        .get('/admin/stats/designers')
+        .set(...admin)
+        .expect(200)
+    ).body;
+    expect(figures.designers.find((d: { userId: string }) => d.userId === silent.id)).toMatchObject(
+      {
+        taken: 0,
+        returned: 1,
+      },
+    );
   });
 });

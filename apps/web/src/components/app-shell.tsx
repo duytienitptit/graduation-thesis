@@ -1,6 +1,26 @@
 'use client';
 
-import { AlertCircle, CheckCircle2, ClipboardList, LayoutDashboard, LayoutGrid, LifeBuoy, LogOut, Menu, Package, Palette, Printer, ScrollText, Shirt, ShoppingBag, Sparkles, Users, Wallet, TicketPercent, X } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  ClipboardList,
+  LayoutDashboard,
+  LayoutGrid,
+  LifeBuoy,
+  LogOut,
+  Menu,
+  Package,
+  Palette,
+  Printer,
+  ScrollText,
+  Shirt,
+  ShoppingBag,
+  Sparkles,
+  Users,
+  Wallet,
+  TicketPercent,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
@@ -12,7 +32,12 @@ import { AppProvider, homeFor, useApp } from '@/lib/app-context';
 import { SHOP_PHONE_LABEL, SHOP_PHONE_URL } from '@/lib/contact';
 import { cn } from '@/lib/utils';
 import { DEPOSIT_PERCENT } from '@shirt-design/shared';
-import { BrandWordmark, LoginDialog, MobileNavDrawer, type NavItem } from '@/components/shell-parts';
+import {
+  BrandWordmark,
+  LoginDialog,
+  MobileNavDrawer,
+  type NavItem,
+} from '@/components/shell-parts';
 
 const NAV: Record<Role | 'GUEST', NavItem[]> = {
   GUEST: [
@@ -155,7 +180,11 @@ function Frame({ children }: { children: React.ReactNode }) {
 
           <div className="border-t border-sidebar-border p-4">
             <div className="flex items-center justify-between gap-2">
-              <Link href="/account" title="Tài khoản" className="min-w-0 rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+              <Link
+                href="/account"
+                title="Tài khoản"
+                className="min-w-0 rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
                 <p className="truncate text-sm font-medium text-foreground">{user.name}</p>
                 <p className="truncate text-xs text-muted-foreground">{user.email}</p>
               </Link>
@@ -242,23 +271,27 @@ function Frame({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       {/* The shop's promises, on the home page only: elsewhere they take room from the work. */}
-      {pathname === '/' && <div className="bg-surface-subtle">
-        <div className="mx-auto flex min-h-9 max-w-[1440px] items-center justify-center gap-4 px-4 py-1.5 text-xs font-medium text-foreground sm:justify-between sm:px-10">
-          <span className="hidden truncate sm:inline">Áo in hình · Áo đá bóng · Áo bóng chuyền</span>
-          <div className="hidden shrink-0 items-center gap-3 sm:flex">
-            <span>Duyệt đủ 3 góc mới in</span>
-            <span aria-hidden="true" className="text-border-strong">
-              |
+      {pathname === '/' && (
+        <div className="bg-surface-subtle">
+          <div className="mx-auto flex min-h-9 max-w-[1440px] items-center justify-center gap-4 px-4 py-1.5 text-xs font-medium text-foreground sm:justify-between sm:px-10">
+            <span className="hidden truncate sm:inline">
+              Áo in hình · Áo đá bóng · Áo bóng chuyền
             </span>
-            <span>Đặt cọc {DEPOSIT_PERCENT}%</span>
-            <span aria-hidden="true" className="text-border-strong">
-              |
-            </span>
-            <span>Gọi điện xác nhận trước khi in</span>
+            <div className="hidden shrink-0 items-center gap-3 sm:flex">
+              <span>Duyệt đủ 3 góc mới in</span>
+              <span aria-hidden="true" className="text-border-strong">
+                |
+              </span>
+              <span>Đặt cọc {DEPOSIT_PERCENT}%</span>
+              <span aria-hidden="true" className="text-border-strong">
+                |
+              </span>
+              <span>Gọi điện xác nhận trước khi in</span>
+            </div>
+            <span className="shrink-0 sm:hidden">Duyệt 3 góc · Cọc {DEPOSIT_PERCENT}%</span>
           </div>
-          <span className="shrink-0 sm:hidden">Duyệt 3 góc · Cọc {DEPOSIT_PERCENT}%</span>
         </div>
-      </div>}
+      )}
 
       <header className="sticky top-0 z-40 h-15 bg-background/95 backdrop-blur-xs">
         <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-10">
@@ -277,7 +310,9 @@ function Frame({ children }: { children: React.ReactNode }) {
                   aria-current={active ? 'page' : undefined}
                   className={cn(
                     'relative inline-flex h-full items-center text-base font-medium whitespace-nowrap text-foreground transition-colors outline-none after:absolute after:right-0 after:bottom-0 after:left-0 after:h-[2px] after:transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
-                    active ? 'after:bg-foreground' : 'after:bg-transparent hover:after:bg-foreground',
+                    active
+                      ? 'after:bg-foreground'
+                      : 'after:bg-transparent hover:after:bg-foreground',
                   )}
                 >
                   {item.label}
@@ -342,15 +377,27 @@ function Frame({ children }: { children: React.ReactNode }) {
       <footer className="border-t border-border bg-background pb-[var(--bottom-bar,0px)]">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-10">
           <p>
-            <span className="font-medium text-foreground">FaxTech</span> · Áo in hình, áo đá bóng, áo bóng chuyền
+            <span className="font-medium text-foreground">FaxTech</span> · Áo in hình, áo đá bóng,
+            áo bóng chuyền
           </p>
           <nav aria-label="Liên kết cuối trang" className="flex flex-wrap gap-x-5 gap-y-2">
-            <Link href="/studio" className="hover:text-foreground">Thiết kế với AI</Link>
-            <Link href="/gallery" className="hover:text-foreground">Thư viện mẫu</Link>
-            <Link href="/support" className="hover:text-foreground">Hỗ trợ</Link>
+            <Link href="/studio" className="hover:text-foreground">
+              Thiết kế với AI
+            </Link>
+            <Link href="/gallery" className="hover:text-foreground">
+              Thư viện mẫu
+            </Link>
+            <Link href="/support" className="hover:text-foreground">
+              Hỗ trợ
+            </Link>
             <span>
               Hotline và Zalo{' '}
-              <a href={SHOP_PHONE_URL} className="font-medium text-foreground tabular-nums hover:underline">{SHOP_PHONE_LABEL}</a>
+              <a
+                href={SHOP_PHONE_URL}
+                className="font-medium text-foreground tabular-nums hover:underline"
+              >
+                {SHOP_PHONE_LABEL}
+              </a>
             </span>
           </nav>
           <p>© 2026 FaxTech</p>

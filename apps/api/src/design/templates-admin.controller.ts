@@ -24,7 +24,8 @@ interface UploadedImage {
 }
 
 /** The picture arrives in memory; the API converts it to WebP before anything is stored. */
-const image = () => FileInterceptor('image', { limits: { fileSize: MAX_TEMPLATE_UPLOAD, files: 1 } });
+const image = () =>
+  FileInterceptor('image', { limits: { fileSize: MAX_TEMPLATE_UPLOAD, files: 1 } });
 
 /**
  * Gallery templates for managers. There is no delete: hiding a template (`active: false`) takes it
@@ -52,7 +53,11 @@ export class TemplatesAdminController {
   }
 
   @Patch(':id')
-  update(@CurrentUser() admin: AuthUser, @Param('id') id: string, @Body() body: TemplateChangesDto) {
+  update(
+    @CurrentUser() admin: AuthUser,
+    @Param('id') id: string,
+    @Body() body: TemplateChangesDto,
+  ) {
     return this.templates.update(admin, id, body);
   }
 

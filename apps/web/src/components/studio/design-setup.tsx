@@ -7,21 +7,71 @@ import { Modal } from '@/components/common';
 import { ColouredShirtPreview } from '@/components/shirt-preview';
 import { Button } from '@/components/ui/button';
 import { FieldLabel, Input, Textarea } from '@/components/ui/input';
-import { ApiError, createImage, getQuote, listProducts, listTemplates, money, saveAnswers, startDraft, submitAnswers, templateImageUrl, uploadImage, type DesignSession, type DesignTemplate, type Product, type Quote } from '@/lib/api';
+import {
+  ApiError,
+  createImage,
+  getQuote,
+  listProducts,
+  listTemplates,
+  money,
+  saveAnswers,
+  startDraft,
+  submitAnswers,
+  templateImageUrl,
+  uploadImage,
+  type DesignSession,
+  type DesignTemplate,
+  type Product,
+  type Quote,
+} from '@/lib/api';
 import { homeFor, useApp } from '@/lib/app-context';
 import { services, type Service } from '@/lib/studio-catalog';
-import { applyTemplate, BACK_CHOICES, buildAnswers, clearLocalDraft, effectiveTemplate, emptyValues, FONTS, IMAGE_STYLES, isTeam, loadLocalDraft, LOGO_POSITIONS, LONG_NAME, missingItems, PLACEMENTS, printsName, printsNumber, saveLocalDraft, valuesFromAnswers, type StudioFile, type StudioValues } from '@/lib/studio-answers';
+import {
+  applyTemplate,
+  BACK_CHOICES,
+  buildAnswers,
+  clearLocalDraft,
+  effectiveTemplate,
+  emptyValues,
+  FONTS,
+  IMAGE_STYLES,
+  isTeam,
+  loadLocalDraft,
+  LOGO_POSITIONS,
+  LONG_NAME,
+  missingItems,
+  PLACEMENTS,
+  printsName,
+  printsNumber,
+  saveLocalDraft,
+  valuesFromAnswers,
+  type StudioFile,
+  type StudioValues,
+} from '@/lib/studio-answers';
 import { cn } from '@/lib/utils';
 import { useBottomBar } from '@/lib/use-bottom-bar';
 import { StepBar } from './step-bar';
 import { DEPOSIT_PERCENT } from '@shirt-design/shared';
-import { Section, Chips, FilePick, TemplateGrid, ColourGrid, useObjectUrl } from './design-setup-parts';
+import {
+  Section,
+  Chips,
+  FilePick,
+  TemplateGrid,
+  ColourGrid,
+  useObjectUrl,
+} from './design-setup-parts';
 
 /**
  * Step 1 before the first image: tool panels on the left, the shirt and its price on the right.
  * Without `session` it starts a new design (the /studio page); with one it edits that saved draft.
  */
-export function DesignSetup({ service: initialService, templateId: initialTemplate, session, notice, onReady }: {
+export function DesignSetup({
+  service: initialService,
+  templateId: initialTemplate,
+  session,
+  notice,
+  onReady,
+}: {
   service?: Service;
   templateId?: string;
   session?: DesignSession;
@@ -35,7 +85,11 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
   const [values, setValues] = useState<StudioValues | null>(() => {
     if (session) {
       const spec = session.specSnapshot;
-      return valuesFromAnswers(spec.product.shirtType as Service, session.answers, spec.colourFromDesign ? '' : spec.colour.id);
+      return valuesFromAnswers(
+        spec.product.shirtType as Service,
+        session.answers,
+        spec.colourFromDesign ? '' : spec.colour.id,
+      );
     }
     return initialService ? emptyValues(initialService, initialTemplate) : null;
   });
@@ -57,21 +111,30 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
   };
 
   const service = values?.service;
-  const product = products?.find(p => p.shirtType === service);
+  const product = products?.find((p) => p.shirtType === service);
   const ofService = useMemo(
-    () => templates?.filter(t => t.shirtType === service && t.image) ?? [],
+    () => templates?.filter((t) => t.shirtType === service && t.image) ?? [],
     [templates, service],
   );
-  const template = ofService.find(t => t.id === values?.templateId);
+  const template = ofService.find((t) => t.id === values?.templateId);
   const team = service ? isTeam(service) : false;
 
   useEffect(() => {
     let active = true;
     Promise.all([listProducts(), listTemplates()]).then(
-      ([p, t]) => { if (active) { setProducts(p); setTemplates(t); } },
-      (e: Error) => { if (active) setCatalogError(e.message); },
+      ([p, t]) => {
+        if (active) {
+          setProducts(p);
+          setTemplates(t);
+        }
+      },
+      (e: Error) => {
+        if (active) setCatalogError(e.message);
+      },
     );
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   // A template from the gallery fills its parts of the panels once the templates are known.
@@ -79,8 +142,8 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
   useEffect(() => {
     if (applied.current || !templates || session || !initialTemplate) return;
     applied.current = true;
-    const chosen = templates.find(t => t.id === initialTemplate);
-    setValues(current => (current && chosen ? applyTemplate(current, chosen) : current));
+    const chosen = templates.find((t) => t.id === initialTemplate);
+    setValues((current) => (current && chosen ? applyTemplate(current, chosen) : current));
   }, [templates, session, initialTemplate]);
 
   // A guest's earlier draft for the same start point comes back from this browser.
@@ -104,10 +167,27 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
     if (!product) return;
     let active = true;
     // A team kit is priced like its draft: with the catalog's first colour.
-    const colourId = !team && product.colours.some(c => c.id === values?.colourId) ? values!.colourId : product.colours[0].id;
-    getQuote({ productId: product.id, colourId, materialId: product.materials[0].id, size: product.sizes[0].id, quantity: 1 })
-      .then(q => { if (active) setQuote(q); }, () => { if (active) setQuote(null); });
-    return () => { active = false; };
+    const colourId =
+      !team && product.colours.some((c) => c.id === values?.colourId)
+        ? values!.colourId
+        : product.colours[0].id;
+    getQuote({
+      productId: product.id,
+      colourId,
+      materialId: product.materials[0].id,
+      size: product.sizes[0].id,
+      quantity: 1,
+    }).then(
+      (q) => {
+        if (active) setQuote(q);
+      },
+      () => {
+        if (active) setQuote(null);
+      },
+    );
+    return () => {
+      active = false;
+    };
   }, [product, team, values?.colourId]);
 
   const artUrl = useObjectUrl(values?.art?.file);
@@ -119,8 +199,15 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
         <StepBar current={0} />
         <h1 className="font-display text-2xl sm:text-3xl">Bạn muốn thiết kế loại áo nào?</h1>
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          {(Object.keys(services) as Service[]).map(type => (
-            <Button key={type} type="button" variant="outline" size="lg" className="h-16" onClick={() => edit(emptyValues(type))}>
+          {(Object.keys(services) as Service[]).map((type) => (
+            <Button
+              key={type}
+              type="button"
+              variant="outline"
+              size="lg"
+              className="h-16"
+              onClick={() => edit(emptyValues(type))}
+            >
               {services[type]}
             </Button>
           ))}
@@ -129,13 +216,25 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
     );
   }
 
-  const set = (patch: Partial<StudioValues>) => edit(current => (current ? { ...current, ...patch } : current));
+  const set = (patch: Partial<StudioValues>) =>
+    edit((current) => (current ? { ...current, ...patch } : current));
   const missing = missingItems(values);
   // Team kits take their colours from the design: the template, the description or the reference image.
-  const designColour = team ? { template: 'Màu theo mẫu đã chọn', 'custom-description': 'Màu theo mô tả của bạn', 'custom-image': 'Màu theo ảnh áo mẫu' }[values.pattern] ?? 'Màu theo thiết kế' : '';
-  const colour = product?.colours.find(c => c.id === values.colourId);
-  const previewSrc = artUrl || referenceUrl || (template && (team ? values.pattern === 'template' : true) ? templateImageUrl(template) : null);
-  const discounts = product?.discounts.filter(d => d.percent > 0).sort((a, b) => a.minQuantity - b.minQuantity) ?? [];
+  const designColour = team
+    ? ({
+        template: 'Màu theo mẫu đã chọn',
+        'custom-description': 'Màu theo mô tả của bạn',
+        'custom-image': 'Màu theo ảnh áo mẫu',
+      }[values.pattern] ?? 'Màu theo thiết kế')
+    : '';
+  const colour = product?.colours.find((c) => c.id === values.colourId);
+  const previewSrc =
+    artUrl ||
+    referenceUrl ||
+    (template && (team ? values.pattern === 'template' : true) ? templateImageUrl(template) : null);
+  const discounts =
+    product?.discounts.filter((d) => d.percent > 0).sort((a, b) => a.minQuantity - b.minQuantity) ??
+    [];
 
   function changeService(next: Service) {
     if (next === service) return;
@@ -145,12 +244,16 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
 
   /** Uploads picked files once, then keeps their ids in the values. */
   async function uploads(current: StudioValues) {
-    const up = async (file?: StudioFile) => (file?.file && !file.id ? { ...file, id: (await uploadImage(file.file)).fileId } : file);
+    const up = async (file?: StudioFile) =>
+      file?.file && !file.id ? { ...file, id: (await uploadImage(file.file)).fileId } : file;
     const team = isTeam(current.service);
     const next = {
       ...current,
       art: team ? current.art : await up(current.art),
-      reference: team && current.pattern === 'custom-image' ? await up(current.reference) : current.reference,
+      reference:
+        team && current.pattern === 'custom-image'
+          ? await up(current.reference)
+          : current.reference,
       logoFile: team && current.logo === 'upload' ? await up(current.logoFile) : current.logoFile,
     };
     setValues(next);
@@ -162,8 +265,13 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
     const templateId = effectiveTemplate(current);
     const fromDesign = isTeam(current.service);
     const spec = session?.specSnapshot;
-    const fits = spec && session.status === 'ANSWERING' && spec.product.shirtType === current.service &&
-      (fromDesign ? !!spec.colourFromDesign : !spec.colourFromDesign && spec.colour.id === current.colourId);
+    const fits =
+      spec &&
+      session.status === 'ANSWERING' &&
+      spec.product.shirtType === current.service &&
+      (fromDesign
+        ? !!spec.colourFromDesign
+        : !spec.colourFromDesign && spec.colour.id === current.colourId);
     if (session && fits) return session;
     return startDraft({
       productId: product!.id,
@@ -184,16 +292,24 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
       return;
     }
     if (user.role !== 'CUSTOMER') return;
-    if (generate && missing.length) { setTriedSubmit(true); return; }
+    if (generate && missing.length) {
+      setTriedSubmit(true);
+      return;
+    }
     setBusy(generate ? 'generate' : 'save');
     setError('');
     try {
       const current = await uploads(values);
       const draft = await draftFor(current);
-      const chosen = ofService.find(t => t.id === effectiveTemplate(current));
-      await saveAnswers(draft.id, buildAnswers(current, chosen, {
-        art: current.art?.id, logo: current.logoFile?.id, reference: current.reference?.id,
-      }));
+      const chosen = ofService.find((t) => t.id === effectiveTemplate(current));
+      await saveAnswers(
+        draft.id,
+        buildAnswers(current, chosen, {
+          art: current.art?.id,
+          logo: current.logoFile?.id,
+          reference: current.reference?.id,
+        }),
+      );
       if (!generate) {
         clearLocalDraft();
         notify('Đã lưu nháp vào tài khoản.');
@@ -207,39 +323,75 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
       onReady(draft.id, true);
     } catch (e) {
       const failure = e as ApiError;
-      setError(failure.answerErrors?.length
-        ? 'Một vài lựa chọn chưa hợp lệ. Bạn kiểm tra lại các mục rồi thử lại nhé.'
-        : failure.message);
+      setError(
+        failure.answerErrors?.length
+          ? 'Một vài lựa chọn chưa hợp lệ. Bạn kiểm tra lại các mục rồi thử lại nhé.'
+          : failure.message,
+      );
     } finally {
       setBusy('');
     }
   }
 
-  const primaryLabel = busy === 'generate' ? 'Đang tạo…' : user ? 'Tạo mẫu đầu tiên' : 'Đăng nhập để tạo mẫu';
+  const primaryLabel =
+    busy === 'generate' ? 'Đang tạo…' : user ? 'Tạo mẫu đầu tiên' : 'Đăng nhập để tạo mẫu';
 
   return (
     <div className="mx-auto max-w-6xl pb-32">
       <StepBar current={0} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl">Thiết kế {services[service].toLowerCase()}</h1>
+          <h1 className="font-display text-2xl sm:text-3xl">
+            Thiết kế {services[service].toLowerCase()}
+          </h1>
         </div>
         {!session && (
-          <Chips label="Loại áo" value={service} onChange={changeService}
-            options={(Object.keys(services) as Service[]).map(type => ({ value: type, label: services[type] }))} />
+          <Chips
+            label="Loại áo"
+            value={service}
+            onChange={changeService}
+            options={(Object.keys(services) as Service[]).map((type) => ({
+              value: type,
+              label: services[type],
+            }))}
+          />
         )}
       </div>
       {restored && (
-        <p role="status" className="mt-4 flex flex-wrap items-center gap-2 rounded-md bg-surface-subtle px-3 py-2 text-sm">
+        <p
+          role="status"
+          className="mt-4 flex flex-wrap items-center gap-2 rounded-md bg-surface-subtle px-3 py-2 text-sm"
+        >
           Đã mở lại bản nháp bạn đang làm dở.
-          <Button type="button" variant="link" size="xs" onClick={() => { clearLocalDraft(); touched.current = false; setRestored(false); setValues(applyTemplate(emptyValues(service), templates?.find(t => t.id === initialTemplate && t.shirtType === service))); }}>
+          <Button
+            type="button"
+            variant="link"
+            size="xs"
+            onClick={() => {
+              clearLocalDraft();
+              touched.current = false;
+              setRestored(false);
+              setValues(
+                applyTemplate(
+                  emptyValues(service),
+                  templates?.find((t) => t.id === initialTemplate && t.shirtType === service),
+                ),
+              );
+            }}
+          >
             Bắt đầu lại
           </Button>
         </p>
       )}
       {notice}
-      {catalogError && <p role="alert" className="mt-4 text-sm text-destructive">{catalogError}</p>}
-      {products && !product && <p className="mt-4 text-sm text-muted-foreground">Dòng áo này hiện chưa mở bán.</p>}
+      {catalogError && (
+        <p role="alert" className="mt-4 text-sm text-destructive">
+          {catalogError}
+        </p>
+      )}
+      {products && !product && (
+        <p className="mt-4 text-sm text-muted-foreground">Dòng áo này hiện chưa mở bán.</p>
+      )}
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="space-y-4">
@@ -247,46 +399,100 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
             <>
               <Section title="Hình in">
                 {ofService.length > 0 && (
-                  <TemplateGrid title="Mẫu áo in hình" templates={ofService} selected={values.templateId}
-                    onSelect={t => edit(applyTemplate(values, values.templateId === t.id ? undefined : t))} />
+                  <TemplateGrid
+                    title="Mẫu áo in hình"
+                    templates={ofService}
+                    selected={values.templateId}
+                    onSelect={(t) =>
+                      edit(applyTemplate(values, values.templateId === t.id ? undefined : t))
+                    }
+                  />
                 )}
-                <FilePick label="Tải hình in của bạn" file={values.art}
-                  onPick={file => set({ art: { name: file.name, file } })} onClear={() => set({ art: undefined })} />
+                <FilePick
+                  label="Tải hình in của bạn"
+                  file={values.art}
+                  onPick={(file) => set({ art: { name: file.name, file } })}
+                  onClear={() => set({ art: undefined })}
+                />
                 {values.art && values.templateId && (
-                  <p className="text-xs text-muted-foreground">Hình bạn tải lên sẽ thay hình của mẫu.</p>
+                  <p className="text-xs text-muted-foreground">
+                    Hình bạn tải lên sẽ thay hình của mẫu.
+                  </p>
                 )}
                 <FieldLabel>
-                  <span>{values.art || values.templateId ? 'Muốn chỉnh gì ở hình? (không bắt buộc)' : 'Mô tả hình bạn muốn'}</span>
-                  <Textarea rows={2} maxLength={2000} value={values.description} onChange={e => set({ description: e.target.value })}
-                    placeholder="Ví dụ: con mèo đội mũ ngồi trong cốc cà phê, màu pastel" />
+                  <span>
+                    {values.art || values.templateId
+                      ? 'Muốn chỉnh gì ở hình? (không bắt buộc)'
+                      : 'Mô tả hình bạn muốn'}
+                  </span>
+                  <Textarea
+                    rows={2}
+                    maxLength={2000}
+                    value={values.description}
+                    onChange={(e) => set({ description: e.target.value })}
+                    placeholder="Ví dụ: con mèo đội mũ ngồi trong cốc cà phê, màu pastel"
+                  />
                 </FieldLabel>
                 {!values.art && (
                   <div className="space-y-1.5">
                     <p className="text-sm font-semibold">Kiểu hình</p>
-                    <Chips label="Kiểu hình" options={IMAGE_STYLES} value={values.imageStyle} onChange={v => set({ imageStyle: v })} />
+                    <Chips
+                      label="Kiểu hình"
+                      options={IMAGE_STYLES}
+                      value={values.imageStyle}
+                      onChange={(v) => set({ imageStyle: v })}
+                    />
                   </div>
                 )}
               </Section>
               <Section title="Vị trí in">
-                <Chips label="Vị trí in" options={PLACEMENTS} value={values.placement} onChange={v => set({ placement: v })} />
+                <Chips
+                  label="Vị trí in"
+                  options={PLACEMENTS}
+                  value={values.placement}
+                  onChange={(v) => set({ placement: v })}
+                />
               </Section>
               <Section title="Màu áo">
-                {product && <ColourGrid product={product} value={values.colourId} onChange={id => set({ colourId: id })} />}
+                {product && (
+                  <ColourGrid
+                    product={product}
+                    value={values.colourId}
+                    onChange={(id) => set({ colourId: id })}
+                  />
+                )}
               </Section>
               <Section title="Chữ và mặt sau">
                 <FieldLabel>
                   <span>Chữ in kèm hình (không bắt buộc)</span>
-                  <Input maxLength={300} value={values.text} onChange={e => set({ text: e.target.value })} placeholder="Ví dụ: 12A1 - Mãi bên nhau" />
+                  <Input
+                    maxLength={300}
+                    value={values.text}
+                    onChange={(e) => set({ text: e.target.value })}
+                    placeholder="Ví dụ: 12A1 - Mãi bên nhau"
+                  />
                 </FieldLabel>
                 <div className="space-y-1.5">
                   <p className="text-sm font-semibold">Mặt sau</p>
-                  <Chips label="Mặt sau" value={values.backPrint} onChange={v => set({ backPrint: v })}
-                    options={[{ value: 'plain', label: 'Để trơn' }, { value: 'printed', label: 'Có in' }]} />
+                  <Chips
+                    label="Mặt sau"
+                    value={values.backPrint}
+                    onChange={(v) => set({ backPrint: v })}
+                    options={[
+                      { value: 'plain', label: 'Để trơn' },
+                      { value: 'printed', label: 'Có in' },
+                    ]}
+                  />
                 </div>
                 {values.backPrint === 'printed' && (
                   <FieldLabel>
                     <span>Mặt sau in gì?</span>
-                    <Input maxLength={300} value={values.backText} onChange={e => set({ backText: e.target.value })} placeholder="Ví dụ: chữ CLASS OF 2026 nhỏ giữa lưng" />
+                    <Input
+                      maxLength={300}
+                      value={values.backText}
+                      onChange={(e) => set({ backText: e.target.value })}
+                      placeholder="Ví dụ: chữ CLASS OF 2026 nhỏ giữa lưng"
+                    />
                   </FieldLabel>
                 )}
               </Section>
@@ -294,93 +500,175 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
           ) : (
             <>
               <Section title="Mẫu áo">
-                <Chips label="Cách chọn mẫu" value={values.pattern} onChange={v => set({ pattern: v })}
+                <Chips
+                  label="Cách chọn mẫu"
+                  value={values.pattern}
+                  onChange={(v) => set({ pattern: v })}
                   options={[
                     { value: 'template', label: 'Chọn mẫu có sẵn' },
                     { value: 'custom-description', label: 'Tự mô tả' },
                     { value: 'custom-image', label: 'Gửi ảnh áo mẫu' },
-                  ]} />
+                  ]}
+                />
                 {values.pattern === 'template' && (
-                  <TemplateGrid title={`Tất cả mẫu ${services[service].toLowerCase()}`} templates={ofService} selected={values.templateId}
-                    onSelect={t => set({ templateId: values.templateId === t.id ? '' : t.id })} />
+                  <TemplateGrid
+                    title={`Tất cả mẫu ${services[service].toLowerCase()}`}
+                    templates={ofService}
+                    selected={values.templateId}
+                    onSelect={(t) => set({ templateId: values.templateId === t.id ? '' : t.id })}
+                  />
                 )}
                 {values.pattern === 'custom-description' && (
                   <FieldLabel>
                     <span>Mô tả mẫu áo</span>
-                    <Textarea rows={3} maxLength={2000} value={values.patternText} onChange={e => set({ patternText: e.target.value })}
-                      placeholder="Ví dụ: thân xanh đậm, hai sọc trắng chéo từ vai, tay áo viền vàng" />
+                    <Textarea
+                      rows={3}
+                      maxLength={2000}
+                      value={values.patternText}
+                      onChange={(e) => set({ patternText: e.target.value })}
+                      placeholder="Ví dụ: thân xanh đậm, hai sọc trắng chéo từ vai, tay áo viền vàng"
+                    />
                   </FieldLabel>
                 )}
                 {values.pattern === 'custom-image' && (
-                  <FilePick label="Tải ảnh áo mẫu" file={values.reference}
-                    onPick={file => set({ reference: { name: file.name, file } })} onClear={() => set({ reference: undefined })} />
+                  <FilePick
+                    label="Tải ảnh áo mẫu"
+                    file={values.reference}
+                    onPick={(file) => set({ reference: { name: file.name, file } })}
+                    onClear={() => set({ reference: undefined })}
+                  />
                 )}
               </Section>
               <Section title="Logo">
-                <Chips label="Logo" value={values.logo} onChange={v => set({ logo: v })}
+                <Chips
+                  label="Logo"
+                  value={values.logo}
+                  onChange={(v) => set({ logo: v })}
                   options={[
                     { value: 'none', label: 'Không dùng logo' },
                     { value: 'generate', label: 'Nhờ AI tạo logo' },
                     { value: 'upload', label: 'Tải logo có sẵn' },
-                  ]} />
+                  ]}
+                />
                 {values.logo === 'generate' && (
                   <FieldLabel>
                     <span>Logo có hình gì, màu gì?</span>
-                    <Input maxLength={300} value={values.logoBrief} onChange={e => set({ logoBrief: e.target.value })} placeholder="Ví dụ: đầu sói xám, viền vàng" />
-                    <span className="text-xs text-muted-foreground">Muốn có chữ trong logo, ghi chữ đó trong ngoặc kép, ví dụ: chữ &quot;SÓI XÁM&quot;.</span>
+                    <Input
+                      maxLength={300}
+                      value={values.logoBrief}
+                      onChange={(e) => set({ logoBrief: e.target.value })}
+                      placeholder="Ví dụ: đầu sói xám, viền vàng"
+                    />
+                    <span className="text-xs text-muted-foreground">
+                      Muốn có chữ trong logo, ghi chữ đó trong ngoặc kép, ví dụ: chữ &quot;SÓI
+                      XÁM&quot;.
+                    </span>
                   </FieldLabel>
                 )}
                 {values.logo === 'upload' && (
-                  <FilePick label="Tải logo lên" file={values.logoFile}
-                    onPick={file => set({ logoFile: { name: file.name, file } })} onClear={() => set({ logoFile: undefined })} />
+                  <FilePick
+                    label="Tải logo lên"
+                    file={values.logoFile}
+                    onPick={(file) => set({ logoFile: { name: file.name, file } })}
+                    onClear={() => set({ logoFile: undefined })}
+                  />
                 )}
                 {values.logo !== 'none' && (
                   <div className="space-y-1.5">
                     <p className="text-sm font-semibold">Vị trí logo</p>
-                    <Chips label="Vị trí logo" options={LOGO_POSITIONS} value={values.logoPosition} onChange={v => set({ logoPosition: v })} />
+                    <Chips
+                      label="Vị trí logo"
+                      options={LOGO_POSITIONS}
+                      value={values.logoPosition}
+                      onChange={(v) => set({ logoPosition: v })}
+                    />
                   </div>
                 )}
               </Section>
-              <Section title="Tên và số sau lưng"
-                hint="Đây là tên và số để xem thử trên mẫu. Tên và số của từng người bạn nhập ở bước sau.">
-                <Chips label="In sau lưng" options={BACK_CHOICES} value={values.back} onChange={v => set({ back: v })} />
+              <Section
+                title="Tên và số sau lưng"
+                hint="Đây là tên và số để xem thử trên mẫu. Tên và số của từng người bạn nhập ở bước sau."
+              >
+                <Chips
+                  label="In sau lưng"
+                  options={BACK_CHOICES}
+                  value={values.back}
+                  onChange={(v) => set({ back: v })}
+                />
                 <div className="grid gap-3 sm:grid-cols-2">
                   {printsName(values.back) && (
                     <FieldLabel>
                       <span>Tên mẫu</span>
-                      <Input maxLength={40} value={values.sampleName} onChange={e => set({ sampleName: e.target.value })} placeholder="Ví dụ: MINH ANH" />
+                      <Input
+                        maxLength={40}
+                        value={values.sampleName}
+                        onChange={(e) => set({ sampleName: e.target.value })}
+                        placeholder="Ví dụ: MINH ANH"
+                      />
                     </FieldLabel>
                   )}
                   {printsNumber(values.back) && (
                     <FieldLabel>
                       <span>Số áo mẫu</span>
-                      <Input inputMode="numeric" maxLength={3} value={values.sampleNumber}
-                        onChange={e => set({ sampleNumber: e.target.value.replace(/\D/g, '') })} placeholder="10" />
+                      <Input
+                        inputMode="numeric"
+                        maxLength={3}
+                        value={values.sampleNumber}
+                        onChange={(e) => set({ sampleNumber: e.target.value.replace(/\D/g, '') })}
+                        placeholder="10"
+                      />
                     </FieldLabel>
                   )}
                 </div>
                 {printsName(values.back) && [...values.sampleName.trim()].length > LONG_NAME && (
                   <div className="space-y-1.5">
                     <p className="text-sm font-semibold">Tên dài: in mấy dòng?</p>
-                    <Chips label="Số dòng cho tên dài" value={values.nameLines} onChange={v => set({ nameLines: v })}
-                      options={[{ value: '1', label: 'Một dòng' }, { value: '2', label: 'Hai dòng' }]} />
+                    <Chips
+                      label="Số dòng cho tên dài"
+                      value={values.nameLines}
+                      onChange={(v) => set({ nameLines: v })}
+                      options={[
+                        { value: '1', label: 'Một dòng' },
+                        { value: '2', label: 'Hai dòng' },
+                      ]}
+                    />
                   </div>
                 )}
                 {values.back !== 'none' && (
                   <div className="space-y-1.5">
                     <p className="text-sm font-semibold">Kiểu chữ</p>
-                    <Chips label="Kiểu chữ" value={FONTS.includes(values.font) ? values.font : ''} onChange={v => set({ font: v })}
-                      options={FONTS.map(f => ({ value: f, label: f }))} />
-                    <Input aria-label="Hoặc nhập tên font" maxLength={60} value={FONTS.includes(values.font) ? '' : values.font}
-                      onChange={e => set({ font: e.target.value || FONTS[0] })} placeholder="Hoặc nhập tên font bạn thích" className="max-w-xs" />
+                    <Chips
+                      label="Kiểu chữ"
+                      value={FONTS.includes(values.font) ? values.font : ''}
+                      onChange={(v) => set({ font: v })}
+                      options={FONTS.map((f) => ({ value: f, label: f }))}
+                    />
+                    <Input
+                      aria-label="Hoặc nhập tên font"
+                      maxLength={60}
+                      value={FONTS.includes(values.font) ? '' : values.font}
+                      onChange={(e) => set({ font: e.target.value || FONTS[0] })}
+                      placeholder="Hoặc nhập tên font bạn thích"
+                      className="max-w-xs"
+                    />
                   </div>
                 )}
               </Section>
             </>
           )}
           <Section title="Ghi chú">
-            <Textarea aria-label="Ghi chú cho thiết kế" rows={3} maxLength={2000} value={values.notes} onChange={e => set({ notes: e.target.value })}
-              placeholder={team ? 'Ví dụ: viền cổ màu trắng, chữ ngực nhỏ hơn' : 'Ví dụ: hình to hơn, tông màu ấm'} />
+            <Textarea
+              aria-label="Ghi chú cho thiết kế"
+              rows={3}
+              maxLength={2000}
+              value={values.notes}
+              onChange={(e) => set({ notes: e.target.value })}
+              placeholder={
+                team
+                  ? 'Ví dụ: viền cổ màu trắng, chữ ngực nhỏ hơn'
+                  : 'Ví dụ: hình to hơn, tông màu ấm'
+              }
+            />
           </Section>
         </div>
 
@@ -388,7 +676,11 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
           <div className="overflow-hidden rounded-md border border-border bg-card">
             <div className="aspect-square bg-surface-stone">
               {previewSrc ? (
-                <img src={previewSrc} alt={artUrl ? 'Hình bạn vừa chọn' : template?.name ?? 'Ảnh áo mẫu'} className="size-full object-contain" />
+                <img
+                  src={previewSrc}
+                  alt={artUrl ? 'Hình bạn vừa chọn' : (template?.name ?? 'Ảnh áo mẫu')}
+                  className="size-full object-contain"
+                />
               ) : (
                 <ColouredShirtPreview shirtType={service} colourHex={colour?.hex ?? '#f4f4f2'} />
               )}
@@ -396,7 +688,9 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
             <div className="space-y-1 p-4 text-sm">
               <p className="font-semibold">{services[service]}</p>
               {template && (!team || values.pattern === 'template') && <p>Mẫu: {template.name}</p>}
-              <p className="text-muted-foreground">{designColour || (colour ? `Màu ${colour.name}` : 'Chưa chọn màu')}</p>
+              <p className="text-muted-foreground">
+                {designColour || (colour ? `Màu ${colour.name}` : 'Chưa chọn màu')}
+              </p>
             </div>
           </div>
           <div className="rounded-md border border-border bg-card p-4 text-sm">
@@ -406,34 +700,62 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
             </p>
             {discounts.length > 0 && (
               <p className="mt-1 text-xs text-muted-foreground">
-                {discounts.map(d => `từ ${d.minQuantity} áo giảm ${d.percent}%`).join(' · ')}
+                {discounts.map((d) => `từ ${d.minQuantity} áo giảm ${d.percent}%`).join(' · ')}
               </p>
             )}
-            <p className="mt-2 text-xs text-muted-foreground">Giá cuối theo size và số lượng ở bước 2. Đặt cọc {DEPOSIT_PERCENT}% khi gửi đơn.</p>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Giá cuối theo size và số lượng ở bước 2. Đặt cọc {DEPOSIT_PERCENT}% khi gửi đơn.
+            </p>
           </div>
         </aside>
       </div>
 
-      <div ref={bottomBar} className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur">
+      <div
+        ref={bottomBar}
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur"
+      >
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="min-w-0 flex-1 text-xs">
             {error ? (
-              <p role="alert" className="font-medium text-destructive">{error}</p>
+              <p role="alert" className="font-medium text-destructive">
+                {error}
+              </p>
             ) : missing.length ? (
-              <p className={cn('truncate', triedSubmit ? 'font-medium text-destructive' : 'text-muted-foreground')} title={missing.join(', ')}>
+              <p
+                className={cn(
+                  'truncate',
+                  triedSubmit ? 'font-medium text-destructive' : 'text-muted-foreground',
+                )}
+                title={missing.join(', ')}
+              >
                 Còn thiếu: {missing.join(', ')}
               </p>
             ) : (
               <p className="text-muted-foreground">Đã đủ thông tin để tạo mẫu.</p>
             )}
-            {user && user.role !== 'CUSTOMER' && <p className="text-destructive">Bạn cần tài khoản khách hàng để tạo mẫu.</p>}
+            {user && user.role !== 'CUSTOMER' && (
+              <p className="text-destructive">Bạn cần tài khoản khách hàng để tạo mẫu.</p>
+            )}
           </div>
           <div className="flex gap-2">
-            <Button type="button" variant="outline" disabled={!!busy || !product} onClick={() => void persist(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!!busy || !product}
+              onClick={() => void persist(false)}
+            >
               {busy === 'save' ? 'Đang lưu…' : 'Lưu nháp'}
             </Button>
-            <Button type="button" disabled={!!busy || !product || !ready || (!!user && (user.role !== 'CUSTOMER' || missing.length > 0))}
-              onClick={() => void persist(true)}>
+            <Button
+              type="button"
+              disabled={
+                !!busy ||
+                !product ||
+                !ready ||
+                (!!user && (user.role !== 'CUSTOMER' || missing.length > 0))
+              }
+              onClick={() => void persist(true)}
+            >
               {primaryLabel}
             </Button>
           </div>
@@ -443,12 +765,16 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
       {askLogin && !user && (
         <Modal title="Đăng nhập để tạo mẫu" close={() => setAskLogin(false)} className="max-w-md">
           <div role="group" aria-label="Đăng nhập để tạo mẫu">
-            <p className="mb-3 text-sm text-muted-foreground">Bản nháp của bạn vẫn được giữ trên trình duyệt này.</p>
-            <AuthForm onDone={account => {
-              setUser(account);
-              setAskLogin(false);
-              if (account.role !== 'CUSTOMER') router.push(homeFor(account.role));
-            }} />
+            <p className="mb-3 text-sm text-muted-foreground">
+              Bản nháp của bạn vẫn được giữ trên trình duyệt này.
+            </p>
+            <AuthForm
+              onDone={(account) => {
+                setUser(account);
+                setAskLogin(false);
+                if (account.role !== 'CUSTOMER') router.push(homeFor(account.role));
+              }}
+            />
           </div>
         </Modal>
       )}

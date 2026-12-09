@@ -152,8 +152,16 @@ export class DesignSessionService {
       where: { customerId: customer.id, hiddenAt: null },
       orderBy: { createdAt: 'desc' },
       include: {
-        versions: { orderBy: { createdAt: 'desc' }, take: 1, select: { fileId: true, createdAt: true } },
-        views: { where: { type: 'FRONT', versionId: { not: null } }, take: 1, select: { version: { select: { fileId: true } } } },
+        versions: {
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+          select: { fileId: true, createdAt: true },
+        },
+        views: {
+          where: { type: 'FRONT', versionId: { not: null } },
+          take: 1,
+          select: { version: { select: { fileId: true } } },
+        },
       },
     });
     return Promise.all(
@@ -163,7 +171,8 @@ export class DesignSessionService {
         return {
           ...session,
           imageUrl: fileId ? (await this.files.getLink(fileId)).url : null,
-          changedAt: newest && newest.createdAt > session.updatedAt ? newest.createdAt : session.updatedAt,
+          changedAt:
+            newest && newest.createdAt > session.updatedAt ? newest.createdAt : session.updatedAt,
         };
       }),
     );
@@ -195,7 +204,11 @@ export class DesignSessionService {
       },
       data: { hiddenAt: new Date() },
     });
-    if (!count) throw new ConflictException({ code: 'not-removable', message: 'This draft cannot be removed' });
+    if (!count)
+      throw new ConflictException({
+        code: 'not-removable',
+        message: 'This draft cannot be removed',
+      });
   }
 
   /** Replaces the saved draft. It may be partial; submit checks that it is complete. */
@@ -220,7 +233,10 @@ export class DesignSessionService {
    * A new template must be shown in the gallery and fit the shirt. The draft's own template
    * stays valid after a manager hides it, so the customer can still save other answers.
    */
-  private async checkTemplate(session: { specSnapshot: unknown; answers: unknown }, answers: Answers) {
+  private async checkTemplate(
+    session: { specSnapshot: unknown; answers: unknown },
+    answers: Answers,
+  ) {
     const id = answers.template;
     if (typeof id !== 'string' || id === NO_TEMPLATE) return;
     const template = await this.templates.find(id);
@@ -251,7 +267,10 @@ export class DesignSessionService {
   }
 
   /** The status check is part of the update, so a late save cannot change submitted answers. */
-  private async updateWhileAnswering(id: string, data: Prisma.DesignSessionUpdateManyMutationInput) {
+  private async updateWhileAnswering(
+    id: string,
+    data: Prisma.DesignSessionUpdateManyMutationInput,
+  ) {
     const { count } = await this.prisma.designSession.updateMany({
       where: { id, status: 'ANSWERING' },
       data,

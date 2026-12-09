@@ -137,7 +137,11 @@ export class TaskDetailsService {
         quantity: specs.quantity,
       },
       referenceImageUrl: await link(task.referenceVersion.fileId),
-      answers: answerList(set, answers, (await this.templates.find(String(answers.template ?? '')))?.name),
+      answers: answerList(
+        set,
+        answers,
+        (await this.templates.find(String(answers.template ?? '')))?.name,
+      ),
       uploads: await Promise.all(uploadedFileIds(set, answers).map(link)),
       agreedVersionId: task.agreedVersionId,
       agreedAt: task.agreedAt,

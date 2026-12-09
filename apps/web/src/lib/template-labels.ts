@@ -26,5 +26,8 @@ export const fold = (text: string) =>
 /** True when every word of the search is somewhere in the text, marks and case ignored. */
 export const matchesWords = (text: string, search: string) => {
   const haystack = fold(text);
-  return fold(search).split(/\s+/).filter(Boolean).every(word => haystack.includes(word));
+  return fold(search)
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => haystack.includes(word));
 };

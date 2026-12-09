@@ -58,13 +58,24 @@ describe('design sessions', () => {
   /** An AI image in the session, as after a generation. */
   async function addImage(sessionId: string) {
     const prisma = app.get(PrismaService);
-    const { customerId } = await prisma.designSession.findUniqueOrThrow({ where: { id: sessionId } });
+    const { customerId } = await prisma.designSession.findUniqueOrThrow({
+      where: { id: sessionId },
+    });
     const storageKey = `test/${crypto.randomUUID()}.png`;
     const file = await prisma.fileObject.create({
-      data: { ownerId: customerId, storageKey, mimeType: 'image/png', size: 100, purpose: 'AI_IMAGE', status: 'READY' },
+      data: {
+        ownerId: customerId,
+        storageKey,
+        mimeType: 'image/png',
+        size: 100,
+        purpose: 'AI_IMAGE',
+        status: 'READY',
+      },
     });
     files.push(file.id);
-    const version = await prisma.designVersion.create({ data: { sessionId, fileId: file.id, source: 'AI' } });
+    const version = await prisma.designVersion.create({
+      data: { sessionId, fileId: file.id, source: 'AI' },
+    });
     return { ...version, storageKey };
   }
 
@@ -190,7 +201,9 @@ describe('design sessions', () => {
     const listed: string[] = res.body.map((session: { id: string }) => session.id);
     expect(listed.indexOf(second.id)).toBeLessThan(listed.indexOf(first.id));
     // A session without images has no picture yet.
-    expect(res.body.find((s: { id: string }) => s.id === first.id)).toMatchObject({ imageUrl: null });
+    expect(res.body.find((s: { id: string }) => s.id === first.id)).toMatchObject({
+      imageUrl: null,
+    });
   });
 
   it('lists each session with its front view as the picture, else its newest image', async () => {
@@ -198,9 +211,15 @@ describe('design sessions', () => {
     const session = await createSession();
     const image = () => addImage(session.id);
     const listed = async () =>
-      (await request(server()).get('/design/sessions').set(...bearer(customer)).expect(200)).body.find(
-        (s: { id: string }) => s.id === session.id,
-      ) as { imageUrl: string | null; changedAt: string };
+      (
+        await request(server())
+          .get('/design/sessions')
+          .set(...bearer(customer))
+          .expect(200)
+      ).body.find((s: { id: string }) => s.id === session.id) as {
+        imageUrl: string | null;
+        changedAt: string;
+      };
 
     const front = await image();
     const newest = await image();
@@ -208,24 +227,40 @@ describe('design sessions', () => {
     expect(row.imageUrl).toContain(newest.storageKey);
     expect(new Date(row.changedAt).getTime()).toBeGreaterThanOrEqual(newest.createdAt.getTime());
 
-    await prisma.productView.create({ data: { sessionId: session.id, type: 'FRONT', versionId: front.id, status: 'APPROVED' } });
+    await prisma.productView.create({
+      data: { sessionId: session.id, type: 'FRONT', versionId: front.id, status: 'APPROVED' },
+    });
     row = await listed();
     expect(row.imageUrl).toContain(front.storageKey);
   });
 
   describe('removing a draft', () => {
     const hide = (id: string, token = customer) =>
-      request(server()).delete(`/design/sessions/${id}`).set(...bearer(token));
+      request(server())
+        .delete(`/design/sessions/${id}`)
+        .set(...bearer(token));
 
     it('hides it from its customer, while managers can still read it', async () => {
       const session = await createSession();
       await hide(session.id).expect(204);
 
-      const list = await request(server()).get('/design/sessions').set(...bearer(customer)).expect(200);
+      const list = await request(server())
+        .get('/design/sessions')
+        .set(...bearer(customer))
+        .expect(200);
       expect(list.body.map((s: { id: string }) => s.id)).not.toContain(session.id);
-      await request(server()).get(`/design/sessions/${session.id}`).set(...bearer(customer)).expect(404);
-      await request(server()).get(`/design/sessions/${session.id}/workspace`).set(...bearer(customer)).expect(404);
-      await request(server()).get(`/design/sessions/${session.id}`).set(...bearer(manager)).expect(200);
+      await request(server())
+        .get(`/design/sessions/${session.id}`)
+        .set(...bearer(customer))
+        .expect(404);
+      await request(server())
+        .get(`/design/sessions/${session.id}/workspace`)
+        .set(...bearer(customer))
+        .expect(404);
+      await request(server())
+        .get(`/design/sessions/${session.id}`)
+        .set(...bearer(manager))
+        .expect(200);
       await hide(session.id).expect(404);
     });
 
@@ -253,13 +288,17 @@ describe('design sessions', () => {
       const task = await prisma.task.create({
         data: {
           sessionId: session.id,
-          customerId: (await prisma.designSession.findUniqueOrThrow({ where: { id: session.id } })).customerId,
+          customerId: (await prisma.designSession.findUniqueOrThrow({ where: { id: session.id } }))
+            .customerId,
           requirement: 'Làm lại mặt sau',
           referenceVersionId: version.id,
         },
       });
       await hide(session.id).expect(409);
-      await prisma.task.update({ where: { id: task.id }, data: { status: 'CANCELLED', cancelledAt: new Date() } });
+      await prisma.task.update({
+        where: { id: task.id },
+        data: { status: 'CANCELLED', cancelledAt: new Date() },
+      });
       await hide(session.id).expect(204);
     });
   });
@@ -267,7 +306,9 @@ describe('design sessions', () => {
   it('lets the owner and managers read a session, but no one else', async () => {
     const session = await createSession();
     const read = (token: string) =>
-      request(server()).get(`/design/sessions/${session.id}`).set(...bearer(token));
+      request(server())
+        .get(`/design/sessions/${session.id}`)
+        .set(...bearer(token));
     await read(customer).expect(200);
     await read(manager).expect(200);
     await read(designer).expect(403);
@@ -284,12 +325,17 @@ describe('design sessions', () => {
     const TEMPLATE = 'football-01-yellow-blue';
 
     function startDraft(body: object) {
-      return request(server()).post('/design/kits').set(...bearer(customer)).send(body);
+      return request(server())
+        .post('/design/kits')
+        .set(...bearer(customer))
+        .send(body);
     }
 
     /** A draft whose 3 required views are approved, as after step 1. */
     async function approvedDraft(answers: object) {
-      const res = await startDraft({ productId: 'football-shirt', templateId: TEMPLATE }).expect(201);
+      const res = await startDraft({ productId: 'football-shirt', templateId: TEMPLATE }).expect(
+        201,
+      );
       created.push(res.body.id);
       const prisma = app.get(PrismaService);
       await prisma.designSession.update({
@@ -297,16 +343,25 @@ describe('design sessions', () => {
         data: { status: 'VIEWS', answers: { ...res.body.answers, ...answers } },
       });
       await prisma.productView.createMany({
-        data: (['FRONT', 'BACK', 'CLOSE_UP'] as const).map((type) => ({ sessionId: res.body.id, type, status: 'APPROVED' as const })),
+        data: (['FRONT', 'BACK', 'CLOSE_UP'] as const).map((type) => ({
+          sessionId: res.body.id,
+          type,
+          status: 'APPROVED' as const,
+        })),
       });
       return res.body.id as string;
     }
 
     const roster = (id: string, members: object[]) =>
-      request(server()).put(`/design/sessions/${id}/roster`).set(...bearer(customer)).send({ members });
+      request(server())
+        .put(`/design/sessions/${id}/roster`)
+        .set(...bearer(customer))
+        .send({ members });
 
     it('starts a team draft from a template without a colour, and leaves size for later', async () => {
-      const res = await startDraft({ productId: 'football-shirt', templateId: TEMPLATE }).expect(201);
+      const res = await startDraft({ productId: 'football-shirt', templateId: TEMPLATE }).expect(
+        201,
+      );
       created.push(res.body.id);
       expect(res.body.answers.template).toBe(TEMPLATE);
       expect(res.body.specSnapshot).toMatchObject({
@@ -318,10 +373,13 @@ describe('design sessions', () => {
       expect(res.body.specSnapshot.colour.name).toBe('Theo thiết kế');
     });
 
-    it('takes a team kit\'s colours from its design even without a template', async () => {
+    it("takes a team kit's colours from its design even without a template", async () => {
       const res = await startDraft({ productId: 'football-shirt' }).expect(201);
       created.push(res.body.id);
-      expect(res.body.specSnapshot).toMatchObject({ colourFromDesign: true, colour: { name: 'Theo thiết kế' } });
+      expect(res.body.specSnapshot).toMatchObject({
+        colourFromDesign: true,
+        colour: { name: 'Theo thiết kế' },
+      });
       expect(res.body.answers.template).toBeUndefined();
     });
 
@@ -369,7 +427,9 @@ describe('design sessions', () => {
       await refused([{ name: 'An', number: '1a', size: 'L' }]); // not a number
       await refused([{ name: 'An', number: '10', size: 'M' }]); // not a size of this shirt
       await refused([{ name: 'Nguyễn Văn Trường An', number: '10', size: 'L' }]); // long name, no lines
-      await roster(id, [{ name: 'Nguyễn Văn Trường An', number: '10', size: 'L', lines: '2' }]).expect(200);
+      await roster(id, [
+        { name: 'Nguyễn Văn Trường An', number: '10', size: 'L', lines: '2' },
+      ]).expect(200);
     });
 
     it('takes a row without a name', async () => {

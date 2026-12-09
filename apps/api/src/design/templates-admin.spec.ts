@@ -38,9 +38,12 @@ describe('admin templates', () => {
   const created: string[] = [];
 
   const server = () => app.getHttpServer();
-  const as = (who: 'admin' | 'customer') => ['Authorization', `Bearer ${users[who].token}`] as const;
+  const as = (who: 'admin' | 'customer') =>
+    ['Authorization', `Bearer ${users[who].token}`] as const;
   const form = (fields: Record<string, string>, image?: Buffer, filename = 'mau.png') => {
-    const req = request(server()).post('/admin/templates').set(...as('admin'));
+    const req = request(server())
+      .post('/admin/templates')
+      .set(...as('admin'));
     for (const [key, value] of Object.entries(fields)) req.field(key, value);
     if (image) req.attach('image', image, filename);
     return req;
@@ -54,14 +57,17 @@ describe('admin templates', () => {
     promptHint: 'A test robot cat holding a paper lantern.',
   };
   const add = async (extra: Record<string, string> = {}) => {
-    const card = (await form({ ...fields, ...extra }, await picture(2000, 1500)).expect(201)).body as AdminCard;
+    const card = (await form({ ...fields, ...extra }, await picture(2000, 1500)).expect(201))
+      .body as AdminCard;
     created.push(card.id);
     return card;
   };
   const gallery = async () =>
-    ((await request(server()).get('/design/templates?shirtType=PRINTED').expect(200)).body as { id: string }[]).map(
-      (t) => t.id,
-    );
+    (
+      (await request(server()).get('/design/templates?shirtType=PRINTED').expect(200)).body as {
+        id: string;
+      }[]
+    ).map((t) => t.id);
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -96,7 +102,10 @@ describe('admin templates', () => {
 
   it('fills in usual answers that each shirt type accepts', () => {
     for (const [shirtType, defaults] of Object.entries(USUAL_DEFAULTS)) {
-      const { answers, errors } = cleanAnswers(QUESTION_SETS[shirtType as keyof typeof USUAL_DEFAULTS], defaults);
+      const { answers, errors } = cleanAnswers(
+        QUESTION_SETS[shirtType as keyof typeof USUAL_DEFAULTS],
+        defaults,
+      );
       expect(errors).toEqual([]);
       expect(answers).toEqual(defaults);
     }
@@ -104,9 +113,20 @@ describe('admin templates', () => {
 
   it('is for managers only', async () => {
     await request(server()).get('/admin/templates').expect(401);
-    await request(server()).get('/admin/templates').set(...as('customer')).expect(403);
-    await request(server()).post('/admin/templates').set(...as('customer')).field('name', 'x').expect(403);
-    await request(server()).patch('/admin/templates/printed-01-capybara-chill').set(...as('customer')).send({ active: false }).expect(403);
+    await request(server())
+      .get('/admin/templates')
+      .set(...as('customer'))
+      .expect(403);
+    await request(server())
+      .post('/admin/templates')
+      .set(...as('customer'))
+      .field('name', 'x')
+      .expect(403);
+    await request(server())
+      .patch('/admin/templates/printed-01-capybara-chill')
+      .set(...as('customer'))
+      .send({ active: false })
+      .expect(403);
   });
 
   it('adds a template from a picture, stored as a WebP of at most 1024 px, last in its shirt type', async () => {
@@ -138,59 +158,122 @@ describe('admin templates', () => {
     expect(served.headers['content-type']).toBe('image/webp');
     expect(await gallery()).toContain(card.id);
 
-    const log = await prisma.auditLog.findFirstOrThrow({ where: { actorId: users.admin.id, entityId: card.id } });
+    const log = await prisma.auditLog.findFirstOrThrow({
+      where: { actorId: users.admin.id, entityId: card.id },
+    });
     expect(log.action).toBe('TEMPLATE_CREATED');
   });
 
   it('takes answers of its own when they fit the shirt type, as JSON in the form', async () => {
-    const card = await add({ defaults: JSON.stringify({ image_style: 'photo', has_text: 'yes', text_content: 'XIN CHÀO' }) });
-    expect(card.defaults).toEqual({ image_style: 'photo', has_text: 'yes', text_content: 'XIN CHÀO' });
+    const card = await add({
+      defaults: JSON.stringify({ image_style: 'photo', has_text: 'yes', text_content: 'XIN CHÀO' }),
+    });
+    expect(card.defaults).toEqual({
+      image_style: 'photo',
+      has_text: 'yes',
+      text_content: 'XIN CHÀO',
+    });
 
-    const bad = await form({ ...fields, defaults: JSON.stringify({ image_style: 'oil-painting' }) }, await picture(10, 10)).expect(400);
+    const bad = await form(
+      { ...fields, defaults: JSON.stringify({ image_style: 'oil-painting' }) },
+      await picture(10, 10),
+    ).expect(400);
     expect(bad.body.code).toBe('invalid-defaults');
     // An answer of another shirt type's questions does not fit.
-    const team = await form({ ...fields, shirtType: 'FOOTBALL', defaults: JSON.stringify({ image_style: 'photo' }) }, await picture(10, 10));
+    const team = await form(
+      { ...fields, shirtType: 'FOOTBALL', defaults: JSON.stringify({ image_style: 'photo' }) },
+      await picture(10, 10),
+    );
     expect([team.status, team.body.code]).toEqual([400, 'invalid-defaults']);
   });
 
   it('refuses a template without a picture, with a file that is not one, or with bad fields', async () => {
     expect((await form(fields).expect(400)).body.code).toBe('image-required');
-    expect((await form(fields, Buffer.from('not an image at all'), 'mau.png').expect(400)).body.code).toBe('invalid-image');
+    expect(
+      (await form(fields, Buffer.from('not an image at all'), 'mau.png').expect(400)).body.code,
+    ).toBe('invalid-image');
     await form({ ...fields, style: 'baroque' }, await picture(10, 10)).expect(400);
     await form({ ...fields, occasions: 'weddings' }, await picture(10, 10)).expect(400);
     await form({ ...fields, shirtType: 'HAT' }, await picture(10, 10)).expect(400);
     await form({ ...fields, promptHint: 'short' }, await picture(10, 10)).expect(400);
     await form(fields, Buffer.alloc(10 * 1024 * 1024 + 1), 'big.png').expect(413);
-    await expect(prisma.designTemplate.count({ where: { name: fields.name, id: { notIn: created } } })).resolves.toBe(0);
+    await expect(
+      prisma.designTemplate.count({ where: { name: fields.name, id: { notIn: created } } }),
+    ).resolves.toBe(0);
   });
 
   it('lists hidden templates too, with the prompt wording, and edits a template but never its shirt type', async () => {
     const card = await add();
-    await request(server()).patch(`/admin/templates/${card.id}`).set(...as('admin')).send({ active: false }).expect(200);
+    await request(server())
+      .patch(`/admin/templates/${card.id}`)
+      .set(...as('admin'))
+      .send({ active: false })
+      .expect(200);
 
-    const listed = (await request(server()).get('/admin/templates?shirtType=PRINTED').set(...as('admin')).expect(200))
-      .body as AdminCard[];
-    expect(listed.find((t) => t.id === card.id)).toMatchObject({ active: false, promptHint: fields.promptHint });
+    const listed = (
+      await request(server())
+        .get('/admin/templates?shirtType=PRINTED')
+        .set(...as('admin'))
+        .expect(200)
+    ).body as AdminCard[];
+    expect(listed.find((t) => t.id === card.id)).toMatchObject({
+      active: false,
+      promptHint: fields.promptHint,
+    });
     expect(listed.every((t) => t.shirtType === 'PRINTED')).toBe(true);
-    const all = (await request(server()).get('/admin/templates').set(...as('admin')).expect(200)).body as AdminCard[];
+    const all = (
+      await request(server())
+        .get('/admin/templates')
+        .set(...as('admin'))
+        .expect(200)
+    ).body as AdminCard[];
     expect(all.length).toBe(await prisma.designTemplate.count());
 
     const edited = (
       await request(server())
         .patch(`/admin/templates/${card.id}`)
         .set(...as('admin'))
-        .send({ name: 'Mẫu đã sửa', detail: '', occasions: ['family'], style: 'bold', sortOrder: -5, active: true })
+        .send({
+          name: 'Mẫu đã sửa',
+          detail: '',
+          occasions: ['family'],
+          style: 'bold',
+          sortOrder: -5,
+          active: true,
+        })
         .expect(200)
     ).body as AdminCard;
-    expect(edited).toMatchObject({ name: 'Mẫu đã sửa', detail: '', style: 'bold', sortOrder: -5, active: true });
+    expect(edited).toMatchObject({
+      name: 'Mẫu đã sửa',
+      detail: '',
+      style: 'bold',
+      sortOrder: -5,
+      active: true,
+    });
 
-    const nothing = await request(server()).patch(`/admin/templates/${card.id}`).set(...as('admin')).send({ shirtType: 'FOOTBALL' });
+    const nothing = await request(server())
+      .patch(`/admin/templates/${card.id}`)
+      .set(...as('admin'))
+      .send({ shirtType: 'FOOTBALL' });
     expect([nothing.status, nothing.body.code]).toEqual([400, 'nothing-to-change']);
-    await request(server()).patch('/admin/templates/no-such-template').set(...as('admin')).send({ active: false }).expect(404);
-    const wrongType = await request(server()).patch(`/admin/templates/${card.id}`).set(...as('admin')).send({ defaults: { collar: 'v-neck' } });
+    await request(server())
+      .patch('/admin/templates/no-such-template')
+      .set(...as('admin'))
+      .send({ active: false })
+      .expect(404);
+    const wrongType = await request(server())
+      .patch(`/admin/templates/${card.id}`)
+      .set(...as('admin'))
+      .send({ defaults: { collar: 'v-neck' } });
     expect([wrongType.status, wrongType.body.code]).toEqual([400, 'invalid-defaults']);
-    await request(server()).patch(`/admin/templates/${card.id}`).set(...as('admin')).send({ defaults: { has_text: 'no' } }).expect(200);
-    expect((await prisma.designTemplate.findUniqueOrThrow({ where: { id: card.id } })).defaults).toEqual({ has_text: 'no' });
+    await request(server())
+      .patch(`/admin/templates/${card.id}`)
+      .set(...as('admin'))
+      .send({ defaults: { has_text: 'no' } })
+      .expect(200);
+    expect(
+      (await prisma.designTemplate.findUniqueOrThrow({ where: { id: card.id } })).defaults,
+    ).toEqual({ has_text: 'no' });
   });
 
   it('replaces the picture under a new address, keeping the old file', async () => {
@@ -204,27 +287,62 @@ describe('admin templates', () => {
     const after = await prisma.designTemplate.findUniqueOrThrow({ where: { id: card.id } });
     expect(after.imageFileId).not.toBe(before.imageFileId);
     expect(res.body.image).not.toBe(card.image);
-    expect(await prisma.fileObject.findUnique({ where: { id: before.imageFileId! } })).not.toBeNull();
-    await request(server()).put(`/admin/templates/${card.id}/image`).set(...as('admin')).expect(400);
-    await request(server()).put('/admin/templates/no-such-template/image').set(...as('admin'))
-      .attach('image', await picture(10, 10), 'x.png').expect(404);
+    expect(
+      await prisma.fileObject.findUnique({ where: { id: before.imageFileId! } }),
+    ).not.toBeNull();
+    await request(server())
+      .put(`/admin/templates/${card.id}/image`)
+      .set(...as('admin'))
+      .expect(400);
+    await request(server())
+      .put('/admin/templates/no-such-template/image')
+      .set(...as('admin'))
+      .attach('image', await picture(10, 10), 'x.png')
+      .expect(404);
   });
 
   it('hides a template from the gallery while a draft made from it still makes its image from the upload', async () => {
     const card = await add({ promptHint: 'A hidden test pagoda drawn in blue ink.' });
     const customer = as('customer');
-    const printed = { productId: 'printed-shirt', colourId: 'white', materialId: 'cotton', size: 'M', quantity: 1 };
-    const draft = (await request(server()).post('/design/sessions').set(...customer).send({ ...printed, templateId: card.id }).expect(201)).body;
+    const printed = {
+      productId: 'printed-shirt',
+      colourId: 'white',
+      materialId: 'cotton',
+      size: 'M',
+      quantity: 1,
+    };
+    const draft = (
+      await request(server())
+        .post('/design/sessions')
+        .set(...customer)
+        .send({ ...printed, templateId: card.id })
+        .expect(201)
+    ).body;
 
-    await request(server()).patch(`/admin/templates/${card.id}`).set(...as('admin')).send({ active: false }).expect(200);
+    await request(server())
+      .patch(`/admin/templates/${card.id}`)
+      .set(...as('admin'))
+      .send({ active: false })
+      .expect(200);
     expect(await gallery()).not.toContain(card.id);
-    const refused = await request(server()).post('/design/sessions').set(...customer).send({ ...printed, templateId: card.id });
+    const refused = await request(server())
+      .post('/design/sessions')
+      .set(...customer)
+      .send({ ...printed, templateId: card.id });
     expect([refused.status, refused.body.code]).toEqual([400, 'unknown-template']);
     // Its picture still shows, since the draft shows it.
     await request(server()).get(card.image!).expect(200);
 
-    await request(server()).post(`/design/sessions/${draft.id}/answers/submit`).set(...customer).expect(200);
-    const job = (await request(server()).post(`/design/sessions/${draft.id}/images`).set(...customer).expect(201)).body;
+    await request(server())
+      .post(`/design/sessions/${draft.id}/answers/submit`)
+      .set(...customer)
+      .expect(200);
+    const job = (
+      await request(server())
+        .post(`/design/sessions/${draft.id}/images`)
+        .set(...customer)
+        .expect(201)
+    ).body;
     let done = null;
     for (let i = 0; i < 300 && !done; i++) {
       const found = await prisma.aiJob.findUniqueOrThrow({ where: { id: job.id } });
@@ -234,7 +352,11 @@ describe('admin templates', () => {
     expect(done).toMatchObject({ status: 'DONE', referenceFileIds: [`template:${card.id}`] });
     expect(done!.prompt).toContain('A hidden test pagoda drawn in blue ink.');
 
-    await request(server()).patch(`/admin/templates/${card.id}`).set(...as('admin')).send({ active: true }).expect(200);
+    await request(server())
+      .patch(`/admin/templates/${card.id}`)
+      .set(...as('admin'))
+      .send({ active: true })
+      .expect(200);
     expect(await gallery()).toContain(card.id);
   });
 });

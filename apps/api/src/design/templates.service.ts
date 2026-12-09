@@ -12,7 +12,13 @@ import { QUESTION_SETS } from './question-sets.js';
 import { USUAL_DEFAULTS } from './template-defaults.js';
 import { toTemplateWebp } from './template-image.js';
 import { NewTemplateDto, TemplateChangesDto } from './templates-admin.dto.js';
-import { adminTemplateCard, bundledImagePath, DesignTemplate, NO_TEMPLATE, templateCard } from './templates.js';
+import {
+  adminTemplateCard,
+  bundledImagePath,
+  DesignTemplate,
+  NO_TEMPLATE,
+  templateCard,
+} from './templates.js';
 
 export interface TemplateFilter {
   shirtType?: ShirtType;
@@ -63,8 +69,15 @@ export class TemplatesService {
 
   /** A new template needs a picture; without `sortOrder` it goes last in its shirt type. */
   async create(admin: AuthUser, input: NewTemplateDto, image: Buffer | undefined) {
-    if (!image) throw new BadRequestException({ code: 'image-required', message: 'A template needs an image' });
-    const defaults = this.checkDefaults(input.shirtType, input.defaults ?? USUAL_DEFAULTS[input.shirtType]);
+    if (!image)
+      throw new BadRequestException({
+        code: 'image-required',
+        message: 'A template needs an image',
+      });
+    const defaults = this.checkDefaults(
+      input.shirtType,
+      input.defaults ?? USUAL_DEFAULTS[input.shirtType],
+    );
     const imageFileId = await this.storeImage(admin, image);
     const last = await this.prisma.designTemplate.findFirst({
       where: { shirtType: input.shirtType },
@@ -108,7 +121,10 @@ export class TemplatesService {
       ...(input.active !== undefined && { active: input.active }),
     };
     if (!Object.keys(data).length) {
-      throw new BadRequestException({ code: 'nothing-to-change', message: 'Send at least one field' });
+      throw new BadRequestException({
+        code: 'nothing-to-change',
+        message: 'Send at least one field',
+      });
     }
     const updated = await this.prisma.$transaction(async (tx) => {
       const row = await tx.designTemplate.update({ where: { id }, data });
@@ -147,7 +163,11 @@ export class TemplatesService {
     const { template: _, ...rest } = raw;
     const { answers, errors } = cleanAnswers(set, rest);
     if (errors.length || uploadedFileIds(set, answers).length) {
-      throw new BadRequestException({ code: 'invalid-defaults', message: 'Invalid template answers', errors });
+      throw new BadRequestException({
+        code: 'invalid-defaults',
+        message: 'Invalid template answers',
+        errors,
+      });
     }
     return answers;
   }

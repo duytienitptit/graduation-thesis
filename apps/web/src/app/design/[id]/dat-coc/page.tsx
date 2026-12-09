@@ -13,7 +13,6 @@ import { hasLogo, viewLabel } from '@/lib/views';
 import { useUser } from '@/lib/use-user';
 import { DEPOSIT_PERCENT } from '@shirt-design/shared';
 
-
 /** Step 4: the deposit for a locked design, on its own page. */
 export default function DepositPage() {
   const { id } = useParams<{ id: string }>();
@@ -40,7 +39,12 @@ export default function DepositPage() {
       );
   }, [id, user, router]);
 
-  if (error) return <div className="mx-auto max-w-5xl"><ErrorNote>{error}</ErrorNote></div>;
+  if (error)
+    return (
+      <div className="mx-auto max-w-5xl">
+        <ErrorNote>{error}</ErrorNote>
+      </div>
+    );
 
   if (!session || !workspace?.lockedProductId) {
     return (
@@ -55,7 +59,7 @@ export default function DepositPage() {
   }
 
   const spec = session.specSnapshot;
-  const views = workspace.views.filter(view => view.status === 'APPROVED' && view.imageUrl);
+  const views = workspace.views.filter((view) => view.status === 'APPROVED' && view.imageUrl);
   const openStep = (step: number) => router.push(`/design/${id}?buoc=${step + 1}`);
 
   return (
@@ -78,13 +82,20 @@ export default function DepositPage() {
       <div className="mt-6 grid gap-6 md:grid-cols-12 md:items-start lg:gap-8">
         {/* OrderPanel spaces itself for a page section; here the grid does it. */}
         <div className="md:col-span-7 [&>section]:mt-0">
-          <OrderPanel key={workspace.lockedProductId} lockedProductId={workspace.lockedProductId} designId={id} />
+          <OrderPanel
+            key={workspace.lockedProductId}
+            lockedProductId={workspace.lockedProductId}
+            designId={id}
+          />
         </div>
 
-        <aside aria-label="Thiết kế đã chốt" className="rounded-md border border-border bg-card p-5 md:sticky md:top-20 md:col-span-5">
+        <aside
+          aria-label="Thiết kế đã chốt"
+          className="rounded-md border border-border bg-card p-5 md:sticky md:top-20 md:col-span-5"
+        >
           <h2 className="text-base font-medium text-foreground">Thiết kế đã chốt</h2>
           <ul className="mt-3 grid grid-cols-3 gap-2">
-            {views.map(view => (
+            {views.map((view) => (
               <li key={view.id}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- expiring storage link */}
                 <img
@@ -92,7 +103,9 @@ export default function DepositPage() {
                   alt={viewLabel(view, hasLogo(session.answers))}
                   className="aspect-square w-full rounded-sm bg-surface-stone object-contain"
                 />
-                <p className="mt-1 text-xs text-muted-foreground">{viewLabel(view, hasLogo(session.answers))}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {viewLabel(view, hasLogo(session.answers))}
+                </p>
               </li>
             ))}
           </ul>
@@ -104,9 +117,13 @@ export default function DepositPage() {
             <dt className="text-muted-foreground">Chất liệu</dt>
             <dd>{spec.material.name}</dd>
             <dt className="text-muted-foreground">Size, số lượng</dt>
-            <dd className="tabular-nums">{spec.size || '—'} · {spec.quantity} áo</dd>
+            <dd className="tabular-nums">
+              {spec.size || '—'} · {spec.quantity} áo
+            </dd>
             <dt className="text-muted-foreground">Tạm tính</dt>
-            <dd><PriceLine quote={spec.quote ?? null} /></dd>
+            <dd>
+              <PriceLine quote={spec.quote ?? null} />
+            </dd>
           </dl>
         </aside>
       </div>

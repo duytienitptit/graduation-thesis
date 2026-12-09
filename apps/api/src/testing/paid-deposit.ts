@@ -10,14 +10,26 @@ import { depositBreakdown } from '@shirt-design/shared';
 export async function recordTestDeposit(app: INestApplication, lockedProductId: string) {
   if (process.env.NODE_ENV !== 'test') throw new Error('Test fixture used outside tests');
   const db = app.get(PrismaService);
-  const locked = await db.lockedProduct.findUniqueOrThrow({ where: { id: lockedProductId }, include: { session: true } });
+  const locked = await db.lockedProduct.findUniqueOrThrow({
+    where: { id: lockedProductId },
+    include: { session: true },
+  });
   const specs = locked.session.specSnapshot as unknown as SpecSnapshot;
   const snapshot = orderSnapshot(specs, await app.get(CatalogPort).getProduct(specs.product.id));
   if (!snapshot.quote || snapshot.quote.total <= 0) return;
   const amounts = depositBreakdown(snapshot.quote.total);
-  return db.depositPayment.create({ data: {
-    lockedProductId, customerId: locked.session.customerId,
-    status: 'PAID', amount: amounts.deposit, total: amounts.total, snapshot: snapshot as never,
-    partnerCode: 'JEST_ONLY', environment: 'sandbox', paidAt: new Date(), transId: String(randomInt(1, 2 ** 48)),
-  } });
+  return db.depositPayment.create({
+    data: {
+      lockedProductId,
+      customerId: locked.session.customerId,
+      status: 'PAID',
+      amount: amounts.deposit,
+      total: amounts.total,
+      snapshot: snapshot as never,
+      partnerCode: 'JEST_ONLY',
+      environment: 'sandbox',
+      paidAt: new Date(),
+      transId: String(randomInt(1, 2 ** 48)),
+    },
+  });
 }

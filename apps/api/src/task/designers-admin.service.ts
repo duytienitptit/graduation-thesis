@@ -15,9 +15,7 @@ const DESIGNER_FIELDS = {
 /** The admin's view of designers (design section 8): who can take work, and pausing them. */
 @Injectable()
 export class DesignersAdminService {
-  constructor(
-    private readonly prisma: PrismaService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async list() {
     const profiles = await this.prisma.designerProfile.findMany({
@@ -34,8 +32,8 @@ export class DesignersAdminService {
       _count: { _all: true },
     });
     const count = (designerId: string, status: string) =>
-      finished.find((row) => row.designerId === designerId && row.status === status)?._count
-        ._all ?? 0;
+      finished.find((row) => row.designerId === designerId && row.status === status)?._count._all ??
+      0;
 
     return profiles.map((profile) => ({
       ...view(profile),

@@ -10,7 +10,11 @@ import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeAdapter } from '../realtime/realtime.adapter.js';
 import { TASK_CHECKS_JOB, TaskChecksProcessor } from './task-checks-schedule.js';
-import { TaskChecksService, TASK_ALERT_EVENT, waitingForDesignerSince } from './task-checks.service.js';
+import {
+  TaskChecksService,
+  TASK_ALERT_EVENT,
+  waitingForDesignerSince,
+} from './task-checks.service.js';
 import { TASK_EVENT, TasksService } from './tasks.service.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
 
@@ -111,7 +115,12 @@ describe('task exceptions', () => {
         })
       ).id;
     const front = await prisma.productView.create({
-      data: { sessionId: session.id, type: 'FRONT', versionId: await version(), status: 'APPROVED' },
+      data: {
+        sessionId: session.id,
+        type: 'FRONT',
+        versionId: await version(),
+        status: 'APPROVED',
+      },
     });
     const back = await prisma.productView.create({
       data: { sessionId: session.id, type: 'BACK', versionId: await version(), status: 'READY' },
@@ -307,7 +316,7 @@ describe('task exceptions', () => {
       socket.disconnect();
     });
 
-    it('does not count while it is the customer\'s turn', async () => {
+    it("does not count while it is the customer's turn", async () => {
       const room = await takenTask();
       await say(room.designer, room.taskId, 'Bạn muốn màu gì?');
       now = at(MONDAY_TEN, 30 * HOUR);
@@ -315,7 +324,7 @@ describe('task exceptions', () => {
       expect((await task(room.taskId)).silenceAlertAt).toBeNull();
     });
 
-    it('counts from the customer\'s oldest unanswered message, and a reply clears the alert', async () => {
+    it("counts from the customer's oldest unanswered message, and a reply clears the alert", async () => {
       const room = await takenTask();
       await say(room.designer, room.taskId, 'Chào');
       now = at(MONDAY_TEN, HOUR);
@@ -350,7 +359,7 @@ describe('task exceptions', () => {
   });
 
   describe('the designer closes the task', () => {
-    it('needs a reason, and only the task\'s designer can do it', async () => {
+    it("needs a reason, and only the task's designer can do it", async () => {
       const room = await takenTask();
       await post(room.designer, `/tasks/${room.taskId}/close`, { reason: '   ' }).expect(400);
       await post(room.customer, `/tasks/${room.taskId}/close`, { reason: 'x' }).expect(403);
@@ -396,7 +405,9 @@ describe('task exceptions', () => {
     it('frees the designer, who can take a waiting task at once', async () => {
       const room = await takenTask();
       const waiting = await waitingTask();
-      await post(room.designer, `/tasks/${room.taskId}/close`, { reason: 'Khách im lặng' }).expect(204);
+      await post(room.designer, `/tasks/${room.taskId}/close`, { reason: 'Khách im lặng' }).expect(
+        204,
+      );
       await post(room.designer, `/tasks/${waiting.taskId}/take`).expect(200);
     });
   });
@@ -476,7 +487,9 @@ describe('task exceptions', () => {
       const created = await createFor(closedRoom, closedRoom.back.id).expect(201);
       const designer = await newUser('DESIGNER');
       expect((await tasks.claim(designer.designerId!, created.body.id)).ok).toBe(true);
-      await post(designer, `/tasks/${created.body.id}/close`, { reason: 'Khách im lặng' }).expect(204);
+      await post(designer, `/tasks/${created.body.id}/close`, { reason: 'Khách im lặng' }).expect(
+        204,
+      );
       expect((await task(created.body.id)).session.status).toBe('VIEWS');
       await post(
         closedRoom.customer,

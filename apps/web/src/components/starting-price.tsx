@@ -24,5 +24,9 @@ export function StartingPrice({ className }: { className?: string }) {
       .catch(() => undefined);
   }, []);
   if (price === null) return null;
-  return <span className={className}>Áo từ <span className="tabular-nums">{money(price)}</span></span>;
+  return (
+    <span className={className}>
+      Áo từ <span className="tabular-nums">{money(price)}</span>
+    </span>
+  );
 }

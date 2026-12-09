@@ -45,7 +45,13 @@ describe('design templates', () => {
   const server = () => app.getHttpServer();
   const startSession = (body: object) =>
     request(server()).post('/design/sessions').set('Authorization', `Bearer ${token}`).send(body);
-  const printed = { productId: 'printed-shirt', colourId: 'white', materialId: 'cotton', size: 'M', quantity: 2 };
+  const printed = {
+    productId: 'printed-shirt',
+    colourId: 'white',
+    materialId: 'cotton',
+    size: 'M',
+    quantity: 2,
+  };
 
   beforeAll(async () => {
     const path = bundledImagePath(WITH_IMAGE)!;
@@ -83,32 +89,44 @@ describe('design templates', () => {
   });
 
   it('lists the gallery to visitors from the table, filtered, without the prompt wording', async () => {
-    const all = (await request(server()).get('/design/templates').expect(200)).body as { id: string }[];
+    const all = (await request(server()).get('/design/templates').expect(200)).body as {
+      id: string;
+    }[];
     // Exactly the shown rows: a manager (or the demo seed) may have hidden some seeded templates.
-    const shown = await prisma.designTemplate.findMany({ where: { active: true }, select: { id: true } });
+    const shown = await prisma.designTemplate.findMany({
+      where: { active: true },
+      select: { id: true },
+    });
     expect(all.map((t) => t.id).sort()).toEqual(shown.map((t) => t.id).sort());
     expect(all[0]).not.toHaveProperty('promptHint');
     // The seeded card lines came over from the web's old list.
-    expect(all.find((t) => t.id === 'printed-01-capybara-chill')).toMatchObject({ detail: 'Meme hài · Minh họa giữa ngực' });
+    expect(all.find((t) => t.id === 'printed-01-capybara-chill')).toMatchObject({
+      detail: 'Meme hài · Minh họa giữa ngực',
+    });
 
-    const teams = (await request(server()).get('/design/templates?shirtType=FOOTBALL&occasion=team').expect(200))
-      .body as { id: string; shirtType: string; image: string | null }[];
+    const teams = (
+      await request(server()).get('/design/templates?shirtType=FOOTBALL&occasion=team').expect(200)
+    ).body as { id: string; shirtType: string; image: string | null }[];
     const expectedFootballIds = (
       await prisma.designTemplate.findMany({
         where: { active: true, shirtType: 'FOOTBALL', occasions: { has: 'team' } },
         orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
       })
     ).map((t) => t.id);
-    expect(teams.map(t => t.id)).toEqual(expectedFootballIds);
-    expect(teams.every(t => t.shirtType === 'FOOTBALL' && t.image === `/design/templates/${t.id}/image`)).toBe(true);
+    expect(teams.map((t) => t.id)).toEqual(expectedFootballIds);
+    expect(
+      teams.every(
+        (t) => t.shirtType === 'FOOTBALL' && t.image === `/design/templates/${t.id}/image`,
+      ),
+    ).toBe(true);
 
     await request(server()).get('/design/templates?shirtType=HAT').expect(400);
   });
 
   it('serves a template image when it exists, to another origin, and 404 otherwise', async () => {
-    const card = (await request(server()).get('/design/templates?shirtType=PRINTED').expect(200)).body.find(
-      (t: { id: string }) => t.id === WITH_IMAGE,
-    );
+    const card = (
+      await request(server()).get('/design/templates?shirtType=PRINTED').expect(200)
+    ).body.find((t: { id: string }) => t.id === WITH_IMAGE);
     expect(card.image).toBe(`/design/templates/${WITH_IMAGE}/image`);
     const res = await request(server()).get(card.image).expect(200);
     expect(res.headers['content-type']).toBe('image/webp');
@@ -119,27 +137,51 @@ describe('design templates', () => {
   });
 
   it('starts a session with the template answers filled in', async () => {
-    const res = await startSession({ ...printed, templateId: 'printed-26-cheems-bonk' }).expect(201);
-    const template = await prisma.designTemplate.findUniqueOrThrow({ where: { id: 'printed-26-cheems-bonk' } });
-    expect(res.body.answers).toEqual({ template: 'printed-26-cheems-bonk', ...(template.defaults as object) });
+    const res = await startSession({ ...printed, templateId: 'printed-26-cheems-bonk' }).expect(
+      201,
+    );
+    const template = await prisma.designTemplate.findUniqueOrThrow({
+      where: { id: 'printed-26-cheems-bonk' },
+    });
+    expect(res.body.answers).toEqual({
+      template: 'printed-26-cheems-bonk',
+      ...(template.defaults as object),
+    });
 
     const plain = await startSession(printed).expect(201);
     expect(plain.body.answers).toEqual({});
   });
 
   it('refuses an unknown template or one for another shirt type', async () => {
-    expect((await startSession({ ...printed, templateId: 'nope' }).expect(400)).body.code).toBe('unknown-template');
-    expect((await startSession({ ...printed, productId: 'football-shirt', colourId: 'red', materialId: 'mesh', templateId: WITH_IMAGE }).expect(400)).body.code).toBe(
-      'template-mismatch',
+    expect((await startSession({ ...printed, templateId: 'nope' }).expect(400)).body.code).toBe(
+      'unknown-template',
     );
+    expect(
+      (
+        await startSession({
+          ...printed,
+          productId: 'football-shirt',
+          colourId: 'red',
+          materialId: 'mesh',
+          templateId: WITH_IMAGE,
+        }).expect(400)
+      ).body.code,
+    ).toBe('template-mismatch');
   });
 
   it('sends the template picture first when making the first image', async () => {
     const session = (await startSession({ ...printed, templateId: WITH_IMAGE }).expect(201)).body;
     const auth = ['Authorization', `Bearer ${token}`] as const;
-    await request(server()).post(`/design/sessions/${session.id}/answers/submit`).set(...auth).expect(200);
-    const job = (await request(server()).post(`/design/sessions/${session.id}/images`).set(...auth).expect(201))
-      .body;
+    await request(server())
+      .post(`/design/sessions/${session.id}/answers/submit`)
+      .set(...auth)
+      .expect(200);
+    const job = (
+      await request(server())
+        .post(`/design/sessions/${session.id}/images`)
+        .set(...auth)
+        .expect(201)
+    ).body;
 
     let done = null;
     for (let i = 0; i < 300 && !done; i++) {
@@ -170,26 +212,41 @@ describe('design templates', () => {
       },
     });
     const gallery = async () =>
-      ((await request(server()).get('/design/templates?shirtType=PRINTED').expect(200)).body as { id: string }[]).map(
-        (t) => t.id,
-      );
+      (
+        (await request(server()).get('/design/templates?shirtType=PRINTED').expect(200)).body as {
+          id: string;
+        }[]
+      ).map((t) => t.id);
     expect((await gallery())[0]).toBe(id);
     const draft = (await startSession({ ...printed, templateId: id }).expect(201)).body;
 
     await prisma.designTemplate.update({ where: { id }, data: { active: false } });
     expect(await gallery()).not.toContain(id);
-    expect((await startSession({ ...printed, templateId: id }).expect(400)).body.code).toBe('unknown-template');
+    expect((await startSession({ ...printed, templateId: id }).expect(400)).body.code).toBe(
+      'unknown-template',
+    );
 
     const auth = ['Authorization', `Bearer ${token}`] as const;
     const save = (sessionId: string, answers: object) =>
-      request(server()).put(`/design/sessions/${sessionId}/answers`).set(...auth).send({ answers });
+      request(server())
+        .put(`/design/sessions/${sessionId}/answers`)
+        .set(...auth)
+        .send({ answers });
     // The draft's own template still saves; another draft cannot switch to it.
     await save(draft.id, { ...draft.answers, has_text: 'yes', text_content: 'GIỮ' }).expect(200);
     const other = (await startSession(printed).expect(201)).body;
     await save(other.id, { template: id }).expect(400);
 
-    await request(server()).post(`/design/sessions/${draft.id}/answers/submit`).set(...auth).expect(200);
-    const job = (await request(server()).post(`/design/sessions/${draft.id}/images`).set(...auth).expect(201)).body;
+    await request(server())
+      .post(`/design/sessions/${draft.id}/answers/submit`)
+      .set(...auth)
+      .expect(200);
+    const job = (
+      await request(server())
+        .post(`/design/sessions/${draft.id}/images`)
+        .set(...auth)
+        .expect(201)
+    ).body;
     const saved = await prisma.aiJob.findUniqueOrThrow({ where: { id: job.id } });
     expect(saved.prompt).toContain('A test lighthouse made of folded paper.');
   });
@@ -197,7 +254,10 @@ describe('design templates', () => {
   it('refuses a template of another shirt type or one that does not exist in the answers', async () => {
     const draft = (await startSession(printed).expect(201)).body;
     const save = (answers: object) =>
-      request(server()).put(`/design/sessions/${draft.id}/answers`).set('Authorization', `Bearer ${token}`).send({ answers });
+      request(server())
+        .put(`/design/sessions/${draft.id}/answers`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ answers });
     await save({ template: 'football-01-yellow-blue' }).expect(400);
     await save({ template: 'no-such-template' }).expect(400);
     await save({ template: 'printed-02-neko-ramen' }).expect(200);

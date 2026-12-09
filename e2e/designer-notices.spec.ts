@@ -8,7 +8,9 @@ const workspace = async (request: APIRequestContext, token: string, id: string) 
 /** A waiting task on a printed shirt, made through the API as the customer. */
 async function waitingTask(request: APIRequestContext, token: string) {
   const sessionId = await sessionWithImage(request, token);
-  await expect.poll(async () => (await workspace(request, token, sessionId)).versions.length).toBe(1);
+  await expect
+    .poll(async () => (await workspace(request, token, sessionId)).versions.length)
+    .toBe(1);
   const { versions } = await workspace(request, token, sessionId);
   const res = await request.post(`${API}/design/sessions/${sessionId}/tasks`, {
     headers: auth(token),
@@ -18,7 +20,10 @@ async function waitingTask(request: APIRequestContext, token: string) {
   return (await res.json()).id as string;
 }
 
-test('a designer on another tab hears about a new task and a customer message', async ({ browser, request }) => {
+test('a designer on another tab hears about a new task and a customer message', async ({
+  browser,
+  request,
+}) => {
   const customerToken = await tokenFor(request, CUSTOMER.email);
   const designerToken = await tokenFor(request, DESIGNER.email);
   const designer = await open(browser, DESIGNER);
@@ -41,7 +46,10 @@ test('a designer on another tab hears about a new task and a customer message', 
       }
       close() {}
     }
-    Object.defineProperty(window, 'Notification', { value: RecordedNotification, configurable: true });
+    Object.defineProperty(window, 'Notification', {
+      value: RecordedNotification,
+      configurable: true,
+    });
     Object.defineProperty(document, 'visibilityState', {
       get: () => (page.__hidden ? 'hidden' : 'visible'),
       configurable: true,
@@ -58,17 +66,24 @@ test('a designer on another tab hears about a new task and a customer message', 
     (window as unknown as { __hidden: boolean }).__hidden = true;
   });
   const taskId = await waitingTask(request, customerToken);
-  const notices = () => designer.evaluate(() => (window as unknown as { __notices: unknown[] }).__notices);
-  await expect.poll(notices).toContainEqual({ title: 'Task mới: Áo in hình', body: 'Mèo to hơn một chút' });
+  const notices = () =>
+    designer.evaluate(() => (window as unknown as { __notices: unknown[] }).__notices);
+  await expect
+    .poll(notices)
+    .toContainEqual({ title: 'Task mới: Áo in hình', body: 'Mèo to hơn một chút' });
   await expect(designer).toHaveTitle(/^\(\d+\) /);
 
   // Once taken, a customer message makes a notice too; the designer's own message does not.
-  expect((await request.post(`${API}/tasks/${taskId}/take`, { headers: auth(designerToken) })).ok()).toBe(true);
+  expect(
+    (await request.post(`${API}/tasks/${taskId}/take`, { headers: auth(designerToken) })).ok(),
+  ).toBe(true);
   const say = (token: string, text: string) =>
     request.post(`${API}/tasks/${taskId}/messages`, { headers: auth(token), data: { text } });
   expect((await say(designerToken, 'Mình nhận nhé')).ok()).toBe(true);
   expect((await say(customerToken, 'Cảm ơn bạn')).ok()).toBe(true);
-  await expect.poll(notices).toContainEqual({ title: `${CUSTOMER.name} vừa nhắn tin`, body: 'Cảm ơn bạn' });
+  await expect
+    .poll(notices)
+    .toContainEqual({ title: `${CUSTOMER.name} vừa nhắn tin`, body: 'Cảm ơn bạn' });
   expect(await notices()).not.toContainEqual(expect.objectContaining({ body: 'Mình nhận nhé' }));
 
   // Leave the designer Free for other tests.

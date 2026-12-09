@@ -2,12 +2,17 @@ import { expect, test } from '@playwright/test';
 import { open } from './helpers';
 import { createCustomer, PASSWORD } from './test-data';
 
-test('a customer changes the password from the account page and logs in again with it', async ({ browser }) => {
+test('a customer changes the password from the account page and logs in again with it', async ({
+  browser,
+}) => {
   const person = { email: `doimk-${Date.now().toString(36)}@e2e.test`, name: 'Khách Đổi Mật Khẩu' };
   await createCustomer(person.email, person.name);
   const page = await open(browser, person);
 
-  await page.getByRole('link', { name: /Khách Đổi Mật Khẩu/ }).first().click();
+  await page
+    .getByRole('link', { name: /Khách Đổi Mật Khẩu/ })
+    .first()
+    .click();
   await expect(page).toHaveURL(/\/account$/);
   await expect(page.getByText(person.email)).toBeVisible();
 

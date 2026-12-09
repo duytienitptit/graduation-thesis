@@ -65,9 +65,7 @@ export class ImageJobsService {
       }
 
       // Views run side by side; anything else is one job at a time per session.
-      const scope = request.viewId
-        ? { viewId: request.viewId }
-        : { sessionId: request.sessionId };
+      const scope = request.viewId ? { viewId: request.viewId } : { sessionId: request.sessionId };
       const active = await tx.aiJob.count({
         where: { ...scope, status: { in: ['QUEUED', 'RUNNING'] } },
       });
@@ -101,11 +99,7 @@ export class ImageJobsService {
     return job;
   }
 
-  private countToday(
-    db: Pick<PrismaService, 'aiJob'>,
-    customerId: string,
-    now: Date,
-  ) {
+  private countToday(db: Pick<PrismaService, 'aiJob'>, customerId: string, now: Date) {
     return db.aiJob.count({
       where: {
         customerId,

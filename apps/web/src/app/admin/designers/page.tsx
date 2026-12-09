@@ -23,7 +23,9 @@ function Designers() {
       />
       {action.error && <ErrorNote>{action.error}</ErrorNote>}
       <Loading error={error} data={data} />
-      {data?.length === 0 && <Empty>Chưa có designer nào. Tạo tài khoản vai trò Designer ở trang Tài khoản.</Empty>}
+      {data?.length === 0 && (
+        <Empty>Chưa có designer nào. Tạo tài khoản vai trò Designer ở trang Tài khoản.</Empty>
+      )}
       {!!data?.length && (
         <div className="table-wrap">
           <table>
@@ -45,14 +47,20 @@ function Designers() {
                     {!d.active && <Badge tone="red">Đã khóa</Badge>}
                   </td>
                   <td>
-                    <Badge tone={d.state === 'FREE' ? 'green' : d.state === 'BUSY' ? 'amber' : 'red'}>
+                    <Badge
+                      tone={d.state === 'FREE' ? 'green' : d.state === 'BUSY' ? 'amber' : 'red'}
+                    >
                       {DESIGNER_STATE_LABELS[d.state]}
                     </Badge>
                   </td>
                   <td>
                     {d.currentTasks.length
                       ? d.currentTasks.map((t) => (
-                          <Link key={t.id} href={`/admin/tasks?status=ASSIGNED`} className="block underline">
+                          <Link
+                            key={t.id}
+                            href={`/admin/tasks?status=ASSIGNED`}
+                            className="block underline"
+                          >
                             {t.requirement.slice(0, 50)}
                           </Link>
                         ))
@@ -63,11 +71,21 @@ function Designers() {
                   </td>
                   <td>
                     {d.state === 'PAUSED' ? (
-                      <Button size="sm" variant="outline" disabled={action.busy} onClick={() => void change(d.userId, 'FREE')}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={action.busy}
+                        onClick={() => void change(d.userId, 'FREE')}
+                      >
                         Cho làm lại
                       </Button>
                     ) : d.state === 'FREE' ? (
-                      <Button size="sm" variant="outline" disabled={action.busy} onClick={() => void change(d.userId, 'PAUSED')}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={action.busy}
+                        onClick={() => void change(d.userId, 'PAUSED')}
+                      >
                         Tạm dừng
                       </Button>
                     ) : null}

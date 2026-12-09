@@ -31,18 +31,26 @@ const REQUIRED = ['FRONT', 'BACK', 'CLOSE_UP'];
 function reachableSteps(session: DesignSession, workspace: Workspace | null) {
   if (!workspace) return [0];
   if (workspace.status === 'LOCKED') return [0, 1, 2, 3];
-  const required = workspace.views.filter(v => REQUIRED.includes(v.type));
-  const approved = workspace.status === 'VIEWS' && required.length === 3 && required.every(v => v.status === 'APPROVED');
-  const busy = workspace.views.some(v => v.jobStatus === 'QUEUED' || v.jobStatus === 'RUNNING' || isOpenTask(v.task));
+  const required = workspace.views.filter((v) => REQUIRED.includes(v.type));
+  const approved =
+    workspace.status === 'VIEWS' &&
+    required.length === 3 &&
+    required.every((v) => v.status === 'APPROVED');
+  const busy = workspace.views.some(
+    (v) => v.jobStatus === 'QUEUED' || v.jobStatus === 'RUNNING' || isOpenTask(v.task),
+  );
   if (!approved || busy) return [0];
   return session.specSnapshot.kitOrder?.ready ? [0, 1, 2] : [0, 1];
 }
 
 function firstStep(workspace: Workspace) {
   if (workspace.status === 'LOCKED') return 2;
-  const required = workspace.views.filter(v => REQUIRED.includes(v.type));
-  const approved = workspace.status === 'VIEWS' && required.length === 3 && required.every(v => v.status === 'APPROVED');
-  return approved && !workspace.views.some(v => isOpenTask(v.task)) ? 1 : 0;
+  const required = workspace.views.filter((v) => REQUIRED.includes(v.type));
+  const approved =
+    workspace.status === 'VIEWS' &&
+    required.length === 3 &&
+    required.every((v) => v.status === 'APPROVED');
+  return approved && !workspace.views.some((v) => isOpenTask(v.task)) ? 1 : 0;
 }
 
 /** The questions, on a design that is past them: answering again makes a new design. */
@@ -75,7 +83,9 @@ export default function DesignSessionPage() {
     getSession(id)
       .then(setSession)
       .catch((e: ApiError) =>
-        setPageError(e.status === 404 || e.status === 403 ? 'Không tìm thấy thiết kế này.' : e.message),
+        setPageError(
+          e.status === 404 || e.status === 403 ? 'Không tìm thấy thiết kế này.' : e.message,
+        ),
       );
   }, [id]);
 
@@ -96,7 +106,7 @@ export default function DesignSessionPage() {
       .then(setWorkspace)
       .catch((e: ApiError) => setPageError(e.message));
     listProducts()
-      .then(items => setProduct(items.find(p => p.id === productId)))
+      .then((items) => setProduct(items.find((p) => p.id === productId)))
       .catch(() => undefined);
   }, [id, productId, answering]);
 
@@ -143,7 +153,12 @@ export default function DesignSessionPage() {
     }
   }
 
-  if (pageError) return <div className="mx-auto max-w-5xl"><ErrorNote>{pageError}</ErrorNote></div>;
+  if (pageError)
+    return (
+      <div className="mx-auto max-w-5xl">
+        <ErrorNote>{pageError}</ErrorNote>
+      </div>
+    );
 
   if (!session || session.id !== id) {
     return (
@@ -151,7 +166,9 @@ export default function DesignSessionPage() {
         <Skeleton className="h-10 w-full" />
         <Skeleton className="h-8 w-64" />
         <div className="grid grid-cols-3 gap-3">
-          {[0, 1, 2].map(slot => <Skeleton key={slot} className="aspect-square w-full bg-surface-stone" />)}
+          {[0, 1, 2].map((slot) => (
+            <Skeleton key={slot} className="aspect-square w-full bg-surface-stone" />
+          ))}
         </div>
       </div>
     );
@@ -172,15 +189,24 @@ export default function DesignSessionPage() {
         key={session.id}
         session={session}
         onReady={answered}
-        notice={!answering && (
-          <p role="status" className="mt-4 rounded-md bg-surface-subtle px-3 py-2 text-sm leading-relaxed">
-            Đây là câu trả lời của thiết kế này. Sửa rồi bấm tạo mẫu sẽ thành một thiết kế mới; thiết kế cũ
-            và ảnh của nó vẫn giữ trong &quot;Thiết kế của tôi&quot;.{' '}
-            <button type="button" className="font-medium underline underline-offset-2" onClick={() => go(0)}>
-              Quay lại thiết kế
-            </button>
-          </p>
-        )}
+        notice={
+          !answering && (
+            <p
+              role="status"
+              className="mt-4 rounded-md bg-surface-subtle px-3 py-2 text-sm leading-relaxed"
+            >
+              Đây là câu trả lời của thiết kế này. Sửa rồi bấm tạo mẫu sẽ thành một thiết kế mới;
+              thiết kế cũ và ảnh của nó vẫn giữ trong &quot;Thiết kế của tôi&quot;.{' '}
+              <button
+                type="button"
+                className="font-medium underline underline-offset-2"
+                onClick={() => go(0)}
+              >
+                Quay lại thiết kế
+              </button>
+            </p>
+          )
+        }
       />
     );
   }
@@ -197,18 +223,24 @@ export default function DesignSessionPage() {
   const spec = session.specSnapshot;
   const answers = session.answers;
   const locked = workspace.status === 'LOCKED';
-  const logoPosition = LOGO_POSITIONS.find(p => p.value === answers.logo_position)?.label;
+  const logoPosition = LOGO_POSITIONS.find((p) => p.value === answers.logo_position)?.label;
 
   return (
     <div className="mx-auto max-w-5xl pb-20">
       <StepBar current={current} reachable={reachable} onSelect={go} />
       <header className="flex flex-col gap-3 border-b border-border pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">{spec.product.name}</h1>
+          <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
+            {spec.product.name}
+          </h1>
           <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground tabular-nums">
             <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
               {!spec.colourFromDesign && (
-                <span aria-hidden="true" className="size-3.5 rounded-full border border-black/15" style={{ background: spec.colour.hex }} />
+                <span
+                  aria-hidden="true"
+                  className="size-3.5 rounded-full border border-black/15"
+                  style={{ background: spec.colour.hex }}
+                />
               )}
               {spec.colourFromDesign ? 'Màu theo thiết kế' : spec.colour.name}
             </span>
@@ -223,7 +255,10 @@ export default function DesignSessionPage() {
             {spec.quote && spec.quantity > 0 && (
               <>
                 <span aria-hidden="true">·</span>
-                <span>Dự kiến <strong className="font-medium text-foreground">{money(spec.quote.total)}</strong></span>
+                <span>
+                  Dự kiến{' '}
+                  <strong className="font-medium text-foreground">{money(spec.quote.total)}</strong>
+                </span>
               </>
             )}
           </p>
@@ -255,14 +290,21 @@ export default function DesignSessionPage() {
         {current === 1 && locked && (
           <LockedOrderList session={session} onBack={() => go(0)} onNext={() => go(2)} />
         )}
-        {current === 1 && !locked && (product ? (
-          <OrderListStep
-            session={session}
-            product={product}
-            onBack={() => go(0)}
-            onSaved={(next) => { setSession({ ...session, specSnapshot: next }); go(2); }}
-          />
-        ) : <p className="text-sm text-muted-foreground">Đang tải…</p>)}
+        {current === 1 &&
+          !locked &&
+          (product ? (
+            <OrderListStep
+              session={session}
+              product={product}
+              onBack={() => go(0)}
+              onSaved={(next) => {
+                setSession({ ...session, specSnapshot: next });
+                go(2);
+              }}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">Đang tải…</p>
+          ))}
         {current === 2 && workspace && (
           <ReviewStep
             session={session}

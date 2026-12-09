@@ -36,7 +36,9 @@ describe('tasks', () => {
 
   async function newCustomer() {
     const email = `${crypto.randomUUID()}@tasks.test`;
-    const user = await prisma.user.create({ data: { passwordHash: NO_PASSWORD, email, name: 'Khách', role: 'CUSTOMER' } });
+    const user = await prisma.user.create({
+      data: { passwordHash: NO_PASSWORD, email, name: 'Khách', role: 'CUSTOMER' },
+    });
     userIds.push(user.id);
     return { id: user.id, token: await login(email) };
   }
@@ -44,7 +46,13 @@ describe('tasks', () => {
   async function newDesigner(state: 'FREE' | 'BUSY' | 'PAUSED' = 'FREE') {
     const email = `${crypto.randomUUID()}@tasks.test`;
     const user = await prisma.user.create({
-      data: { passwordHash: NO_PASSWORD, email, name: 'Designer', role: 'DESIGNER', designer: { create: { state } } },
+      data: {
+        passwordHash: NO_PASSWORD,
+        email,
+        name: 'Designer',
+        role: 'DESIGNER',
+        designer: { create: { state } },
+      },
       include: { designer: true },
     });
     userIds.push(user.id);
@@ -52,7 +60,10 @@ describe('tasks', () => {
   }
 
   /** A session with one AI image, built directly so these tests stay on tasks. */
-  async function sessionWithImage(owner: { id: string }, status: 'ANSWERED' | 'VIEWS' = 'ANSWERED') {
+  async function sessionWithImage(
+    owner: { id: string },
+    status: 'ANSWERED' | 'VIEWS' = 'ANSWERED',
+  ) {
     const session = await prisma.designSession.create({
       data: { customerId: owner.id, specSnapshot: {}, status },
     });
@@ -214,7 +225,10 @@ describe('tasks', () => {
   describe('telling designers', () => {
     it('tells every designer live that the waiting list changed', async () => {
       const designer = await newDesigner();
-      const socket = io(url, { auth: { token: await login(designer.email) }, transports: ['websocket'] });
+      const socket = io(url, {
+        auth: { token: await login(designer.email) },
+        transports: ['websocket'],
+      });
       try {
         await new Promise<void>((resolve) => socket.once('connect', () => resolve()));
         const event = new Promise((resolve) => socket.once(TASK_QUEUE_EVENT, resolve));
@@ -262,21 +276,24 @@ describe('tasks', () => {
       expect(await tasks.claim(paused.id, task.id)).toEqual({ ok: false, reason: 'designer-busy' });
     });
 
-    it.each([1, 2, 3, 4, 5])('lets exactly one of 10 win a race on PostgreSQL (round %i)', async () => {
-      const designers = await Promise.all(Array.from({ length: 10 }, () => newDesigner()));
-      const { task } = await newTask();
+    it.each([1, 2, 3, 4, 5])(
+      'lets exactly one of 10 win a race on PostgreSQL (round %i)',
+      async () => {
+        const designers = await Promise.all(Array.from({ length: 10 }, () => newDesigner()));
+        const { task } = await newTask();
 
-      const results = await Promise.all(designers.map((d) => tasks.claim(d.id, task.id)));
+        const results = await Promise.all(designers.map((d) => tasks.claim(d.id, task.id)));
 
-      const winners = results.filter((result) => result.ok);
-      expect(winners).toHaveLength(1);
-      const busy = await prisma.designerProfile.count({
-        where: { id: { in: designers.map((d) => d.id) }, state: 'BUSY' },
-      });
-      expect(busy).toBe(1);
-      const stored = await prisma.task.findUniqueOrThrow({ where: { id: task.id } });
-      expect(stored.status).toBe('ASSIGNED');
-    });
+        const winners = results.filter((result) => result.ok);
+        expect(winners).toHaveLength(1);
+        const busy = await prisma.designerProfile.count({
+          where: { id: { in: designers.map((d) => d.id) }, state: 'BUSY' },
+        });
+        expect(busy).toBe(1);
+        const stored = await prisma.task.findUniqueOrThrow({ where: { id: task.id } });
+        expect(stored.status).toBe('ASSIGNED');
+      },
+    );
 
     it('never gives one designer two tasks, even pressing both at once', async () => {
       const designer = await newDesigner();
@@ -323,7 +340,10 @@ describe('tasks', () => {
         .post(`/tasks/${task.id}/take`)
         .set(...bearer(customer.token))
         .expect(403);
-      await request(server()).post(`/tasks/${task.id}/take`).set(...bearer(token)).expect(200);
+      await request(server())
+        .post(`/tasks/${task.id}/take`)
+        .set(...bearer(token))
+        .expect(200);
       const again = await request(server())
         .post(`/tasks/${task.id}/take`)
         .set(...bearer(token))

@@ -11,6 +11,8 @@ export function useOrderEvents(reload: () => void, enabled = true, event = 'orde
     const socket = io(apiUrl, { withCredentials: true });
     socket.on(event, reload);
     socket.on('connect', reload);
-    return () => { socket.disconnect(); };
+    return () => {
+      socket.disconnect();
+    };
   }, [reload, enabled, event]);
 }

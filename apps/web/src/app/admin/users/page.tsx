@@ -7,7 +7,13 @@ import { ErrorNote } from '@/components/error-note';
 import { RoleGate } from '@/components/role-gate';
 import { Button } from '@/components/ui/button';
 import { PasswordInput } from '@/components/ui/password-input';
-import { AdminUser, createUser, DESIGNER_STATE_LABELS, listUsers, updateUser } from '@/lib/admin-api';
+import {
+  AdminUser,
+  createUser,
+  DESIGNER_STATE_LABELS,
+  listUsers,
+  updateUser,
+} from '@/lib/admin-api';
 import { Role, ROLE_LABELS } from '@/lib/api';
 
 const ROLES = Object.keys(ROLE_LABELS) as Role[];
@@ -19,7 +25,10 @@ function Users() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageTitle title="Tài khoản" text="Khách, designer, quản trị và xưởng. Lưu thay đổi sẽ đăng xuất tài khoản đó.">
+      <PageTitle
+        title="Tài khoản"
+        text="Khách, designer, quản trị và xưởng. Lưu thay đổi sẽ đăng xuất tài khoản đó."
+      >
         <Button onClick={() => setEditing(null)}>Thêm tài khoản</Button>
       </PageTitle>
       <Loading error={error} data={data} />
@@ -50,7 +59,13 @@ function Users() {
                       </small>
                     )}
                   </td>
-                  <td>{u.active ? <Badge tone="green">Hoạt động</Badge> : <Badge tone="red">Đã khóa</Badge>}</td>
+                  <td>
+                    {u.active ? (
+                      <Badge tone="green">Hoạt động</Badge>
+                    ) : (
+                      <Badge tone="red">Đã khóa</Badge>
+                    )}
+                  </td>
                   <td>{time(u.createdAt)}</td>
                   <td>
                     <Button size="sm" variant="outline" onClick={() => setEditing(u)}>
@@ -78,7 +93,15 @@ function Users() {
   );
 }
 
-function UserForm({ user, close, done }: { user: AdminUser | null; close: () => void; done: () => void }) {
+function UserForm({
+  user,
+  close,
+  done,
+}: {
+  user: AdminUser | null;
+  close: () => void;
+  done: () => void;
+}) {
   const [name, setName] = useState(user?.name ?? '');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -101,13 +124,24 @@ function UserForm({ user, close, done }: { user: AdminUser | null; close: () => 
       <form onSubmit={submit} className="grid gap-4">
         <label className="grid gap-1.5">
           <span className="font-semibold">Họ tên</span>
-          <input required minLength={2} maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            required
+            minLength={2}
+            maxLength={100}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </label>
         {!user && (
           <>
             <label className="grid gap-1.5">
               <span className="font-semibold">Email</span>
-              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </label>
             <div className="grid gap-1.5">
               <label htmlFor="new-user-password" className="font-semibold">
@@ -137,7 +171,12 @@ function UserForm({ user, close, done }: { user: AdminUser | null; close: () => 
         </label>
         {user && (
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" className="!w-auto" checked={active} onChange={(e) => setActive(e.target.checked)} />
+            <input
+              type="checkbox"
+              className="!w-auto"
+              checked={active}
+              onChange={(e) => setActive(e.target.checked)}
+            />
             Cho phép hoạt động
           </label>
         )}

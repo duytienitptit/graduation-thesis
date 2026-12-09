@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-test('the gallery finds templates by name without marks and by occasion, and keeps the filters', async ({ page }) => {
+test('the gallery finds templates by name without marks and by occasion, and keeps the filters', async ({
+  page,
+}) => {
   await page.goto('/gallery');
   const search = page.getByRole('searchbox', { name: 'Tìm mẫu theo tên' });
   const ramen = page.getByRole('link', { name: /Mèo đen ăn mì Ramen/ });
@@ -32,7 +34,13 @@ test('the gallery finds templates by name without marks and by occasion, and kee
   await page.goBack();
   await expect(page).toHaveURL(/\/gallery\?loai=PRINTED&tim=ramen&dip=friends$/);
   await expect(page.getByRole('searchbox', { name: 'Tìm mẫu theo tên' })).toHaveValue('ramen');
-  await expect(occasions.getByRole('button', { name: 'Bạn bè' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('tab', { name: /^Áo in hình/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(occasions.getByRole('button', { name: 'Bạn bè' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByRole('tab', { name: /^Áo in hình/ })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
   await expect(page.getByRole('link', { name: /Mèo đen ăn mì Ramen/ })).toBeVisible();
 });

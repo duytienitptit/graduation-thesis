@@ -24,7 +24,10 @@ const COMPLETE_FOOTBALL = {
 
 describe('cleanAnswers', () => {
   it('keeps valid answers and trims text', () => {
-    const { answers, errors } = cleanAnswers(FOOTBALL, { team_name: '  FC Sài Gòn ', collar: 'polo' });
+    const { answers, errors } = cleanAnswers(FOOTBALL, {
+      team_name: '  FC Sài Gòn ',
+      collar: 'polo',
+    });
     expect(errors).toEqual([]);
     expect(answers).toEqual({ team_name: 'FC Sài Gòn', collar: 'polo' });
   });
@@ -63,7 +66,8 @@ describe('cleanAnswers', () => {
 describe('the shopping-style questions', () => {
   it('takes up to 3 known accent colours, each once', () => {
     expect(cleanAnswers(FOOTBALL, { accent_colours: ['red', 'navy'] }).errors).toEqual([]);
-    const errorFor = (picks: unknown) => cleanAnswers(FOOTBALL, { accent_colours: picks }).errors[0]?.code;
+    const errorFor = (picks: unknown) =>
+      cleanAnswers(FOOTBALL, { accent_colours: picks }).errors[0]?.code;
     expect(errorFor(['red', 'gold'])).toBe('invalid');
     expect(errorFor(['red', 'red'])).toBe('invalid');
     expect(errorFor('red')).toBe('invalid');
@@ -72,21 +76,28 @@ describe('the shopping-style questions', () => {
 
   // Whether the template exists and fits the shirt is checked against the database (templates.spec).
   it('takes a template id in the right form, or none', () => {
-    expect(cleanAnswers(QUESTION_SETS.PRINTED, { template: 'printed-01-capybara-chill' }).errors).toEqual([]);
+    expect(
+      cleanAnswers(QUESTION_SETS.PRINTED, { template: 'printed-01-capybara-chill' }).errors,
+    ).toEqual([]);
     expect(cleanAnswers(FOOTBALL, { template: 'none' }).errors).toEqual([]);
     expect(cleanAnswers(FOOTBALL, { template: '../secret' }).errors[0]?.code).toBe('invalid');
     expect(cleanAnswers(FOOTBALL, { template: 7 }).errors[0]?.code).toBe('invalid');
   });
 
   it('drops the retired colour questions of old drafts without an error', () => {
-    const { answers, errors } = cleanAnswers(FOOTBALL, { colours_include: 'đỏ', team_name: 'FC A' });
+    const { answers, errors } = cleanAnswers(FOOTBALL, {
+      colours_include: 'đỏ',
+      team_name: 'FC A',
+    });
     expect(errors).toEqual([]);
     expect(answers).toEqual({ team_name: 'FC A' });
   });
 
   it('asks occasion, style and theme only when starting from scratch', () => {
     const printed = QUESTION_SETS.PRINTED;
-    const fromTemplate = missingRequired(printed, { template: 'printed-01-capybara-chill' }).map((e) => e.questionId);
+    const fromTemplate = missingRequired(printed, { template: 'printed-01-capybara-chill' }).map(
+      (e) => e.questionId,
+    );
     expect(fromTemplate).not.toEqual(expect.arrayContaining(['occasion']));
     expect(fromTemplate).not.toContain('theme');
     const fromScratch = missingRequired(printed, { template: 'none' }).map((e) => e.questionId);
@@ -97,19 +108,24 @@ describe('the shopping-style questions', () => {
     const printed = QUESTION_SETS.PRINTED;
     const base = { template: 'none', theme: 'animals' };
     expect(missingRequired(printed, base).map((e) => e.questionId)).not.toContain('main_image');
-    expect(missingRequired(printed, { ...base, theme: 'other' }).map((e) => e.questionId)).toContain(
-      'main_image',
-    );
+    expect(
+      missingRequired(printed, { ...base, theme: 'other' }).map((e) => e.questionId),
+    ).toContain('main_image');
   });
 
   it.each(TEMPLATES.map((t) => [t.id, t] as const))(
     'accepts the defaults of template %s as valid answers',
     (_, template) => {
       const set = QUESTION_SETS[template.shirtType];
-      const { answers, errors } = cleanAnswers(set, { template: template.id, ...template.defaults });
+      const { answers, errors } = cleanAnswers(set, {
+        template: template.id,
+        ...template.defaults,
+      });
       expect(errors).toEqual([]);
       // Defaults survive the visibility rules, so the page shows what the template chose.
-      expect(Object.keys(answers).sort()).toEqual(Object.keys({ template: 1, ...template.defaults }).sort());
+      expect(Object.keys(answers).sort()).toEqual(
+        Object.keys({ template: 1, ...template.defaults }).sort(),
+      );
     },
   );
 });
@@ -270,10 +286,7 @@ describe('answer routes', () => {
   it('lets only the owning customer save', async () => {
     const id = await newSession();
     await save(id, {}, manager).expect(403);
-    await request(server())
-      .put(`/design/sessions/${id}/answers`)
-      .send({ answers: {} })
-      .expect(401);
+    await request(server()).put(`/design/sessions/${id}/answers`).send({ answers: {} }).expect(401);
   });
 
   it('refuses a body with no answers object', async () => {

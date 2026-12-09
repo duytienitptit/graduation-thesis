@@ -22,7 +22,14 @@ export interface OrderSnapshot {
   quote: Quote | null;
   members?: NonNullable<SpecSnapshot['kitOrder']>['members'];
   priceSource: PriceSource;
-  coupon?: { id:string; code:string; kind:'PERCENT'|'FIXED'; value:number; subtotal:number; discountAmount:number };
+  coupon?: {
+    id: string;
+    code: string;
+    kind: 'PERCENT' | 'FIXED';
+    value: number;
+    subtotal: number;
+    discountAmount: number;
+  };
 }
 
 /** The locked product's specs, priced when ordered (stage C of the overview). */
@@ -37,7 +44,12 @@ export function orderSnapshot(specs: SpecSnapshot, product: Product | null): Ord
     ...(specs.kitOrder ? { members: specs.kitOrder.members } : {}),
   };
   try {
-    if (specs.kitOrder?.ready) return { ...base, quote: rosterQuote(product, specs, specs.kitOrder.members), priceSource: 'CATALOG' };
+    if (specs.kitOrder?.ready)
+      return {
+        ...base,
+        quote: rosterQuote(product, specs, specs.kitOrder.members),
+        priceSource: 'CATALOG',
+      };
     const chosen = chooseOptions(product, {
       productId: specs.product.id,
       colourId: specs.colour.id,

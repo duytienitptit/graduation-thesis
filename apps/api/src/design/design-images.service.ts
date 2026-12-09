@@ -11,7 +11,12 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TasksService } from '../task/tasks.service.js';
 import { Answers } from './answers.js';
 import { DesignSessionService, SpecSnapshot } from './design-session.service.js';
-import { buildEditPrompt, buildFirstImagePrompt, buildRedrawTextPrompt, printedTexts } from './prompt-builder.js';
+import {
+  buildEditPrompt,
+  buildFirstImagePrompt,
+  buildRedrawTextPrompt,
+  printedTexts,
+} from './prompt-builder.js';
 import { TemplatesService } from './templates.service.js';
 
 /** Shown in the version list under an image made by "Vẽ lại chữ". */
@@ -37,7 +42,9 @@ export class DesignImagesService {
     if (versions) throw new ConflictException('This session already has an image');
 
     const answers = session.answers as unknown as Answers;
-    const template = await this.templates.find(typeof answers.template === 'string' ? answers.template : null);
+    const template = await this.templates.find(
+      typeof answers.template === 'string' ? answers.template : null,
+    );
     const built = buildFirstImagePrompt(session.specSnapshot as unknown as SpecSnapshot, answers, {
       template,
       templateImage: !!template && this.templates.hasImage(template),
@@ -53,7 +60,9 @@ export class DesignImagesService {
   async edit(customer: AuthUser, sessionId: string, versionId: string, request: string) {
     const editRequest = request.trim();
     if (!editRequest) throw new BadRequestException('Edit request is empty');
-    return this.enqueueEdit(customer, sessionId, versionId, editRequest, () => buildEditPrompt(editRequest));
+    return this.enqueueEdit(customer, sessionId, versionId, editRequest, () =>
+      buildEditPrompt(editRequest),
+    );
   }
 
   /** "Vẽ lại chữ": an AI edit that redraws the answers' front texts, letter by letter. 1 credit. */
@@ -83,7 +92,10 @@ export class DesignImagesService {
 
     const answers = session.answers as unknown as Answers;
     const built = prompt(answers);
-    const { referenceFileIds } = buildFirstImagePrompt(session.specSnapshot as unknown as SpecSnapshot, answers);
+    const { referenceFileIds } = buildFirstImagePrompt(
+      session.specSnapshot as unknown as SpecSnapshot,
+      answers,
+    );
     return this.jobs.enqueue({
       sessionId,
       customerId: customer.id,
@@ -126,7 +138,9 @@ export class DesignImagesService {
 
     return {
       status: session.status,
-      kitSpecs: (session.specSnapshot as unknown as SpecSnapshot).kitOrder ? session.specSnapshot : null,
+      kitSpecs: (session.specSnapshot as unknown as SpecSnapshot).kitOrder
+        ? session.specSnapshot
+        : null,
       lockedProductId: locked?.id ?? null,
       // The texts the AI prints from the answers. The screen warns that the AI can get
       // letters or accents wrong, and offers "Vẽ lại chữ" when the front has any.
@@ -143,8 +157,12 @@ export class DesignImagesService {
         })),
       ),
       latestJob: latestJob && {
-        id: latestJob.id, kind: latestJob.kind, status: latestJob.status,
-        connectionFailed: latestJob.status === 'FAILED' && !!latestJob.error?.startsWith('Image API could not be reached'),
+        id: latestJob.id,
+        kind: latestJob.kind,
+        status: latestJob.status,
+        connectionFailed:
+          latestJob.status === 'FAILED' &&
+          !!latestJob.error?.startsWith('Image API could not be reached'),
       },
       usage,
       views: await Promise.all(
@@ -158,9 +176,7 @@ export class DesignImagesService {
           source: view.version?.source ?? null,
           jobStatus: view.aiJobs[0]?.status ?? null,
           task: viewTasks[view.id] ?? null,
-          imageUrl: view.version
-            ? (await this.files.getLink(view.version.fileId)).url
-            : null,
+          imageUrl: view.version ? (await this.files.getLink(view.version.fileId)).url : null,
         })),
       ),
     };

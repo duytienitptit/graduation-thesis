@@ -21,7 +21,6 @@ import { AuthUser } from './auth.port.js';
 import { SessionAuthService } from './session-auth.service.js';
 import { clearSessionCookie, sessionToken, setSessionCookie } from './session-token.js';
 
-
 class LoginDto {
   @Transform(emailCase)
   @IsEmail()

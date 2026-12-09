@@ -105,7 +105,8 @@ export function cleanAnswers(set: QuestionSet, raw: Record<string, unknown>) {
 
 const isRequired = (question: Question, answers: Answers) =>
   question.required ||
-  (!!question.requiredWhen && answers[question.requiredWhen.questionId] === question.requiredWhen.equals);
+  (!!question.requiredWhen &&
+    answers[question.requiredWhen.questionId] === question.requiredWhen.equals);
 
 export function missingRequired(set: QuestionSet, answers: Answers): AnswerError[] {
   return questionsOf(set)

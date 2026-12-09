@@ -4,11 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { DAILY_IMAGE_LIMIT } from '../ai/image-jobs.service.js';
 import { FakeImageProvider } from '../ai/fake-image.provider.js';
-import {
-  ImageProvider,
-  ImageProviderError,
-  ImageRequest,
-} from '../ai/image-provider.js';
+import { ImageProvider, ImageProviderError, ImageRequest } from '../ai/image-provider.js';
 import { AppModule } from '../app.module.js';
 import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -39,7 +35,9 @@ describe('choosing the main image', () => {
 
   async function newCustomer() {
     const email = `${crypto.randomUUID()}@views.test`;
-    const user = await prisma.user.create({ data: { passwordHash: NO_PASSWORD, email, name: 'Test', role: 'CUSTOMER' } });
+    const user = await prisma.user.create({
+      data: { passwordHash: NO_PASSWORD, email, name: 'Test', role: 'CUSTOMER' },
+    });
     userIds.push(user.id);
     return { id: user.id, token: (await loginAs(app, email)).token };
   }
@@ -344,7 +342,10 @@ describe('choosing the main image', () => {
 
   describe('approving and locking', () => {
     const post = (path: string, owner: { token: string }, body?: object) =>
-      request(server()).post(path).set(...bearer(owner.token)).send(body);
+      request(server())
+        .post(path)
+        .set(...bearer(owner.token))
+        .send(body);
 
     /** A session with all views generated, for a customer of its own. */
     async function readyViews() {
@@ -377,12 +378,19 @@ describe('choosing the main image', () => {
       expect(usage.used).toBe(4);
     });
 
-    it('with a note, edits that view\'s own image as asked', async () => {
+    it("with a note, edits that view's own image as asked", async () => {
       const { owner, id, back } = await readyViews();
       provider.calls = [];
-      const res = await regenerate(id, back.id, owner, { note: '  Bỏ dòng chữ ở lưng  ' }).expect(201);
+      const res = await regenerate(id, back.id, owner, { note: '  Bỏ dòng chữ ở lưng  ' }).expect(
+        201,
+      );
       const job = await finished(res.body.id);
-      expect(job).toMatchObject({ kind: 'VIEW', viewId: back.id, parentVersionId: back.versionId, editRequest: 'Bỏ dòng chữ ở lưng' });
+      expect(job).toMatchObject({
+        kind: 'VIEW',
+        viewId: back.id,
+        parentVersionId: back.versionId,
+        editRequest: 'Bỏ dòng chữ ở lưng',
+      });
       expect(job.prompt).toContain('[Bỏ dòng chữ ở lưng]');
       expect(provider.calls.at(-1)!.images).toHaveLength(1);
 
@@ -434,7 +442,9 @@ describe('choosing the main image', () => {
 
     it('leaves an unapproved extra view (from older drafts) out of the locked product', async () => {
       const { owner, id, back, closeUp } = await readyViews();
-      await prisma.productView.create({ data: { sessionId: id, type: 'EXTRA', position: 1, description: 'cận tay' } });
+      await prisma.productView.create({
+        data: { sessionId: id, type: 'EXTRA', position: 1, description: 'cận tay' },
+      });
       await approve(id, back.id, owner).expect(200);
       await approve(id, closeUp.id, owner).expect(200);
 

@@ -35,7 +35,11 @@ describe('figures for admins', () => {
       include: { designer: true },
     });
     userIds.push(created.id);
-    return { id: created.id, designerId: created.designer?.id ?? '', token: (await loginAs(app, email)).token };
+    return {
+      id: created.id,
+      designerId: created.designer?.id ?? '',
+      token: (await loginAs(app, email)).token,
+    };
   }
 
   async function session() {
@@ -115,7 +119,13 @@ describe('figures for admins', () => {
       data: [
         { createdAt: vn('2020-01-11T00:30:00'), status: 'DONE' as const, costUsd: 0.067 },
         { createdAt: vn('2020-01-11T09:00:00'), status: 'FAILED' as const, costUsd: null },
-      ].map((job) => ({ ...job, sessionId, customerId: customer.id, kind: 'CREATE' as const, prompt: 'x' })),
+      ].map((job) => ({
+        ...job,
+        sessionId,
+        customerId: customer.id,
+        kind: 'CREATE' as const,
+        prompt: 'x',
+      })),
     });
     const locked = await prisma.lockedProduct.create({ data: { sessionId } });
     const order = await prisma.order.create({
@@ -129,7 +139,13 @@ describe('figures for admins', () => {
       },
     });
     await prisma.orderEvent.create({
-      data: { orderId: order.id, actorId: admin.id, action: 'CONFIRM', note: 'Chốt', createdAt: vn('2020-01-12T15:00:00') },
+      data: {
+        orderId: order.id,
+        actorId: admin.id,
+        action: 'CONFIRM',
+        note: 'Chốt',
+        createdAt: vn('2020-01-12T15:00:00'),
+      },
     });
   });
 
@@ -152,7 +168,9 @@ describe('figures for admins', () => {
   it('counts each designer’s work and averages in the range', async () => {
     const res = await get('/admin/stats/designers?from=2020-01-10&to=2020-01-12').expect(200);
     expect(res.body.from).toBe('2020-01-10');
-    expect(res.body.designers.find((row: { userId: string }) => row.userId === designer.id)).toEqual({
+    expect(
+      res.body.designers.find((row: { userId: string }) => row.userId === designer.id),
+    ).toEqual({
       userId: designer.id,
       name: 'Người thống kê DESIGNER',
       state: 'FREE',
@@ -165,7 +183,9 @@ describe('figures for admins', () => {
     });
 
     const before = await get('/admin/stats/designers?from=2020-01-01&to=2020-01-09').expect(200);
-    expect(before.body.designers.find((row: { userId: string }) => row.userId === designer.id)).toMatchObject({
+    expect(
+      before.body.designers.find((row: { userId: string }) => row.userId === designer.id),
+    ).toMatchObject({
       taken: 0,
       done: 0,
       avgTakeMinutes: null,
@@ -205,10 +225,12 @@ describe('figures for admins', () => {
     expect(res.body.days).toHaveLength(30);
     expect(res.body.to).toBe(res.body.days.at(-1).day);
 
-    expect((await get('/admin/stats/daily?from=2020-01-13&to=2020-01-10').expect(400)).body.code).toBe('bad-range');
-    expect((await get('/admin/stats/daily?from=2019-01-01&to=2020-06-01').expect(400)).body.code).toBe(
-      'range-too-long',
-    );
+    expect(
+      (await get('/admin/stats/daily?from=2020-01-13&to=2020-01-10').expect(400)).body.code,
+    ).toBe('bad-range');
+    expect(
+      (await get('/admin/stats/daily?from=2019-01-01&to=2020-06-01').expect(400)).body.code,
+    ).toBe('range-too-long');
     await get('/admin/stats/daily?from=10/01/2020').expect(400);
     await get('/admin/stats/designers', customer.token).expect(403);
   });

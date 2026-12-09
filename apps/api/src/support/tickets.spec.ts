@@ -31,8 +31,14 @@ describe('support tickets', () => {
     return { id: user.id, token: (await loginAs(app, email)).token };
   }
 
-  const write = (who: Person, body: object = { subject: 'Áo bị lỗi in', body: 'Chữ ở lưng bị nhòe.' }) =>
-    request(server()).post('/tickets').set(...as(who)).send(body);
+  const write = (
+    who: Person,
+    body: object = { subject: 'Áo bị lỗi in', body: 'Chữ ở lưng bị nhòe.' },
+  ) =>
+    request(server())
+      .post('/tickets')
+      .set(...as(who))
+      .send(body);
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -73,11 +79,21 @@ describe('support tickets', () => {
     const mine = (await write(customer).expect(201)).body;
     const theirs = (await write(designer).expect(201)).body;
 
-    const own = (await request(server()).get('/tickets').set(...as(customer)).expect(200)).body;
+    const own = (
+      await request(server())
+        .get('/tickets')
+        .set(...as(customer))
+        .expect(200)
+    ).body;
     expect(own.map((t: { id: string }) => t.id)).toContain(mine.id);
     expect(own.map((t: { id: string }) => t.id)).not.toContain(theirs.id);
 
-    const all = (await request(server()).get('/tickets').set(...as(admin)).expect(200)).body;
+    const all = (
+      await request(server())
+        .get('/tickets')
+        .set(...as(admin))
+        .expect(200)
+    ).body;
     expect(all.find((t: { id: string }) => t.id === theirs.id).user).toMatchObject({
       id: designer.id,
       role: 'DESIGNER',
@@ -89,7 +105,11 @@ describe('support tickets', () => {
     const toUser = jest.spyOn(app.get(RealtimeGateway), 'emitToUser');
     const answer = { status: 'RESOLVED', response: 'Xưởng sẽ in lại áo cho bạn.' };
 
-    await request(server()).patch(`/tickets/${ticket.id}`).set(...as(customer)).send(answer).expect(403);
+    await request(server())
+      .patch(`/tickets/${ticket.id}`)
+      .set(...as(customer))
+      .send(answer)
+      .expect(403);
     const res = await request(server())
       .patch(`/tickets/${ticket.id}`)
       .set(...as(admin))

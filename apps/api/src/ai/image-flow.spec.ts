@@ -11,12 +11,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeAdapter } from '../realtime/realtime.adapter.js';
 import { FakeImageProvider } from './fake-image.provider.js';
 import { DAILY_IMAGE_LIMIT, ImageJobsService } from './image-jobs.service.js';
-import {
-  ImageProvider,
-  ImageProviderError,
-  ImageRequest,
-  ImageResult,
-} from './image-provider.js';
+import { ImageProvider, ImageProviderError, ImageRequest, ImageResult } from './image-provider.js';
 import { IMAGE_JOB_EVENT } from './image.processor.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
 
@@ -106,7 +101,9 @@ describe('AI image flow', () => {
   }
 
   const create = (sessionId: string, owner = customer) =>
-    request(server()).post(`/design/sessions/${sessionId}/images`).set(...bearer(owner.token));
+    request(server())
+      .post(`/design/sessions/${sessionId}/images`)
+      .set(...bearer(owner.token));
 
   const edit = (sessionId: string, body: object, owner = customer) =>
     request(server())
@@ -349,9 +346,7 @@ describe('AI image flow', () => {
 
     it('cannot be passed by parallel requests', async () => {
       const owner = await newCustomer();
-      const sessions = await Promise.all(
-        Array.from({ length: 4 }, () => answeredSession(owner)),
-      );
+      const sessions = await Promise.all(Array.from({ length: 4 }, () => answeredSession(owner)));
       await useUp(owner, sessions[0], DAILY_IMAGE_LIMIT - 1);
 
       const results = await Promise.all(sessions.map((id) => create(id, owner)));
@@ -433,9 +428,19 @@ describe('AI image flow', () => {
       provider.calls = [];
 
       const redraw = (body: object, who = owner) =>
-        request(server()).post(`/design/sessions/${sessionId}/text-redraws`).set(...bearer(who.token)).send(body);
-      const job = await finished((await redraw({ versionId: first.versionId }).expect(201)).body.id);
-      expect(job).toMatchObject({ status: 'DONE', kind: 'EDIT', parentVersionId: first.versionId, editRequest: 'Vẽ lại chữ' });
+        request(server())
+          .post(`/design/sessions/${sessionId}/text-redraws`)
+          .set(...bearer(who.token))
+          .send(body);
+      const job = await finished(
+        (await redraw({ versionId: first.versionId }).expect(201)).body.id,
+      );
+      expect(job).toMatchObject({
+        status: 'DONE',
+        kind: 'EDIT',
+        parentVersionId: first.versionId,
+        editRequest: 'Vẽ lại chữ',
+      });
       expect(provider.calls[0].prompt).toContain('Fix only the printed text');
       expect(provider.calls[0].prompt).toContain('"Sài" = S, à, i');
 

@@ -11,7 +11,13 @@ async function footballAtStep2(request: APIRequestContext, token: string) {
   const session = await (
     await request.post(`${API}/design/sessions`, {
       headers,
-      data: { productId: 'football-shirt', colourId: 'red', materialId: 'mesh', size: 'M', quantity: 1 },
+      data: {
+        productId: 'football-shirt',
+        colourId: 'red',
+        materialId: 'mesh',
+        size: 'M',
+        quantity: 1,
+      },
     })
   ).json();
   const id = session.id as string;
@@ -27,23 +33,46 @@ async function footballAtStep2(request: APIRequestContext, token: string) {
     sample_name: 'Tuấn',
     sample_number: '10',
   };
-  expect((await request.put(`${API}/design/sessions/${id}/answers`, { headers, data: { answers } })).ok()).toBe(true);
-  expect((await request.post(`${API}/design/sessions/${id}/answers/submit`, { headers })).ok()).toBe(true);
+  expect(
+    (
+      await request.put(`${API}/design/sessions/${id}/answers`, { headers, data: { answers } })
+    ).ok(),
+  ).toBe(true);
+  expect(
+    (await request.post(`${API}/design/sessions/${id}/answers/submit`, { headers })).ok(),
+  ).toBe(true);
   expect((await request.post(`${API}/design/sessions/${id}/images`, { headers })).ok()).toBe(true);
   await expect.poll(async () => (await workspace(request, token, id)).versions.length).toBe(1);
   const { versions } = await workspace(request, token, id);
-  const chosen = await request.post(`${API}/design/sessions/${id}/main-image`, { headers, data: { versionId: versions[0].id } });
+  const chosen = await request.post(`${API}/design/sessions/${id}/main-image`, {
+    headers,
+    data: { versionId: versions[0].id },
+  });
   expect(chosen.ok()).toBe(true);
   await expect
-    .poll(async () => (await workspace(request, token, id)).views.filter((v: { status: string }) => v.status === 'READY').length)
+    .poll(
+      async () =>
+        (await workspace(request, token, id)).views.filter(
+          (v: { status: string }) => v.status === 'READY',
+        ).length,
+    )
     .toBe(2);
-  for (const view of (await workspace(request, token, id)).views.filter((v: { status: string }) => v.status === 'READY')) {
-    expect((await request.post(`${API}/design/sessions/${id}/views/${view.id}/approve`, { headers })).ok()).toBe(true);
+  for (const view of (await workspace(request, token, id)).views.filter(
+    (v: { status: string }) => v.status === 'READY',
+  )) {
+    expect(
+      (
+        await request.post(`${API}/design/sessions/${id}/views/${view.id}/approve`, { headers })
+      ).ok(),
+    ).toBe(true);
   }
   return id;
 }
 
-test('a team kit asks how many shirts first, and one shirt only picks its size', async ({ browser, request }) => {
+test('a team kit asks how many shirts first, and one shirt only picks its size', async ({
+  browser,
+  request,
+}) => {
   const token = await tokenFor(request, CUSTOMER.email);
   const id = await footballAtStep2(request, token);
   const customer = await open(browser, CUSTOMER);
@@ -76,11 +105,18 @@ test('a team kit asks how many shirts first, and one shirt only picks its size',
   await customer.getByRole('button', { name: 'Tiếp tục: Duyệt và chốt' }).click();
   await expect(customer).toHaveURL(/\?buoc=3$/);
 
-  const saved = await (await request.get(`${API}/design/sessions/${id}`, { headers: auth(token) })).json();
-  expect(saved.specSnapshot.kitOrder.members).toEqual([{ name: 'Tuấn', number: '10', size: 'L', lines: '' }]);
+  const saved = await (
+    await request.get(`${API}/design/sessions/${id}`, { headers: auth(token) })
+  ).json();
+  expect(saved.specSnapshot.kitOrder.members).toEqual([
+    { name: 'Tuấn', number: '10', size: 'L', lines: '' },
+  ]);
 });
 
-test('a team list with empty names and numbers asks once before going on', async ({ browser, request }) => {
+test('a team list with empty names and numbers asks once before going on', async ({
+  browser,
+  request,
+}) => {
   const token = await tokenFor(request, CUSTOMER.email);
   const id = await footballAtStep2(request, token);
   const customer = await open(browser, CUSTOMER);
@@ -90,7 +126,11 @@ test('a team list with empty names and numbers asks once before going on', async
   // Three shirts with only their sizes: no red "Thiếu tên" any more.
   await customer.getByLabel('Bạn đặt bao nhiêu áo?').fill('3');
   await customer.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
-  for (const [row, size] of [[1, 'S'], [2, 'M'], [3, 'L']] as const) {
+  for (const [row, size] of [
+    [1, 'S'],
+    [2, 'M'],
+    [3, 'L'],
+  ] as const) {
     await customer.getByLabel(`Size dòng ${row}`).selectOption(size);
   }
   await customer.getByRole('button', { name: 'Tiếp tục: Duyệt và chốt' }).click();
@@ -112,7 +152,9 @@ test('a team list with empty names and numbers asks once before going on', async
   await dialog.getByRole('button', { name: 'Đúng, tiếp tục' }).click();
   await expect(customer).toHaveURL(/\?buoc=3$/);
 
-  const saved = await (await request.get(`${API}/design/sessions/${id}`, { headers: auth(token) })).json();
+  const saved = await (
+    await request.get(`${API}/design/sessions/${id}`, { headers: auth(token) })
+  ).json();
   expect(saved.specSnapshot.kitOrder.members).toEqual([
     { name: 'Minh', number: '7', size: 'S', lines: '' },
     { name: '', number: '', size: 'M', lines: '' },

@@ -1,7 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { Badge, Empty, Loading, PageTitle, Pager, shortId, time, useLoad } from '@/components/admin-ui';
+import {
+  Badge,
+  Empty,
+  Loading,
+  PageTitle,
+  Pager,
+  shortId,
+  time,
+  useLoad,
+} from '@/components/admin-ui';
 import { RoleGate } from '@/components/role-gate';
 import { Button } from '@/components/ui/button';
 import { listAiJobs, listLogs } from '@/lib/admin-api';
@@ -49,8 +58,11 @@ function detail(action: string, raw: unknown): string {
         .join(' · ');
     case 'PRODUCT_CREATED':
     case 'PRODUCT_UPDATED': {
-      const price = typeof d.basePrice === 'number' ? `giá gốc ${d.basePrice.toLocaleString('vi-VN')} đ` : '';
-      return [text(d.name), price, d.active === false ? 'tạm ẩn' : 'đang bán'].filter(Boolean).join(' · ');
+      const price =
+        typeof d.basePrice === 'number' ? `giá gốc ${d.basePrice.toLocaleString('vi-VN')} đ` : '';
+      return [text(d.name), price, d.active === false ? 'tạm ẩn' : 'đang bán']
+        .filter(Boolean)
+        .join(' · ');
     }
     case 'TEMPLATE_CREATED':
       return [text(d.name), d.active === false ? 'đang ẩn' : ''].filter(Boolean).join(' · ');
@@ -140,11 +152,23 @@ function AiTab() {
                   <td>{job.customer.name}</td>
                   <td>{KIND_LABELS[job.kind]}</td>
                   <td>
-                    <Badge tone={job.status === 'DONE' ? 'green' : job.status === 'FAILED' ? 'red' : 'amber'}>{job.status}</Badge>
-                    {job.error && <small className="block max-w-xs break-words text-destructive">{job.error}</small>}
+                    <Badge
+                      tone={
+                        job.status === 'DONE' ? 'green' : job.status === 'FAILED' ? 'red' : 'amber'
+                      }
+                    >
+                      {job.status}
+                    </Badge>
+                    {job.error && (
+                      <small className="block max-w-xs break-words text-destructive">
+                        {job.error}
+                      </small>
+                    )}
                   </td>
                   <td>{job.model ?? '—'}</td>
-                  <td>{job.durationMs !== null ? `${(job.durationMs / 1000).toFixed(1)} giây` : '—'}</td>
+                  <td>
+                    {job.durationMs !== null ? `${(job.durationMs / 1000).toFixed(1)} giây` : '—'}
+                  </td>
                   <td>{job.costUsd ?? '—'}</td>
                 </tr>
               ))}

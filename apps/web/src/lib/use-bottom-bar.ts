@@ -18,7 +18,9 @@ export function useBottomBar<T extends HTMLElement>() {
       stop();
       if (!bar) return;
       const root = document.documentElement;
-      observer.current = new ResizeObserver(() => root.style.setProperty('--bottom-bar', `${bar.offsetHeight}px`));
+      observer.current = new ResizeObserver(() =>
+        root.style.setProperty('--bottom-bar', `${bar.offsetHeight}px`),
+      );
       observer.current.observe(bar);
     },
     [stop],

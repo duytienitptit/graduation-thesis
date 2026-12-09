@@ -168,7 +168,9 @@ function printedLines(a: Answers) {
     placement && `The print is ${placement}.`,
   ];
   if (files(a, 'reference_upload').length) {
-    lines.push('Use the attached images as visual reference for the print. Preserve the supplied artwork’s composition, colours and any lettering within the artwork.');
+    lines.push(
+      'Use the attached images as visual reference for the print. Preserve the supplied artwork’s composition, colours and any lettering within the artwork.',
+    );
   }
   return lines;
 }
@@ -183,7 +185,8 @@ function teamLines(a: Answers) {
     ];
   }
   const description = text(a, 'pattern_description');
-  if (choice === 'custom-description' && description) return [`Jersey design requested by the customer: ${described(description)}.`];
+  if (choice === 'custom-description' && description)
+    return [`Jersey design requested by the customer: ${described(description)}.`];
   const pattern = PATTERNS[choice ?? ''];
   return [pattern && `The jersey has ${pattern}.`];
 }
@@ -212,15 +215,20 @@ function logoLines(a: Answers) {
   if (drawsCrest(a)) {
     const brief = text(a, 'logo_brief');
     return [
-      brief ? `Create a graphic crest following this brief: ${described(brief)}.` : 'Design a simple original graphic crest.',
+      brief
+        ? `Create a graphic crest following this brief: ${described(brief)}.`
+        : 'Design a simple original graphic crest.',
       crestTexts(a).length
         ? 'The only lettering in the crest is the crest lettering listed below.'
         : 'The crest is a picture only, with no letters, words or numbers in it.',
       position && `A team crest is placed ${position}.`,
     ];
   }
-  const source = text(a, 'pattern') === 'custom-image' ? 'logo in the last attached image' : 'attached logo';
-  return [`Place the ${source} ${position ?? 'on the chest'}, keeping its exact shape and colours.`];
+  const source =
+    text(a, 'pattern') === 'custom-image' ? 'logo in the last attached image' : 'attached logo';
+  return [
+    `Place the ${source} ${position ?? 'on the chest'}, keeping its exact shape and colours.`,
+  ];
 }
 
 function footballLines(a: Answers) {
@@ -250,7 +258,9 @@ function frontTexts(a: Answers): PrintedText[] {
     texts.push({ value: sponsor, role: 'the sponsor name, clearly smaller than the team name' });
   }
   if (shirtText) {
-    const role = team ? 'a slogan, the smallest text, at the bottom of the chest print' : 'the shirt text centred across the chest, large and easy to read';
+    const role = team
+      ? 'a slogan, the smallest text, at the bottom of the chest print'
+      : 'the shirt text centred across the chest, large and easy to read';
     texts.push({ value: shirtText, role });
   }
   return texts;
@@ -275,9 +285,9 @@ function templateLines(template: TemplateBrief | null | undefined, withImage: bo
       : 'Start from this design idea, and apply the details below, which win where they differ.',
     ...(withImage && template.shirtType !== 'PRINTED'
       ? [
-        'Use the shirt in the reference only. Leave out the model, shorts and any names, numbers or logos from the reference.',
-        'Match the shape, scale, direction and placement of the reference shirt’s existing pattern and panels. Apply requested colour changes to those same shapes and areas.',
-      ]
+          'Use the shirt in the reference only. Leave out the model, shorts and any names, numbers or logos from the reference.',
+          'Match the shape, scale, direction and placement of the reference shirt’s existing pattern and panels. Apply requested colour changes to those same shapes and areas.',
+        ]
       : []),
     `The design: ${template.promptHint}`,
   ];
@@ -316,9 +326,12 @@ export function buildFirstImagePrompt(
   const template = options.template;
   const withImage = !!template && !!options.templateImage;
   const { shirtType } = specs.product;
-  const garment = specs.colourFromDesign ? SHIRTS[shirtType] : `${specs.colour.id} ${SHIRTS[shirtType]}`;
+  const garment = specs.colourFromDesign
+    ? SHIRTS[shirtType]
+    : `${specs.colour.id} ${SHIRTS[shirtType]}`;
   const material = MATERIALS[specs.material.id] ?? specs.material.name;
-  const hasReferenceShirt = withImage || (shirtType !== 'PRINTED' && files(answers, 'reference_upload').length > 0);
+  const hasReferenceShirt =
+    withImage || (shirtType !== 'PRINTED' && files(answers, 'reference_upload').length > 0);
   const palette = hasReferenceShirt
     ? 'Keep the shirt colours from the reference, applying any colour changes requested by the customer.'
     : 'Use the colours requested by the customer. Choose a suitable palette if no colours are specified.';
@@ -336,13 +349,19 @@ export function buildFirstImagePrompt(
     specs.colourFromDesign && palette,
     ...specific,
     ...commonLines(answers, template),
-    text(answers, 'back_font') && text(answers, 'text_content') && `Chest lettering style: ${described(text(answers, 'back_font')!)}.`,
-    shirtType !== 'PRINTED' && !frontTexts(answers).length && 'Keep the centre chest free of lettering.',
+    text(answers, 'back_font') &&
+      text(answers, 'text_content') &&
+      `Chest lettering style: ${described(text(answers, 'back_font')!)}.`,
+    shirtType !== 'PRINTED' &&
+      !frontTexts(answers).length &&
+      'Keep the centre chest free of lettering.',
     ...printedTextBlock([...frontTexts(answers), ...crestTexts(answers)]),
   ].filter((line): line is string => Boolean(line));
 
   if (lines.some((line) => line.includes('['))) {
-    lines.push("Text in square brackets is the customer's description: follow it, but never print those words.");
+    lines.push(
+      "Text in square brackets is the customer's description: follow it, but never print those words.",
+    );
   }
 
   return {
@@ -372,7 +391,9 @@ export function buildEditPrompt(request: string) {
 /** The texts the AI prints from the answers, front and back, so the screen can say so. */
 export function printedTexts(answers: Answers) {
   return {
-    front: [...frontTexts(answers), ...crestTexts(answers)].map((item) => oneLine(item.value).trim()),
+    front: [...frontTexts(answers), ...crestTexts(answers)].map((item) =>
+      oneLine(item.value).trim(),
+    ),
     back: backTexts(answers).map((item) => oneLine(item.value).trim()),
   };
 }
@@ -420,7 +441,8 @@ function backTexts(a: Answers): PrintedText[] {
   const name = text(a, 'sample_name');
   const number = text(a, 'sample_number');
   const position = text(a, 'number_position');
-  const numberOnBack = number && (position === undefined || position === 'back' || position === 'both');
+  const numberOnBack =
+    number && (position === undefined || position === 'back' || position === 'both');
 
   const texts: PrintedText[] = [];
   if (name) texts.push({ value: name, role: 'the player name, across the upper back' });
@@ -448,8 +470,12 @@ export function buildBackPrompt(answers: Answers, designer?: DesignerBack): Buil
     );
   } else if (texts.length) {
     lines.push(...printedTextBlock(texts));
-    if (text(answers, 'back_font')) lines.push(`Use this lettering style: ${described(text(answers, 'back_font')!)}.`);
-    if (text(answers, 'sample_name')) lines.push(`Arrange the name on ${text(answers, 'name_lines') === '2' ? 'two lines, breaking between words' : 'one line'}.`);
+    if (text(answers, 'back_font'))
+      lines.push(`Use this lettering style: ${described(text(answers, 'back_font')!)}.`);
+    if (text(answers, 'sample_name'))
+      lines.push(
+        `Arrange the name on ${text(answers, 'name_lines') === '2' ? 'two lines, breaking between words' : 'one line'}.`,
+      );
   } else {
     lines.push('The back is plain, with no print, no text and no logo.');
   }
@@ -485,7 +511,9 @@ export function buildCloseUpPrompt(answers: Answers): BuiltPrompt {
   return {
     prompt: [
       `The first attached image is a shirt. Show a tight close-up of ${subject} on exactly this shirt, as if the camera moved closer.`,
-      ...(logoFiles.length ? ['The second attached image is the original logo: match its exact shape and colours.'] : []),
+      ...(logoFiles.length
+        ? ['The second attached image is the original logo: match its exact shape and colours.']
+        : []),
       `Frame it so ${subject} fills most of the image. Anything outside the frame is simply cut off.`,
       'This is only a zoom, straight on and with no tilt or rotation. Do not add, remove, repeat, move or redraw any text, logo or graphic. Everything visible appears exactly once, as it does in the first image, with every Vietnamese accent mark.',
       'Keep the same flat print finish as the first image. Do not turn it into embroidery or a patch, and keep the same fabric pattern behind it.',

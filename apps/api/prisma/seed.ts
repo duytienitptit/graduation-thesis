@@ -18,8 +18,7 @@ const users = [
 
 // Development accounts share one password; production must set its own.
 const password =
-  process.env.SEED_PASSWORD ??
-  (process.env.NODE_ENV === 'production' ? undefined : 'Demo@123456');
+  process.env.SEED_PASSWORD ?? (process.env.NODE_ENV === 'production' ? undefined : 'Demo@123456');
 if (!password || password.length < 10) {
   throw new Error('Set SEED_PASSWORD in .env, at least 10 characters.');
 }
@@ -51,17 +50,36 @@ try {
   }
   for (const product of PRODUCTS) {
     // Empty update: prices the admin changed are kept.
-    await prisma.product.upsert({ where: { id: product.id }, update: {}, create: product as unknown as Prisma.ProductCreateInput });
+    await prisma.product.upsert({
+      where: { id: product.id },
+      update: {},
+      create: product as unknown as Prisma.ProductCreateInput,
+    });
   }
-  for (const [index, { id, shirtType, name, detail, occasions, style, defaults, promptHint }] of TEMPLATES.entries()) {
+  for (const [
+    index,
+    { id, shirtType, name, detail, occasions, style, defaults, promptHint },
+  ] of TEMPLATES.entries()) {
     // Empty update: templates a manager edited or hid are kept.
     await prisma.designTemplate.upsert({
       where: { id },
       update: {},
-      create: { id, shirtType, name, detail, occasions, style, defaults, promptHint, sortOrder: index * 10 },
+      create: {
+        id,
+        shirtType,
+        name,
+        detail,
+        occasions,
+        style,
+        defaults,
+        promptHint,
+        sortOrder: index * 10,
+      },
     });
   }
-  console.log(`Seeded ${users.length} users, ${PRODUCTS.length} products and ${TEMPLATES.length} templates`);
+  console.log(
+    `Seeded ${users.length} users, ${PRODUCTS.length} products and ${TEMPLATES.length} templates`,
+  );
 } finally {
   await prisma.$disconnect();
 }

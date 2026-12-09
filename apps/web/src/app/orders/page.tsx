@@ -14,7 +14,15 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ApiError, colourFromDesign, listOrders, money, orderCode, Order, ORDER_STATUS_LABELS } from '@/lib/api';
+import {
+  ApiError,
+  colourFromDesign,
+  listOrders,
+  money,
+  orderCode,
+  Order,
+  ORDER_STATUS_LABELS,
+} from '@/lib/api';
 import { useUser } from '@/lib/use-user';
 
 /** The customer's orders, newest first; the shell header links here. */
@@ -25,7 +33,12 @@ function OrderThumb({ order }: { order: Order }) {
     <div className="size-14 shrink-0 overflow-hidden rounded-xs bg-surface-stone">
       {order.imageUrl && !broken ? (
         // eslint-disable-next-line @next/next/no-img-element -- expiring storage link
-        <img src={order.imageUrl} alt="" onError={() => setBroken(true)} className="size-full object-contain" />
+        <img
+          src={order.imageUrl}
+          alt=""
+          onError={() => setBroken(true)}
+          className="size-full object-contain"
+        />
       ) : (
         <ColouredShirtPreview
           shirtType={order.snapshot.product.shirtType}
@@ -53,7 +66,6 @@ function CustomerOrders() {
 
   return (
     <div className="mx-auto max-w-5xl pb-16">
-
       {user?.role === 'CUSTOMER' && (
         <>
           <Heading
@@ -94,10 +106,14 @@ function CustomerOrders() {
                     <div className="flex min-w-0 items-center gap-3.5 sm:gap-4">
                       <OrderThumb order={order} />
                       <div className="min-w-0">
-                        <p className="mb-1 break-words text-sm font-medium tabular-nums">{orderCode(order)}</p>
+                        <p className="mb-1 break-words text-sm font-medium tabular-nums">
+                          {orderCode(order)}
+                        </p>
                         <p className="truncate text-base font-medium text-foreground tabular-nums">
-                          {order.snapshot.product.name}{colourSuffix(order.snapshot)}
-                          {order.snapshot.size ? `, size ${order.snapshot.size}` : ''} × {order.snapshot.quantity}
+                          {order.snapshot.product.name}
+                          {colourSuffix(order.snapshot)}
+                          {order.snapshot.size ? `, size ${order.snapshot.size}` : ''} ×{' '}
+                          {order.snapshot.quantity}
                         </p>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums sm:text-sm">
                           {order.snapshot.material.name}

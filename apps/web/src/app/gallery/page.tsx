@@ -11,7 +11,10 @@ export default async function Gallery() {
         <p className="mt-3 text-muted-foreground">
           Chọn mẫu có sẵn để bắt đầu thiết kế nhanh.
           {/* Touch screens have no hover, so there the kits already show in full. */}
-          <span className="[@media(hover:none)]:hidden"> Di chuột vào ảnh bộ thể thao để xem trọn bộ áo, quần và dáng người mặc.</span>
+          <span className="[@media(hover:none)]:hidden">
+            {' '}
+            Di chuột vào ảnh bộ thể thao để xem trọn bộ áo, quần và dáng người mặc.
+          </span>
         </p>
       </div>
       {templates ? (

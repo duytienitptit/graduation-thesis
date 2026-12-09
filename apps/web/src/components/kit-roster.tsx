@@ -10,14 +10,16 @@ export function sizeCounts(members: Member[]) {
 /** The order list. Without names or numbers it is only the count per size. */
 export function MemberList({ members }: { members: Member[] }) {
   if (!members.length) return null;
-  const names = members.some(m => m.name);
-  const numbers = members.some(m => m.number);
-  const lines = members.some(m => m.lines);
+  const names = members.some((m) => m.name);
+  const numbers = members.some((m) => m.number);
+  const lines = members.some((m) => m.lines);
   if (!names && !numbers) {
     return (
       <ul className="mt-2 flex flex-wrap gap-1.5 text-xs tabular-nums">
         {sizeCounts(members).map(([size, count]) => (
-          <li key={size} className="rounded-sm bg-surface-subtle px-2 py-1">Size {size}: <strong className="font-medium">{count}</strong></li>
+          <li key={size} className="rounded-sm bg-surface-subtle px-2 py-1">
+            Size {size}: <strong className="font-medium">{count}</strong>
+          </li>
         ))}
       </ul>
     );
@@ -27,11 +29,27 @@ export function MemberList({ members }: { members: Member[] }) {
       <table className="w-full text-left text-xs tabular-nums">
         <thead className="sticky top-0 bg-surface-subtle text-muted-foreground">
           <tr>
-            <th scope="col" className="px-2.5 py-1.5 font-medium">#</th>
-            {names && <th scope="col" className="px-2.5 py-1.5 font-medium">Tên in</th>}
-            {numbers && <th scope="col" className="px-2.5 py-1.5 font-medium">Số áo</th>}
-            <th scope="col" className="px-2.5 py-1.5 font-medium">Size</th>
-            {lines && <th scope="col" className="px-2.5 py-1.5 font-medium">Dòng tên</th>}
+            <th scope="col" className="px-2.5 py-1.5 font-medium">
+              #
+            </th>
+            {names && (
+              <th scope="col" className="px-2.5 py-1.5 font-medium">
+                Tên in
+              </th>
+            )}
+            {numbers && (
+              <th scope="col" className="px-2.5 py-1.5 font-medium">
+                Số áo
+              </th>
+            )}
+            <th scope="col" className="px-2.5 py-1.5 font-medium">
+              Size
+            </th>
+            {lines && (
+              <th scope="col" className="px-2.5 py-1.5 font-medium">
+                Dòng tên
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>
@@ -56,14 +74,22 @@ export function rosterCsv(members: Member[]) {
   const cell = (value: string) => (/[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
   const rows = [
     ['STT', 'Tên in', 'Số áo', 'Size', ...(lines ? ['Dòng tên'] : [])],
-    ...members.map((m, i) => [String(i + 1), m.name, m.number, m.size, ...(lines ? [m.lines] : [])]),
+    ...members.map((m, i) => [
+      String(i + 1),
+      m.name,
+      m.number,
+      m.size,
+      ...(lines ? [m.lines] : []),
+    ]),
   ];
   return '\uFEFF' + rows.map((row) => row.map(cell).join(',')).join('\r\n');
 }
 
 /** Saves the order list as a CSV file for the workshop. */
 export function downloadRosterCsv(members: Member[], fileName: string) {
-  const url = URL.createObjectURL(new Blob([rosterCsv(members)], { type: 'text/csv;charset=utf-8' }));
+  const url = URL.createObjectURL(
+    new Blob([rosterCsv(members)], { type: 'text/csv;charset=utf-8' }),
+  );
   const link = document.createElement('a');
   link.href = url;
   link.download = fileName;

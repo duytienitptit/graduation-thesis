@@ -35,7 +35,8 @@ export const listSessions = () => api<DesignSession[]>('/design/sessions');
 export const getSession = (id: string) => api<DesignSession>(`/design/sessions/${id}`);
 
 /** "Xóa bản nháp": hides a draft that is not locked and has no task waiting or in progress. */
-export const hideSession = (id: string) => api<void>(`/design/sessions/${id}`, { method: 'DELETE' });
+export const hideSession = (id: string) =>
+  api<void>(`/design/sessions/${id}`, { method: 'DELETE' });
 
 /** A studio draft: size and quantity come later, in the order list. */
 export const startDraft = (body: { productId: string; colourId?: string; templateId?: string }) =>
@@ -83,7 +84,12 @@ export interface ProductView {
   task: DesignTask | null;
 }
 
-export interface Member { name: string; size: string; number: string; lines: string }
+export interface Member {
+  name: string;
+  size: string;
+  number: string;
+  lines: string;
+}
 
 export interface KitSpecs {
   product: Option;

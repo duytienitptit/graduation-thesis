@@ -20,7 +20,13 @@ import {
 } from '@/lib/admin-api';
 import { apiUrl } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
-import { matchesWords, OCCASION_LABEL, OCCASIONS, STYLE_LABEL, STYLES } from '@/lib/template-labels';
+import {
+  matchesWords,
+  OCCASION_LABEL,
+  OCCASIONS,
+  STYLE_LABEL,
+  STYLES,
+} from '@/lib/template-labels';
 
 type ShirtType = AdminTemplate['shirtType'];
 
@@ -47,7 +53,9 @@ function Templates() {
 
   const matches = useMemo(() => {
     return (data ?? []).filter(
-      (t) => (shown === 'all' || (shown === 'active') === t.active) && matchesWords(`${t.name} ${t.detail} ${t.id}`, search),
+      (t) =>
+        (shown === 'all' || (shown === 'active') === t.active) &&
+        matchesWords(`${t.name} ${t.detail} ${t.id}`, search),
     );
   }, [data, search, shown]);
   const count = (key: ShirtType) => matches.filter((t) => t.shirtType === key).length;
@@ -80,14 +88,19 @@ function Templates() {
               onClick={() => setType(key)}
             >
               {key === 'ALL' ? 'Tất cả' : SHIRT_LABEL[key]}
-              <span className="tabular-nums">{data ? (key === 'ALL' ? matches.length : count(key)) : '—'}</span>
+              <span className="tabular-nums">
+                {data ? (key === 'ALL' ? matches.length : count(key)) : '—'}
+              </span>
             </Button>
           ))}
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <label className="relative min-w-0 flex-1 basis-64">
             <span className="sr-only">Tìm mẫu theo tên</span>
-            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search
+              aria-hidden
+              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+            />
             <Input
               type="search"
               className="pl-10"
@@ -98,7 +111,11 @@ function Templates() {
             />
           </label>
           <div className="w-full sm:w-52">
-            <Select aria-label="Lọc theo trạng thái" value={shown} onChange={(e) => setShown(e.target.value as Shown)}>
+            <Select
+              aria-label="Lọc theo trạng thái"
+              value={shown}
+              onChange={(e) => setShown(e.target.value as Shown)}
+            >
               <option value="all">Đang hiện và đã ẩn</option>
               <option value="active">Chỉ mẫu đang hiện</option>
               <option value="hidden">Chỉ mẫu đã ẩn</option>
@@ -112,29 +129,31 @@ function Templates() {
       {data && !matches.length && <Empty>Không có mẫu nào khớp bộ lọc.</Empty>}
 
       <div className="grid gap-12">
-        {SHIRT_TYPES.filter(([key]) => (type === 'ALL' || type === key) && count(key) > 0).map(([key, label]) => (
-          <section key={key} aria-labelledby={`templates-${key}`}>
-            <div className="mb-4 flex items-end justify-between gap-3">
-              <h2 id={`templates-${key}`} className="text-xl font-medium">
-                {label}
-              </h2>
-              <span className="text-sm tabular-nums text-muted-foreground">{count(key)} mẫu</span>
-            </div>
-            <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
-              {matches
-                .filter((t) => t.shirtType === key)
-                .map((t) => (
-                  <TemplateCard
-                    key={t.id}
-                    template={t}
-                    busy={toggle.busy}
-                    edit={() => setEditing(t)}
-                    setActive={(active) => setActive(t, active)}
-                  />
-                ))}
-            </ul>
-          </section>
-        ))}
+        {SHIRT_TYPES.filter(([key]) => (type === 'ALL' || type === key) && count(key) > 0).map(
+          ([key, label]) => (
+            <section key={key} aria-labelledby={`templates-${key}`}>
+              <div className="mb-4 flex items-end justify-between gap-3">
+                <h2 id={`templates-${key}`} className="text-xl font-medium">
+                  {label}
+                </h2>
+                <span className="text-sm tabular-nums text-muted-foreground">{count(key)} mẫu</span>
+              </div>
+              <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
+                {matches
+                  .filter((t) => t.shirtType === key)
+                  .map((t) => (
+                    <TemplateCard
+                      key={t.id}
+                      template={t}
+                      busy={toggle.busy}
+                      edit={() => setEditing(t)}
+                      setActive={(active) => setActive(t, active)}
+                    />
+                  ))}
+              </ul>
+            </section>
+          ),
+        )}
       </div>
 
       {editing !== undefined && (
@@ -190,9 +209,14 @@ function TemplateCard({
         <h3 className="truncate font-medium" title={t.name}>
           {t.name}
         </h3>
-        {t.detail && <p className="mt-0.5 truncate text-sm text-muted-foreground" title={t.detail}>{t.detail}</p>}
+        {t.detail && (
+          <p className="mt-0.5 truncate text-sm text-muted-foreground" title={t.detail}>
+            {t.detail}
+          </p>
+        )}
         <p className="mt-0.5 text-xs text-muted-foreground">
-          {STYLE_LABEL[t.style] ?? t.style} · {t.occasions.map((o) => OCCASION_LABEL[o] ?? o).join(', ')}
+          {STYLE_LABEL[t.style] ?? t.style} ·{' '}
+          {t.occasions.map((o) => OCCASION_LABEL[o] ?? o).join(', ')}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -244,7 +268,8 @@ function TemplateForm({
     return () => URL.revokeObjectURL(url);
   }, [image]);
 
-  const set = (patch: Partial<TemplateFields>) => setFields((current) => ({ ...current, ...patch }));
+  const set = (patch: Partial<TemplateFields>) =>
+    setFields((current) => ({ ...current, ...patch }));
   const toggleOccasion = (value: string) =>
     set({
       occasions: fields.occasions.includes(value)
@@ -255,7 +280,8 @@ function TemplateForm({
   function pick(file: File | undefined) {
     setError(null);
     if (!file) return setImage(null);
-    if (!IMAGE_TYPES.includes(file.type)) return setError('Chỉ nhận ảnh PNG, JPG hoặc WebP. Hãy chọn tệp khác.');
+    if (!IMAGE_TYPES.includes(file.type))
+      return setError('Chỉ nhận ảnh PNG, JPG hoặc WebP. Hãy chọn tệp khác.');
     if (file.size > MAX_IMAGE) return setError('Ảnh lớn hơn 10 MB. Hãy chọn ảnh nhỏ hơn.');
     setImage(file);
   }
@@ -264,19 +290,29 @@ function TemplateForm({
     e.preventDefault();
     if (!fields.occasions.length) return setError('Chọn ít nhất một dịp cho mẫu.');
     if (!template && !image) return setError('Mẫu mới cần một ảnh.');
-    const clean = { ...fields, name: fields.name.trim(), detail: fields.detail.trim(), promptHint: fields.promptHint.trim() };
+    const clean = {
+      ...fields,
+      name: fields.name.trim(),
+      detail: fields.detail.trim(),
+      promptHint: fields.promptHint.trim(),
+    };
     const ok = await run(async () => {
       if (!template) return createTemplate(shirtType, clean, image!);
       await updateTemplate(template.id, clean);
       if (image) await replaceTemplateImage(template.id, image);
     });
-    if (ok) done(template ? `Đã lưu mẫu “${clean.name}”.` : `Đã thêm mẫu “${clean.name}” vào thư viện.`);
+    if (ok)
+      done(template ? `Đã lưu mẫu “${clean.name}”.` : `Đã thêm mẫu “${clean.name}” vào thư viện.`);
   }
 
   const current = preview ?? (template?.image ? `${apiUrl}${template.image}` : null);
 
   return (
-    <Modal title={template ? `Sửa mẫu ${template.name}` : 'Thêm mẫu'} close={close} className="sm:max-w-2xl">
+    <Modal
+      title={template ? `Sửa mẫu ${template.name}` : 'Thêm mẫu'}
+      close={close}
+      className="sm:max-w-2xl"
+    >
       <form onSubmit={submit} className="grid gap-5">
         <div className="grid gap-5 sm:grid-cols-[11rem_1fr]">
           {/* minmax(0,1fr): the file field's own width must not widen the picture past its column. */}
@@ -300,13 +336,21 @@ function TemplateForm({
                 onChange={(e) => pick(e.target.files?.[0])}
               />
             </label>
-            <p className="text-xs text-muted-foreground">PNG, JPG hoặc WebP, tối đa 10 MB. Ảnh vuông đẹp nhất.</p>
+            <p className="text-xs text-muted-foreground">
+              PNG, JPG hoặc WebP, tối đa 10 MB. Ảnh vuông đẹp nhất.
+            </p>
           </div>
 
           <div className="grid min-w-0 content-start gap-4">
             <FieldLabel>
               Tên mẫu *
-              <Input required minLength={2} maxLength={80} value={fields.name} onChange={(e) => set({ name: e.target.value })} />
+              <Input
+                required
+                minLength={2}
+                maxLength={80}
+                value={fields.name}
+                onChange={(e) => set({ name: e.target.value })}
+              />
             </FieldLabel>
             <FieldLabel>
               Dòng phụ trên thẻ
@@ -325,7 +369,10 @@ function TemplateForm({
                     {SHIRT_LABEL[template.shirtType]}
                   </span>
                 ) : (
-                  <Select value={shirtType} onChange={(e) => setShirtType(e.target.value as ShirtType)}>
+                  <Select
+                    value={shirtType}
+                    onChange={(e) => setShirtType(e.target.value as ShirtType)}
+                  >
                     {SHIRT_TYPES.map(([key, label]) => (
                       <option key={key} value={key}>
                         {label}
@@ -354,10 +401,17 @@ function TemplateForm({
                     <label
                       key={value}
                       className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/30 ${
-                        on ? 'border-foreground bg-foreground text-background' : 'border-border-strong hover:border-foreground'
+                        on
+                          ? 'border-foreground bg-foreground text-background'
+                          : 'border-border-strong hover:border-foreground'
                       }`}
                     >
-                      <input type="checkbox" className="sr-only" checked={on} onChange={() => toggleOccasion(value)} />
+                      <input
+                        type="checkbox"
+                        className="sr-only"
+                        checked={on}
+                        onChange={() => toggleOccasion(value)}
+                      />
                       {label}
                     </label>
                   );
@@ -386,7 +440,8 @@ function TemplateForm({
 
         {!template && (
           <p className="text-xs text-muted-foreground">
-            Các câu trả lời khác của mẫu lấy theo giá trị thường dùng của loại áo; khách vẫn đổi được trong lúc thiết kế.
+            Các câu trả lời khác của mẫu lấy theo giá trị thường dùng của loại áo; khách vẫn đổi
+            được trong lúc thiết kế.
           </p>
         )}
         {error && <ErrorNote>{error}</ErrorNote>}

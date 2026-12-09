@@ -14,7 +14,9 @@ export function StudioStart({ service, templateId }: { service?: Service; templa
     <DesignSetup
       service={service}
       templateId={templateId}
-      onReady={(id, generated) => router.replace(generated ? `/design/${id}?buoc=cau-hoi&moi=1` : `/design/${id}`)}
+      onReady={(id, generated) =>
+        router.replace(generated ? `/design/${id}?buoc=cau-hoi&moi=1` : `/design/${id}`)
+      }
     />
   );
 }

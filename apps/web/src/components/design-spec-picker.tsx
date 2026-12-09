@@ -15,7 +15,10 @@ const sizeGuide: Record<string, { weight: string; height: string; alias?: string
 
 export { sizeKey };
 
-export function SizePicker({ sizes, choose }: {
+export function SizePicker({
+  sizes,
+  choose,
+}: {
   sizes: Product['sizes'];
   /** Without it, the table is only a size guide. */
   choose?: (id: string, name: string) => void;
@@ -26,29 +29,39 @@ export function SizePicker({ sizes, choose }: {
         <caption className="sr-only">Bảng size áo tham khảo</caption>
         <thead className="bg-[#e8efe7] text-[#24483d]">
           <tr>
-            <th scope="col" className="px-2.5 py-2">Size</th>
-            <th scope="col" className="px-2.5 py-2">Cân nặng (kg)</th>
-            <th scope="col" className="px-2.5 py-2">Chiều cao (cm)</th>
+            <th scope="col" className="px-2.5 py-2">
+              Size
+            </th>
+            <th scope="col" className="px-2.5 py-2">
+              Cân nặng (kg)
+            </th>
+            <th scope="col" className="px-2.5 py-2">
+              Chiều cao (cm)
+            </th>
           </tr>
         </thead>
         <tbody>
-          {sizes.map(size => {
+          {sizes.map((size) => {
             const guide = sizeGuide[sizeKey(size.id)] ?? sizeGuide[sizeKey(size.name)];
             return (
               <tr key={size.id} className="border-t border-border even:bg-surface-subtle/55">
                 <th scope="row" className="px-2.5 py-0.5">
-                  {!choose ? <span className="inline-block px-1.5 py-1.5 font-medium">{size.name}</span> : <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    className="h-8 px-1.5 text-xs max-sm:min-h-9"
-                    onClick={() => choose(size.id, size.name)}
-                  >
-                    {size.name}
-                    {guide?.alias && guide.alias !== size.name.toUpperCase() && (
-                      <span className="text-muted-foreground">({guide.alias})</span>
-                    )}
-                  </Button>}
+                  {!choose ? (
+                    <span className="inline-block px-1.5 py-1.5 font-medium">{size.name}</span>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      className="h-8 px-1.5 text-xs max-sm:min-h-9"
+                      onClick={() => choose(size.id, size.name)}
+                    >
+                      {size.name}
+                      {guide?.alias && guide.alias !== size.name.toUpperCase() && (
+                        <span className="text-muted-foreground">({guide.alias})</span>
+                      )}
+                    </Button>
+                  )}
                 </th>
                 <td className="px-2.5 py-1">{guide?.weight ?? '—'}</td>
                 <td className="px-2.5 py-1">{guide?.height ?? '—'}</td>

@@ -35,9 +35,15 @@ describe('admin', () => {
 
   const server = () => app.getHttpServer();
   const as = (who: Person) => ['Authorization', `Bearer ${who.token}`] as const;
-  const get = (who: Person, path: string) => request(server()).get(path).set(...as(who));
+  const get = (who: Person, path: string) =>
+    request(server())
+      .get(path)
+      .set(...as(who));
   const send = (method: 'post' | 'patch', who: Person, path: string, body: object) =>
-    request(server())[method](path).set(...as(who)).send(body);
+    request(server())
+      [method](path)
+      .set(...as(who))
+      .send(body);
 
   async function person(role: Role, designer?: { state: 'FREE' | 'BUSY' | 'PAUSED' }) {
     const email = `${crypto.randomUUID()}@admin.test`;
@@ -47,9 +53,7 @@ describe('admin', () => {
         email,
         name: `Người ${role}`,
         role,
-        ...(designer
-          ? { designer: { create: { state: designer.state } } }
-          : {}),
+        ...(designer ? { designer: { create: { state: designer.state } } } : {}),
       },
     });
     userIds.push(user.id);
@@ -57,7 +61,12 @@ describe('admin', () => {
   }
 
   const update = (id: string, body: object) =>
-    send('patch', admin, `/admin/users/${id}`, { name: 'Tên mới', role: 'CUSTOMER', active: true, ...body });
+    send('patch', admin, `/admin/users/${id}`, {
+      name: 'Tên mới',
+      role: 'CUSTOMER',
+      active: true,
+      ...body,
+    });
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -91,7 +100,13 @@ describe('admin', () => {
   });
 
   it('is for admins only', async () => {
-    for (const path of ['/admin/stats', '/admin/users', '/admin/products', '/admin/ai-jobs', '/admin/logs']) {
+    for (const path of [
+      '/admin/stats',
+      '/admin/users',
+      '/admin/products',
+      '/admin/ai-jobs',
+      '/admin/logs',
+    ]) {
       await get(customer, path).expect(403);
       await request(server()).get(path).expect(401);
       await get(admin, path).expect(200);
@@ -147,7 +162,9 @@ describe('admin', () => {
       expect(res.body).toMatchObject({ name: 'Xưởng Hai', role: 'PRODUCTION', designer: null });
       await get(someone, '/auth/me').expect(401);
       expect(disconnect).toHaveBeenCalledWith(someone.id);
-      expect(await prisma.auditLog.count({ where: { entityId: someone.id, action: 'USER_UPDATED' } })).toBe(1);
+      expect(
+        await prisma.auditLog.count({ where: { entityId: someone.id, action: 'USER_UPDATED' } }),
+      ).toBe(1);
     });
 
     it('pauses a free designer who is switched off or moved to another role', async () => {
@@ -155,7 +172,9 @@ describe('admin', () => {
       await update(off.id, { role: 'DESIGNER', active: false }).expect(200);
       const moved = await person(Role.DESIGNER, { state: 'FREE' });
       await update(moved.id, { role: 'CUSTOMER' }).expect(200);
-      const states = await prisma.designerProfile.findMany({ where: { userId: { in: [off.id, moved.id] } } });
+      const states = await prisma.designerProfile.findMany({
+        where: { userId: { in: [off.id, moved.id] } },
+      });
       expect(states.map((profile) => profile.state)).toEqual(['PAUSED', 'PAUSED']);
     });
 
@@ -170,7 +189,9 @@ describe('admin', () => {
 
     it('checks the tasks themselves, not only the Busy state', async () => {
       const holder = await person(Role.DESIGNER, { state: 'FREE' });
-      const profile = await prisma.designerProfile.findUniqueOrThrow({ where: { userId: holder.id } });
+      const profile = await prisma.designerProfile.findUniqueOrThrow({
+        where: { userId: holder.id },
+      });
       const session = await prisma.designSession.create({
         data: { customerId: customer.id, status: 'DESIGNER', specSnapshot: {} },
       });
@@ -213,13 +234,19 @@ describe('admin', () => {
       const others = await prisma.user.findMany({
         where: { role: Role.ADMIN, active: true, id: { notIn: [admin.id, other.id] } },
       });
-      await prisma.user.updateMany({ where: { id: { in: others.map((user) => user.id) } }, data: { active: false } });
+      await prisma.user.updateMany({
+        where: { id: { in: others.map((user) => user.id) } },
+        data: { active: false },
+      });
       try {
         await update(other.id, { role: 'ADMIN', active: false }).expect(200);
         const last = await update(admin.id, { role: 'CUSTOMER' }).expect(409);
         expect(last.body.code).toBe('last-admin');
       } finally {
-        await prisma.user.updateMany({ where: { id: { in: others.map((user) => user.id) } }, data: { active: true } });
+        await prisma.user.updateMany({
+          where: { id: { in: others.map((user) => user.id) } },
+          data: { active: true },
+        });
       }
     });
 
@@ -249,10 +276,22 @@ describe('admin', () => {
 
       const quote = await request(server())
         .post('/catalog/quote')
-        .send({ productId: product.id, colourId: 'white', materialId: 'pique', size: '2XL', quantity: 10 })
+        .send({
+          productId: product.id,
+          colourId: 'white',
+          materialId: 'pique',
+          size: '2XL',
+          quantity: 10,
+        })
         .expect(200);
-      expect(quote.body).toMatchObject({ listUnitPrice: 180_000, discountPercent: 10, unitPrice: 162_000 });
-      expect(await prisma.auditLog.count({ where: { entityId: product.id, action: 'PRODUCT_CREATED' } })).toBe(1);
+      expect(quote.body).toMatchObject({
+        listUnitPrice: 180_000,
+        discountPercent: 10,
+        unitPrice: 162_000,
+      });
+      expect(
+        await prisma.auditLog.count({ where: { entityId: product.id, action: 'PRODUCT_CREATED' } }),
+      ).toBe(1);
     });
 
     it('changes the whole product, and a switched-off one stays in the admin list only', async () => {
@@ -271,7 +310,15 @@ describe('admin', () => {
     });
 
     it.each([
-      ['a repeated choice id', { sizes: [{ id: 'M', name: 'M', price: 0 }, { id: 'M', name: 'M', price: 0 }] }],
+      [
+        'a repeated choice id',
+        {
+          sizes: [
+            { id: 'M', name: 'M', price: 0 },
+            { id: 'M', name: 'M', price: 0 },
+          ],
+        },
+      ],
       ['a bad colour code', { colours: [{ id: 'red', name: 'Đỏ', hex: 'red', price: 0 }] }],
       ['an empty group', { materials: [] }],
       ['a choice id with spaces', { sizes: [{ id: 'X L', name: 'XL', price: 0 }] }],
@@ -314,7 +361,15 @@ describe('admin', () => {
       expect(after.orders).toBe(before.orders + 1);
       expect(after.confirmedOrders).toBe(before.confirmedOrders + 1);
       expect(after.revenue).toBe(before.revenue + 123_000);
-      for (const key of ['users', 'designSessions', 'aiJobs', 'failedAiJobs', 'waitingTasks', 'activeTasks', 'slowTasks']) {
+      for (const key of [
+        'users',
+        'designSessions',
+        'aiJobs',
+        'failedAiJobs',
+        'waitingTasks',
+        'activeTasks',
+        'slowTasks',
+      ]) {
         expect(typeof after[key]).toBe('number');
       }
     });

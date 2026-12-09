@@ -32,9 +32,15 @@ const parseList = ({ value }: { value: unknown }) => {
   if (Array.isArray(value)) return value;
   if (typeof value !== 'string') return value;
   const parsed = parseJson({ value });
-  return Array.isArray(parsed) ? parsed : value.split(',').map((item) => item.trim()).filter(Boolean);
+  return Array.isArray(parsed)
+    ? parsed
+    : value
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean);
 };
-const parseBoolean = ({ value }: { value: unknown }) => (value === 'true' ? true : value === 'false' ? false : value);
+const parseBoolean = ({ value }: { value: unknown }) =>
+  value === 'true' ? true : value === 'false' ? false : value;
 
 // Each field's checks, shared by the new-template form and the edit.
 const Name = () => applyDecorators(IsString(), Length(2, 80));
@@ -53,7 +59,14 @@ const Style = () => IsIn(STYLES);
 const PromptHint = () => applyDecorators(IsString(), Length(10, 1000));
 /** Answers the template fills in; checked against the shirt type's questions. */
 const Defaults = () => applyDecorators(IsOptional(), Transform(parseJson), IsObject());
-const SortOrder = () => applyDecorators(IsOptional(), Type(() => Number), IsInt(), Min(-100000), Max(100000));
+const SortOrder = () =>
+  applyDecorators(
+    IsOptional(),
+    Type(() => Number),
+    IsInt(),
+    Min(-100000),
+    Max(100000),
+  );
 const Active = () => applyDecorators(IsOptional(), Transform(parseBoolean), IsBoolean());
 
 /** A new template. Its shirt type is fixed for good, since each draft is made for one shirt type. */

@@ -38,7 +38,11 @@ export class NanoBananaProvider extends ImageProvider {
   async generate(request: ImageRequest): Promise<ImageResult> {
     const body = await this.call(request);
     const image = this.extractImage(body);
-    return { image, model: this.model, costUsd: COST_PER_IMAGE_USD[this.model] ?? COST_PER_IMAGE_USD[NANO_BANANA_2] };
+    return {
+      image,
+      model: this.model,
+      costUsd: COST_PER_IMAGE_USD[this.model] ?? COST_PER_IMAGE_USD[NANO_BANANA_2],
+    };
   }
 
   private async call({ prompt, images }: ImageRequest) {
@@ -69,7 +73,8 @@ export class NanoBananaProvider extends ImageProvider {
       const cause = error instanceof Error ? error.cause : undefined;
       const code = cause && typeof cause === 'object' && 'code' in cause ? cause.code : undefined;
       const reason = error instanceof Error && error.name === 'TimeoutError' ? 'TIMEOUT' : code;
-      const suffix = typeof reason === 'string' && /^[A-Z_0-9]{1,48}$/.test(reason) ? ` (${reason})` : '';
+      const suffix =
+        typeof reason === 'string' && /^[A-Z_0-9]{1,48}$/.test(reason) ? ` (${reason})` : '';
       throw new ImageProviderError('Image API could not be reached' + suffix, true);
     }
 

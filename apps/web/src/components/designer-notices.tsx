@@ -14,7 +14,12 @@ const COUNT = /^\(\d+\) /;
 
 /** Shows a browser notice only while the designer looks at another tab or window. */
 function notify(title: string, body: string, href: string, open: (href: string) => void) {
-  if (!supported() || Notification.permission !== 'granted' || document.visibilityState === 'visible') return;
+  if (
+    !supported() ||
+    Notification.permission !== 'granted' ||
+    document.visibilityState === 'visible'
+  )
+    return;
   const notice = new Notification(title, { body, tag: href });
   notice.onclick = () => {
     window.focus();
@@ -47,11 +52,18 @@ export function DesignerNotices() {
           if (mine !== latest) return;
           setWaiting(rows.length);
           const known = seen.current;
-          seen.current = new Set(rows.map(row => row.id));
+          seen.current = new Set(rows.map((row) => row.id));
           if (!known) return;
-          const fresh = rows.filter(row => !known.has(row.id));
-          if (fresh.length === 1) notify(`Task mới: ${fresh[0].productName}`, fresh[0].requirement, '/designer', open);
-          else if (fresh.length > 1) notify(`${fresh.length} task mới đang chờ`, 'Mở khu vực designer để nhận task.', '/designer', open);
+          const fresh = rows.filter((row) => !known.has(row.id));
+          if (fresh.length === 1)
+            notify(`Task mới: ${fresh[0].productName}`, fresh[0].requirement, '/designer', open);
+          else if (fresh.length > 1)
+            notify(
+              `${fresh.length} task mới đang chờ`,
+              'Mở khu vực designer để nhận task.',
+              '/designer',
+              open,
+            );
         },
         () => undefined,
       );

@@ -55,11 +55,7 @@ export interface TemplateQuestion extends BaseQuestion {
 }
 
 export type Question =
-  | ChoiceQuestion
-  | TextQuestion
-  | UploadQuestion
-  | ColoursQuestion
-  | TemplateQuestion;
+  ChoiceQuestion | TextQuestion | UploadQuestion | ColoursQuestion | TemplateQuestion;
 
 /** One step of the question page. */
 export interface QuestionSection {

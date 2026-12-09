@@ -1,5 +1,5 @@
-@import "tailwindcss";
-@import "tw-animate-css";
+@import 'tailwindcss';
+@import 'tw-animate-css';
 
 :root {
   /* Core Surfaces (OKLCH) — Monochrome Chrome + Seamless #F2F2EE Studio Stone */
@@ -176,7 +176,10 @@
     cursor: not-allowed;
   }
 
-  h1, h2, h3, h4 {
+  h1,
+  h2,
+  h3,
+  h4 {
     margin: 0;
     text-wrap: balance;
   }
@@ -187,7 +190,7 @@
   }
 
   /* Default form controls for pages not yet migrated to components/ui */
-  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]),
+  input:not([type='checkbox']):not([type='radio']):not([type='file']):not([type='color']),
   select,
   textarea {
     width: 100%;
@@ -201,7 +204,9 @@
     font: inherit;
     font-size: 0.9375rem;
     line-height: 1.45;
-    transition: border-color var(--duration-fast) var(--ease-out-expo), box-shadow var(--duration-fast) var(--ease-out-expo);
+    transition:
+      border-color var(--duration-fast) var(--ease-out-expo),
+      box-shadow var(--duration-fast) var(--ease-out-expo);
   }
 
   textarea {
@@ -223,7 +228,7 @@
     box-shadow: 0 0 0 2px oklch(0.178 0 0 / 0.14);
   }
 
-  input[type="checkbox"] {
+  input[type='checkbox'] {
     width: 1.125rem;
     height: 1.125rem;
     accent-color: var(--foreground);
@@ -412,7 +417,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

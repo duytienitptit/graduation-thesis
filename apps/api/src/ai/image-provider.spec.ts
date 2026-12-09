@@ -8,8 +8,7 @@ import { NANO_BANANA_2, NanoBananaProvider } from './nano-banana.provider.js';
 const SECRET = 'test-secret-key';
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
 
-const json = (status: number, body: unknown) =>
-  new Response(JSON.stringify(body), { status });
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
 const imageBody = {
   candidates: [
@@ -92,9 +91,11 @@ describe('NanoBananaProvider', () => {
     expect(error.message).not.toContain(SECRET);
   });
 
-  it('names Google\'s status, and does not retry a reached spend cap', async () => {
+  it("names Google's status, and does not retry a reached spend cap", async () => {
     fetchMock.mockResolvedValue(
-      json(429, { error: { status: 'RESOURCE_EXHAUSTED', message: 'Too many requests, try later' } }),
+      json(429, {
+        error: { status: 'RESOURCE_EXHAUSTED', message: 'Too many requests, try later' },
+      }),
     );
     const limited = (await generate().catch((e) => e)) as ImageProviderError;
     expect(limited.message).toBe('Image API returned 429 (RESOURCE_EXHAUSTED)');
@@ -136,8 +137,7 @@ describe('NanoBananaProvider', () => {
 });
 
 describe('createImageProvider', () => {
-  const config = (values: Record<string, string>) =>
-    new ConfigService(values) as ConfigService;
+  const config = (values: Record<string, string>) => new ConfigService(values) as ConfigService;
 
   it('uses the fake provider unless told otherwise', () => {
     const before = process.env.IMAGE_PROVIDER;

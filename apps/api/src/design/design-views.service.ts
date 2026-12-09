@@ -18,7 +18,13 @@ import { TaskAccessService } from '../task/task-access.service.js';
 import { lockSession, OPEN_TASK_STATUSES, TasksService } from '../task/tasks.service.js';
 import { Answers, uploadedFileIds } from './answers.js';
 import { DesignSessionService, SpecSnapshot } from './design-session.service.js';
-import { buildBackPrompt, buildCloseUpPrompt, buildExtraViewPrompt, buildViewEditPrompt, viewTexts } from './prompt-builder.js';
+import {
+  buildBackPrompt,
+  buildCloseUpPrompt,
+  buildExtraViewPrompt,
+  buildViewEditPrompt,
+  viewTexts,
+} from './prompt-builder.js';
 import { QUESTION_SETS } from './question-sets.js';
 
 const GENERATED_VIEWS = ['BACK', 'CLOSE_UP'] as const;
@@ -154,15 +160,21 @@ export class DesignViewsService {
     if (!request || !view.versionId) return this.startJob(customer, session, view);
 
     // A back the designer described has no texts from the answers to hold it to.
-    const front = await this.prisma.productView.findFirstOrThrow({ where: { sessionId, type: 'FRONT' } });
-    const designerBack = view.type === 'BACK' && (await this.designerBack(sessionId, front.versionId!));
+    const front = await this.prisma.productView.findFirstOrThrow({
+      where: { sessionId, type: 'FRONT' },
+    });
+    const designerBack =
+      view.type === 'BACK' && (await this.designerBack(sessionId, front.versionId!));
     return this.jobs.enqueue({
       sessionId,
       customerId: customer.id,
       kind: 'VIEW',
       viewId: view.id,
       parentVersionId: view.versionId,
-      prompt: buildViewEditPrompt(request, designerBack ? [] : viewTexts(view.type, session.answers as Answers)),
+      prompt: buildViewEditPrompt(
+        request,
+        designerBack ? [] : viewTexts(view.type, session.answers as Answers),
+      ),
       referenceFileIds: [],
       editRequest: request,
     });

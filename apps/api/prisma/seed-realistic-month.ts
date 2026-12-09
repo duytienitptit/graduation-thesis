@@ -155,7 +155,10 @@ async function editedVariant(templateId: string, variantIndex: number): Promise<
   return buf;
 }
 
-async function backImage(shirtType: ShirtType, alt = false): Promise<{ buf: Buffer; mime: string }> {
+async function backImage(
+  shirtType: ShirtType,
+  alt = false,
+): Promise<{ buf: Buffer; mime: string }> {
   if (shirtType === 'PRINTED') {
     const file = alt ? resolve(LOCKED_DIR, 'P-BACK.jpg') : resolve(VIEW_DIR, 'printed-back.jpg');
     return { buf: await loadAsset(file), mime: 'image/jpeg' };
@@ -202,31 +205,86 @@ async function uploadFile(
 // Roster builders for realistic Vietnamese classes, teams & companies
 // ---------------------------------------------------------------------------
 const MALE_PLAYERS = [
-  'MINH KHANG', 'TUẤN ANH', 'HOÀNG LONG', 'QUANG HẢI', 'VĂN ĐỨC', 'TIẾN LINH',
-  'ĐỨC CHINH', 'GIA HUY', 'THÀNH ĐẠT', 'QUỐC BẢO', 'HẢI NAM', 'TRUNG KIÊN',
-  'NHẬT MINH', 'ĐĂNG KHOA', 'PHÚC HƯNG', 'BẢO KHÁNH', 'DUY MẠNH', 'XUÂN TRƯỜNG',
-  'CÔNG PHƯỢNG', 'NGỌC HẢI', 'VĂN TOÀN', 'THANH BÌNH', 'HỒNG DUY', 'TẤN TÀI',
-  'HOÀNG ĐỨC', 'VIỆT ANH', 'TUẤN HẢI', 'THÁI SƠN', 'VĂN KHANG', 'ĐÌNH BẮC',
+  'MINH KHANG',
+  'TUẤN ANH',
+  'HOÀNG LONG',
+  'QUANG HẢI',
+  'VĂN ĐỨC',
+  'TIẾN LINH',
+  'ĐỨC CHINH',
+  'GIA HUY',
+  'THÀNH ĐẠT',
+  'QUỐC BẢO',
+  'HẢI NAM',
+  'TRUNG KIÊN',
+  'NHẬT MINH',
+  'ĐĂNG KHOA',
+  'PHÚC HƯNG',
+  'BẢO KHÁNH',
+  'DUY MẠNH',
+  'XUÂN TRƯỜNG',
+  'CÔNG PHƯỢNG',
+  'NGỌC HẢI',
+  'VĂN TOÀN',
+  'THANH BÌNH',
+  'HỒNG DUY',
+  'TẤN TÀI',
+  'HOÀNG ĐỨC',
+  'VIỆT ANH',
+  'TUẤN HẢI',
+  'THÁI SƠN',
+  'VĂN KHANG',
+  'ĐÌNH BẮC',
 ];
 
 const FEMALE_PLAYERS = [
-  'PHƯƠNG THẢO', 'THU HIỀN', 'NGỌC ÁNH', 'QUỲNH NHƯ', 'MỸ LINH', 'KHÁNH VY',
-  'THẢO NHI', 'LAN ANH', 'MINH THƯ', 'HỒNG NHUNG', 'THANH TRÚC', 'BẢO NGỌC',
-  'KIM NGÂN', 'NHẬT LỆ', 'HẢI YẾN', 'DIỄM MY', 'TƯỜNG VI', 'PHƯƠNG UYÊN',
-  'MAI PHƯƠNG', 'GIA HÂN', 'THÙY DƯƠNG', 'NGỌC HÂN', 'AN NHIÊN', 'KHÁNH LINH',
+  'PHƯƠNG THẢO',
+  'THU HIỀN',
+  'NGỌC ÁNH',
+  'QUỲNH NHƯ',
+  'MỸ LINH',
+  'KHÁNH VY',
+  'THẢO NHI',
+  'LAN ANH',
+  'MINH THƯ',
+  'HỒNG NHUNG',
+  'THANH TRÚC',
+  'BẢO NGỌC',
+  'KIM NGÂN',
+  'NHẬT LỆ',
+  'HẢI YẾN',
+  'DIỄM MY',
+  'TƯỜNG VI',
+  'PHƯƠNG UYÊN',
+  'MAI PHƯƠNG',
+  'GIA HÂN',
+  'THÙY DƯƠNG',
+  'NGỌC HÂN',
+  'AN NHIÊN',
+  'KHÁNH LINH',
 ];
 
 const SIZES_LIST = ['S', 'M', 'L', 'XL', '2XL', '3XL'];
 
-function makeTeamRoster(count: number, gender: 'male' | 'female' | 'mixed', seedOffset: number): Member[] {
+function makeTeamRoster(
+  count: number,
+  gender: 'male' | 'female' | 'mixed',
+  seedOffset: number,
+): Member[] {
   const pool =
     gender === 'female'
       ? FEMALE_PLAYERS
       : gender === 'male'
         ? MALE_PLAYERS
         : [...MALE_PLAYERS.slice(0, 15), ...FEMALE_PLAYERS.slice(0, 15)];
-  const sizeCycle = gender === 'female' ? ['S', 'M', 'M', 'L', 'S', 'M', 'L', 'XL'] : ['M', 'L', 'L', 'XL', 'M', 'L', '2XL', 'XL'];
-  const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 27, 29, 30, 33, 68, 77, 88, 99];
+  const sizeCycle =
+    gender === 'female'
+      ? ['S', 'M', 'M', 'L', 'S', 'M', 'L', 'XL']
+      : ['M', 'L', 'L', 'XL', 'M', 'L', '2XL', 'XL'];
+  const numbers = [
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 27, 29, 30,
+    33, 68, 77, 88, 99,
+  ];
   const members: Member[] = [];
   for (let i = 0; i < count; i++) {
     const name = pool[(i + seedOffset) % pool.length];
@@ -251,9 +309,7 @@ function makePrintedRoster(sizeCounts: Record<string, number>): Member[] {
 // ---------------------------------------------------------------------------
 // Catalog helpers
 // ---------------------------------------------------------------------------
-const PRODUCT_MAP = new Map<string, Product>(
-  PRODUCTS.map((p) => [p.id, { ...p, active: true }]),
-);
+const PRODUCT_MAP = new Map<string, Product>(PRODUCTS.map((p) => [p.id, { ...p, active: true }]));
 const TEMPLATE_MAP = new Map(TEMPLATES.map((t) => [t.id, t]));
 
 function buildSpecSnapshot(opts: {
@@ -272,7 +328,11 @@ function buildSpecSnapshot(opts: {
   const rawMaterial = product.materials.find((m) => m.id === opts.materialId)!;
   const base: SpecSnapshot = {
     product: { id: product.id, name: product.name, shirtType: product.shirtType },
-    colour: { id: rawColour.id, name: fromDesign ? DESIGN_COLOUR : rawColour.name, hex: rawColour.hex },
+    colour: {
+      id: rawColour.id,
+      name: fromDesign ? DESIGN_COLOUR : rawColour.name,
+      hex: rawColour.hex,
+    },
     material: { id: rawMaterial.id, name: rawMaterial.name },
     size: opts.singleSize ?? '',
     quantity: opts.singleQuantity ?? 0,
@@ -370,10 +430,7 @@ const BANK_ACCOUNT = {
   accountName: 'CONG TY TNHH FAXTECH',
 };
 
-const HIDDEN_TEMPLATE_IDS = new Set([
-  'printed-34-broken-prayer',
-  'football-46-tan-black',
-]);
+const HIDDEN_TEMPLATE_IDS = new Set(['printed-34-broken-prayer', 'football-46-tan-black']);
 
 async function main() {
   await wipeAll();
@@ -391,25 +448,138 @@ async function main() {
     daysAgo: number;
   }[] = [
     // Core demo accounts (keep exact emails for easy login with Demo@123456)
-    { key: 'admin1', email: 'quanli@example.test', name: 'Phạm Hoàng Anh', role: Role.ADMIN, daysAgo: 30 },
-    { key: 'admin2', email: 'cskh.linh@faxtech.vn', name: 'Đỗ Mỹ Linh', role: Role.ADMIN, daysAgo: 28 },
-    { key: 'prod1', email: 'xuong@example.test', name: 'Võ Thành Công', role: Role.PRODUCTION, daysAgo: 30 },
-    { key: 'prod2', email: 'xuong.huy@faxtech.vn', name: 'Bùi Gia Huy', role: Role.PRODUCTION, daysAgo: 25 },
-    { key: 'des1', email: 'designer@example.test', name: 'Trần Thảo Nhi', role: Role.DESIGNER, designerState: DesignerState.BUSY, daysAgo: 30 },
-    { key: 'des2', email: 'designer2@example.test', name: 'Lê Quốc Bảo', role: Role.DESIGNER, designerState: DesignerState.FREE, daysAgo: 29 },
-    { key: 'des3', email: 'designer.vy@faxtech.vn', name: 'Ngô Khánh Vy', role: Role.DESIGNER, designerState: DesignerState.BUSY, daysAgo: 26 },
-    { key: 'des4', email: 'designer.nam@faxtech.vn', name: 'Hoàng Hải Nam', role: Role.DESIGNER, designerState: DesignerState.PAUSED, daysAgo: 24 },
+    {
+      key: 'admin1',
+      email: 'quanli@example.test',
+      name: 'Phạm Hoàng Anh',
+      role: Role.ADMIN,
+      daysAgo: 30,
+    },
+    {
+      key: 'admin2',
+      email: 'cskh.linh@faxtech.vn',
+      name: 'Đỗ Mỹ Linh',
+      role: Role.ADMIN,
+      daysAgo: 28,
+    },
+    {
+      key: 'prod1',
+      email: 'xuong@example.test',
+      name: 'Võ Thành Công',
+      role: Role.PRODUCTION,
+      daysAgo: 30,
+    },
+    {
+      key: 'prod2',
+      email: 'xuong.huy@faxtech.vn',
+      name: 'Bùi Gia Huy',
+      role: Role.PRODUCTION,
+      daysAgo: 25,
+    },
+    {
+      key: 'des1',
+      email: 'designer@example.test',
+      name: 'Trần Thảo Nhi',
+      role: Role.DESIGNER,
+      designerState: DesignerState.BUSY,
+      daysAgo: 30,
+    },
+    {
+      key: 'des2',
+      email: 'designer2@example.test',
+      name: 'Lê Quốc Bảo',
+      role: Role.DESIGNER,
+      designerState: DesignerState.FREE,
+      daysAgo: 29,
+    },
+    {
+      key: 'des3',
+      email: 'designer.vy@faxtech.vn',
+      name: 'Ngô Khánh Vy',
+      role: Role.DESIGNER,
+      designerState: DesignerState.BUSY,
+      daysAgo: 26,
+    },
+    {
+      key: 'des4',
+      email: 'designer.nam@faxtech.vn',
+      name: 'Hoàng Hải Nam',
+      role: Role.DESIGNER,
+      designerState: DesignerState.PAUSED,
+      daysAgo: 24,
+    },
     // Customers
-    { key: 'cust1', email: 'khach@example.test', name: 'Nguyễn Minh Khang', role: Role.CUSTOMER, daysAgo: 29 },
-    { key: 'cust2', email: 'thuhien.12a1@gmail.com', name: 'Lê Thu Hiền', role: Role.CUSTOMER, daysAgo: 28 },
-    { key: 'cust3', email: 'tuananh.fc@gmail.com', name: 'Trần Tuấn Anh', role: Role.CUSTOMER, daysAgo: 27 },
-    { key: 'cust4', email: 'phuongthao.vb@gmail.com', name: 'Nguyễn Phương Thảo', role: Role.CUSTOMER, daysAgo: 25 },
-    { key: 'cust5', email: 'ducmanh.hr@techvina.vn', name: 'Phạm Đức Mạnh', role: Role.CUSTOMER, daysAgo: 23 },
-    { key: 'cust6', email: 'quynhnhu.design@gmail.com', name: 'Vũ Quỳnh Như', role: Role.CUSTOMER, daysAgo: 21 },
-    { key: 'cust7', email: 'hoanglong.bkhcm@gmail.com', name: 'Đặng Hoàng Long', role: Role.CUSTOMER, daysAgo: 19 },
-    { key: 'cust8', email: 'ngocanh.event@gmail.com', name: 'Trịnh Ngọc Ánh', role: Role.CUSTOMER, daysAgo: 15 },
-    { key: 'cust9', email: 'thanhdat.studio@gmail.com', name: 'Huỳnh Thành Đạt', role: Role.CUSTOMER, daysAgo: 11 },
-    { key: 'cust10', email: 'baotram.99@gmail.com', name: 'Phan Bảo Trâm', role: Role.CUSTOMER, active: false, daysAgo: 18 },
+    {
+      key: 'cust1',
+      email: 'khach@example.test',
+      name: 'Nguyễn Minh Khang',
+      role: Role.CUSTOMER,
+      daysAgo: 29,
+    },
+    {
+      key: 'cust2',
+      email: 'thuhien.12a1@gmail.com',
+      name: 'Lê Thu Hiền',
+      role: Role.CUSTOMER,
+      daysAgo: 28,
+    },
+    {
+      key: 'cust3',
+      email: 'tuananh.fc@gmail.com',
+      name: 'Trần Tuấn Anh',
+      role: Role.CUSTOMER,
+      daysAgo: 27,
+    },
+    {
+      key: 'cust4',
+      email: 'phuongthao.vb@gmail.com',
+      name: 'Nguyễn Phương Thảo',
+      role: Role.CUSTOMER,
+      daysAgo: 25,
+    },
+    {
+      key: 'cust5',
+      email: 'ducmanh.hr@techvina.vn',
+      name: 'Phạm Đức Mạnh',
+      role: Role.CUSTOMER,
+      daysAgo: 23,
+    },
+    {
+      key: 'cust6',
+      email: 'quynhnhu.design@gmail.com',
+      name: 'Vũ Quỳnh Như',
+      role: Role.CUSTOMER,
+      daysAgo: 21,
+    },
+    {
+      key: 'cust7',
+      email: 'hoanglong.bkhcm@gmail.com',
+      name: 'Đặng Hoàng Long',
+      role: Role.CUSTOMER,
+      daysAgo: 19,
+    },
+    {
+      key: 'cust8',
+      email: 'ngocanh.event@gmail.com',
+      name: 'Trịnh Ngọc Ánh',
+      role: Role.CUSTOMER,
+      daysAgo: 15,
+    },
+    {
+      key: 'cust9',
+      email: 'thanhdat.studio@gmail.com',
+      name: 'Huỳnh Thành Đạt',
+      role: Role.CUSTOMER,
+      daysAgo: 11,
+    },
+    {
+      key: 'cust10',
+      email: 'baotram.99@gmail.com',
+      name: 'Phan Bảo Trâm',
+      role: Role.CUSTOMER,
+      active: false,
+      daysAgo: 18,
+    },
   ];
 
   const U: Record<string, SeededUser> = {};
@@ -432,12 +602,19 @@ async function main() {
           userId: saved.id,
           state: def.designerState ?? DesignerState.FREE,
           createdAt,
-          updatedAt: def.designerState === DesignerState.PAUSED ? vnTime(2, 17, 0) : vnTime(0, 10, 0),
+          updatedAt:
+            def.designerState === DesignerState.PAUSED ? vnTime(2, 17, 0) : vnTime(0, 10, 0),
         },
       });
       designerProfileId = profile.id;
     }
-    U[def.key] = { id: saved.id, email: saved.email, name: saved.name, role: saved.role, designerProfileId };
+    U[def.key] = {
+      id: saved.id,
+      email: saved.email,
+      name: saved.name,
+      role: saved.role,
+      designerProfileId,
+    };
   }
 
   // Products
@@ -542,7 +719,8 @@ async function main() {
     },
   ];
 
-  const DISCOUNTS: Record<string, { id: string; code: string; kind: DiscountKind; value: number }> = {};
+  const DISCOUNTS: Record<string, { id: string; code: string; kind: DiscountKind; value: number }> =
+    {};
   for (const d of discountDefs) {
     const row = await prisma.discountCode.create({
       data: {
@@ -616,489 +794,900 @@ async function main() {
   const orderScenarios: OrderScenario[] = [
     // --- WEEK 1 (Days -29 to -23): Soft launch, all SHIPPED ---
     {
-      daysAgo: 29, hour: 10, customerKey: 'cust2', productId: 'printed-shirt', colourId: 'white', materialId: 'cotton',
+      daysAgo: 29,
+      hour: 10,
+      customerKey: 'cust2',
+      productId: 'printed-shirt',
+      colourId: 'white',
+      materialId: 'cotton',
       templateId: 'printed-01-capybara-chill',
-      answersExtra: { has_text: 'yes', text_content: '12A1 CHILL ĐI', back_print: 'printed', back_description: 'Danh sách 38 bạn lớp 12A1 xếp hình trái tim nhỏ sau gáy' },
+      answersExtra: {
+        has_text: 'yes',
+        text_content: '12A1 CHILL ĐI',
+        back_print: 'printed',
+        back_description: 'Danh sách 38 bạn lớp 12A1 xếp hình trái tim nhỏ sau gáy',
+      },
       members: makePrintedRoster({ S: 8, M: 14, L: 10, XL: 4, '2XL': 2 }),
       aiEdits: ['Đổi dòng chữ bên dưới thành 12A1 CHILL ĐI rõ nét hơn'],
-      couponKey: 'KHAITRUONG10', provider: 'SEPAY',
-      contactName: 'Lê Thu Hiền', phone: '0912348701',
+      couponKey: 'KHAITRUONG10',
+      provider: 'SEPAY',
+      contactName: 'Lê Thu Hiền',
+      phone: '0912348701',
       deliveryAddress: '235 Nguyễn Văn Cừ, Phường 4, Quận 5, TP. Hồ Chí Minh',
       orderNote: 'Giao giờ hành chính trước 16h để lớp phát trước lễ 20/11',
-      targetStatus: OrderStatus.SHIPPED, confirmAdminKey: 'admin1',
+      targetStatus: OrderStatus.SHIPPED,
+      confirmAdminKey: 'admin1',
       confirmNote: 'Đã gọi xác nhận đủ 38 áo cotton trắng, thống nhất in chữ 12A1 sắc nét.',
-      handoffNote: 'Đơn lớp 12A1 — 38 áo cotton 100% trắng. Kiểm tra kỹ lỗi chính tả chữ CHILL ĐI mặt trước và danh sách nhỏ mặt sau.',
-      prodKey: 'prod1', shipNote: 'Đã giao tận cổng trường THPT Lê Hồng Phong, lớp trưởng đã kiểm đủ 38 áo.',
+      handoffNote:
+        'Đơn lớp 12A1 — 38 áo cotton 100% trắng. Kiểm tra kỹ lỗi chính tả chữ CHILL ĐI mặt trước và danh sách nhỏ mặt sau.',
+      prodKey: 'prod1',
+      shipNote: 'Đã giao tận cổng trường THPT Lê Hồng Phong, lớp trưởng đã kiểm đủ 38 áo.',
     },
     {
-      daysAgo: 28, hour: 14, customerKey: 'cust1', productId: 'football-shirt', materialId: 'cool-knit',
+      daysAgo: 28,
+      hour: 14,
+      customerKey: 'cust1',
+      productId: 'football-shirt',
+      materialId: 'cool-knit',
       templateId: 'football-04-red-navy',
-      answersExtra: { team_name: 'FC PHỐ NÚI', sample_name: 'MINH KHANG', sample_number: '10', has_logo: 'yes', logo_position: 'left-chest', logo_brief: 'Huy hiệu khiên đỏ vàng có hình quả bóng và năm 2024' },
+      answersExtra: {
+        team_name: 'FC PHỐ NÚI',
+        sample_name: 'MINH KHANG',
+        sample_number: '10',
+        has_logo: 'yes',
+        logo_position: 'left-chest',
+        logo_brief: 'Huy hiệu khiên đỏ vàng có hình quả bóng và năm 2024',
+      },
       members: makeTeamRoster(16, 'male', 0),
-      aiEdits: ['Làm logo ngực trái nổi bật hơn trên nền đỏ', 'Đổi font số lưng sang kiểu thể thao nét dày'],
+      aiEdits: [
+        'Làm logo ngực trái nổi bật hơn trên nền đỏ',
+        'Đổi font số lưng sang kiểu thể thao nét dày',
+      ],
       failedAiAttempt: true,
-      couponKey: 'KHAITRUONG10', provider: 'SEPAY',
-      contactName: 'Nguyễn Minh Khang', phone: '0908456123',
+      couponKey: 'KHAITRUONG10',
+      provider: 'SEPAY',
+      contactName: 'Nguyễn Minh Khang',
+      phone: '0908456123',
       deliveryAddress: '48 Hoàng Hoa Thám, Phường 7, Quận Bình Thạnh, TP. Hồ Chí Minh',
       orderNote: 'Gọi trước khi giao 30 phút, giao tại sân bóng Mini Bình Thạnh',
-      targetStatus: OrderStatus.SHIPPED, confirmAdminKey: 'admin1',
+      targetStatus: OrderStatus.SHIPPED,
+      confirmAdminKey: 'admin1',
       confirmNote: 'Anh Khang chốt đủ 16 bộ thun lạnh, kiểm tra đúng tên số từng cầu thủ.',
-      handoffNote: '16 bộ đá bóng FC Phố Núi, in tên + số sau lưng theo danh sách đính kèm. Logo khiên ngực trái.',
-      prodKey: 'prod1', shipNote: 'Đã gửi giao hàng nhanh GHTK mã vận đơn GHTK89210412 — khách đã nhận.',
+      handoffNote:
+        '16 bộ đá bóng FC Phố Núi, in tên + số sau lưng theo danh sách đính kèm. Logo khiên ngực trái.',
+      prodKey: 'prod1',
+      shipNote: 'Đã gửi giao hàng nhanh GHTK mã vận đơn GHTK89210412 — khách đã nhận.',
     },
     {
-      daysAgo: 27, hour: 11, customerKey: 'cust3', productId: 'football-shirt', materialId: 'mesh',
+      daysAgo: 27,
+      hour: 11,
+      customerKey: 'cust3',
+      productId: 'football-shirt',
+      materialId: 'mesh',
       templateId: 'football-01-yellow-blue',
-      answersExtra: { team_name: 'FC SÔNG HÀN', sample_name: 'TUẤN ANH', sample_number: '7', has_logo: 'yes', logo_position: 'left-chest', sponsor: 'CÀ PHÊ PHỐ' },
+      answersExtra: {
+        team_name: 'FC SÔNG HÀN',
+        sample_name: 'TUẤN ANH',
+        sample_number: '7',
+        has_logo: 'yes',
+        logo_position: 'left-chest',
+        sponsor: 'CÀ PHÊ PHỐ',
+      },
       members: makeTeamRoster(20, 'male', 3),
       aiEdits: ['Thêm chữ nhà tài trợ CÀ PHÊ PHỐ màu xanh đậm giữa ngực'],
       designerFlow: {
         designerKey: 'des1',
-        requirement: 'Chỉnh giúp logo FC Sông Hàn sắc nét hơn và cân đối lại dòng chữ nhà tài trợ giữa ngực cho hài hòa với cổ áo.',
-        customerMsgs: ['Chào bạn, nhờ bạn cân lại chữ CÀ PHÊ PHỐ nhỏ lại 1 chút và đẩy logo đội lên cao hơn khoảng 2cm nhé.', 'Mẫu mới nhìn rất ưng rồi bạn ơi! Mình chốt mẫu này nhé.'],
-        designerMsgs: ['Chào anh Tuấn Anh, em đã nhận yêu cầu. Em gửi trước bản chỉnh bố cục logo và chữ giữa ngực để anh xem nhé.', 'Dạ em xuất file in hoàn chỉnh kèm mô tả mặt sau chuẩn rồi ạ, em bấm hoàn tất để anh duyệt góc nhé!'],
-        backDescription: 'Lưng áo vàng trơn, in tên cầu thủ phía trên và số áo lớn màu xanh dương đậm viền trắng theo danh sách 20 người.',
-        takeMins: 22, workHours: 3.2,
+        requirement:
+          'Chỉnh giúp logo FC Sông Hàn sắc nét hơn và cân đối lại dòng chữ nhà tài trợ giữa ngực cho hài hòa với cổ áo.',
+        customerMsgs: [
+          'Chào bạn, nhờ bạn cân lại chữ CÀ PHÊ PHỐ nhỏ lại 1 chút và đẩy logo đội lên cao hơn khoảng 2cm nhé.',
+          'Mẫu mới nhìn rất ưng rồi bạn ơi! Mình chốt mẫu này nhé.',
+        ],
+        designerMsgs: [
+          'Chào anh Tuấn Anh, em đã nhận yêu cầu. Em gửi trước bản chỉnh bố cục logo và chữ giữa ngực để anh xem nhé.',
+          'Dạ em xuất file in hoàn chỉnh kèm mô tả mặt sau chuẩn rồi ạ, em bấm hoàn tất để anh duyệt góc nhé!',
+        ],
+        backDescription:
+          'Lưng áo vàng trơn, in tên cầu thủ phía trên và số áo lớn màu xanh dương đậm viền trắng theo danh sách 20 người.',
+        takeMins: 22,
+        workHours: 3.2,
       },
-      couponKey: 'DOIBONG5', provider: 'MOMO',
-      contactName: 'Trần Tuấn Anh', phone: '0935771290',
+      couponKey: 'DOIBONG5',
+      provider: 'MOMO',
+      contactName: 'Trần Tuấn Anh',
+      phone: '0935771290',
       deliveryAddress: '112 Nguyễn Văn Linh, Quận Hải Châu, TP. Đà Nẵng',
       orderNote: 'Đóng gói từng bộ theo size giúp đội',
-      targetStatus: OrderStatus.SHIPPED, confirmAdminKey: 'admin2',
+      targetStatus: OrderStatus.SHIPPED,
+      confirmAdminKey: 'admin2',
       confirmNote: 'Đã gọi xác nhận anh Tuấn Anh, ship Viettel Post ra Đà Nẵng 2 ngày.',
-      handoffNote: '20 bộ FC Sông Hàn vải thun mè. File thiết kế từ designer Trần Thảo Nhi, kiểm tra đúng chữ CÀ PHÊ PHỐ.',
-      prodKey: 'prod2', shipNote: 'Đã giao qua Viettel Post mã VTP7741209 — xác nhận đã phát thành công.',
+      handoffNote:
+        '20 bộ FC Sông Hàn vải thun mè. File thiết kế từ designer Trần Thảo Nhi, kiểm tra đúng chữ CÀ PHÊ PHỐ.',
+      prodKey: 'prod2',
+      shipNote: 'Đã giao qua Viettel Post mã VTP7741209 — xác nhận đã phát thành công.',
     },
     {
-      daysAgo: 25, hour: 15, customerKey: 'cust4', productId: 'volleyball-shirt', materialId: 'mesh',
+      daysAgo: 25,
+      hour: 15,
+      customerKey: 'cust4',
+      productId: 'volleyball-shirt',
+      materialId: 'mesh',
       templateId: 'volleyball-04-white-cyan',
-      answersExtra: { team_name: 'UEH VOLLEY', sample_name: 'PHƯƠNG THẢO', sample_number: '9', has_logo: 'yes', logo_position: 'left-chest', number_position: 'both', libero: 'yes', libero_note: 'Áo libero màu xanh navy đậm (số 1)' },
+      answersExtra: {
+        team_name: 'UEH VOLLEY',
+        sample_name: 'PHƯƠNG THẢO',
+        sample_number: '9',
+        has_logo: 'yes',
+        logo_position: 'left-chest',
+        number_position: 'both',
+        libero: 'yes',
+        libero_note: 'Áo libero màu xanh navy đậm (số 1)',
+      },
       members: makeTeamRoster(14, 'female', 0),
       aiEdits: ['Đổi số áo mặt trước nhỏ gọn ở giữa ngực dưới logo'],
       provider: 'SEPAY',
-      contactName: 'Nguyễn Phương Thảo', phone: '0978234510',
+      contactName: 'Nguyễn Phương Thảo',
+      phone: '0978234510',
       deliveryAddress: '59C Nguyễn Đình Chiểu, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh',
       orderNote: 'Nhớ làm riêng 1 áo Libero số 1 màu xanh navy nhé shop',
-      targetStatus: OrderStatus.SHIPPED, confirmAdminKey: 'admin2',
+      targetStatus: OrderStatus.SHIPPED,
+      confirmAdminKey: 'admin2',
       confirmNote: 'Chị Thảo xác nhận 13 áo trắng sóng xanh + 1 áo Libero số 1 xanh navy.',
-      handoffNote: '14 bộ bóng chuyền nữ UEH Volley (13 trắng + 1 Libero số 1 màu navy). In số cả hai mặt.',
-      prodKey: 'prod1', shipNote: 'Đã giao tận cổng cơ sở A UEH, chị Thảo đã ký nhận.',
+      handoffNote:
+        '14 bộ bóng chuyền nữ UEH Volley (13 trắng + 1 Libero số 1 màu navy). In số cả hai mặt.',
+      prodKey: 'prod1',
+      shipNote: 'Đã giao tận cổng cơ sở A UEH, chị Thảo đã ký nhận.',
     },
     {
-      daysAgo: 23, hour: 10, customerKey: 'cust5', productId: 'printed-shirt', colourId: 'navy', materialId: 'cool-knit',
+      daysAgo: 23,
+      hour: 10,
+      customerKey: 'cust5',
+      productId: 'printed-shirt',
+      colourId: 'navy',
+      materialId: 'cool-knit',
       templateId: 'printed-15-chay-deadline',
-      answersExtra: { has_text: 'yes', text_content: 'TECHVINA TEAM', back_print: 'printed', back_description: 'Logo TechVina nhỏ sau cổ áo màu trắng' },
+      answersExtra: {
+        has_text: 'yes',
+        text_content: 'TECHVINA TEAM',
+        back_print: 'printed',
+        back_description: 'Logo TechVina nhỏ sau cổ áo màu trắng',
+      },
       members: makePrintedRoster({ S: 6, M: 18, L: 16, XL: 8, '2XL': 4 }),
       aiEdits: ['Thay chữ DEADLINE thành TECHVINA TEAM giữ nguyên chú vịt dễ thương'],
-      couponKey: 'AOLOP100K', provider: 'SEPAY',
-      contactName: 'Phạm Đức Mạnh', phone: '0903812445',
+      couponKey: 'AOLOP100K',
+      provider: 'SEPAY',
+      contactName: 'Phạm Đức Mạnh',
+      phone: '0903812445',
       deliveryAddress: 'Tầng 8, Tòa nhà E-Town 2, 364 Cộng Hòa, Quận Tân Bình, TP. Hồ Chí Minh',
       orderNote: 'Cần xuất biên lai thanh toán cho phòng kế toán công ty',
-      targetStatus: OrderStatus.SHIPPED, confirmAdminKey: 'admin1',
-      confirmNote: 'Anh Mạnh HR TechVina chốt 52 áo thun lạnh xanh navy, giảm 10% sỉ + mã AOLOP100K.',
-      handoffNote: '52 áo thun lạnh xanh navy cho công ty TechVina. In lụa chuyển nhiệt chống bong tróc.',
-      prodKey: 'prod2', shipNote: 'Đã giao lên lễ tân tòa nhà E-Town 2, anh Mạnh xác nhận đủ hàng.',
+      targetStatus: OrderStatus.SHIPPED,
+      confirmAdminKey: 'admin1',
+      confirmNote:
+        'Anh Mạnh HR TechVina chốt 52 áo thun lạnh xanh navy, giảm 10% sỉ + mã AOLOP100K.',
+      handoffNote:
+        '52 áo thun lạnh xanh navy cho công ty TechVina. In lụa chuyển nhiệt chống bong tróc.',
+      prodKey: 'prod2',
+      shipNote: 'Đã giao lên lễ tân tòa nhà E-Town 2, anh Mạnh xác nhận đủ hàng.',
     },
 
     // --- WEEK 2 (Days -21 to -15): Growing traction + 1 CANCELLED ---
     {
-      daysAgo: 21, hour: 16, customerKey: 'cust6', productId: 'printed-shirt', colourId: 'black', materialId: 'cvc',
+      daysAgo: 21,
+      hour: 16,
+      customerKey: 'cust6',
+      productId: 'printed-shirt',
+      colourId: 'black',
+      materialId: 'cvc',
       templateId: 'printed-02-neko-ramen',
       answersExtra: { has_text: 'yes', text_content: 'SAIGON SNAP CLUB', back_print: 'plain' },
       members: makePrintedRoster({ S: 4, M: 10, L: 8, XL: 3 }),
       aiEdits: ['Thêm dòng chữ SAIGON SNAP CLUB kiểu retro dưới bát mì'],
       designerFlow: {
         designerKey: 'des2',
-        requirement: 'Chỉnh giúp viền hình in hòa vào nền áo đen tự nhiên, không bị viền vuông thô.',
-        customerMsgs: ['Nhờ designer tách nền sạch để in DTG lên áo đen đẹp hơn nha.', 'Đẹp quá! Mình đồng ý mẫu này luôn.'],
-        designerMsgs: ['Chào chị Quỳnh Như, em đã xử lý tách nền halftone mượt vào vải đen, gửi chị duyệt thử ạ.', 'Cảm ơn chị, em đã gửi bản hoàn thiện nét cao sẵn sàng in ạ!'],
+        requirement:
+          'Chỉnh giúp viền hình in hòa vào nền áo đen tự nhiên, không bị viền vuông thô.',
+        customerMsgs: [
+          'Nhờ designer tách nền sạch để in DTG lên áo đen đẹp hơn nha.',
+          'Đẹp quá! Mình đồng ý mẫu này luôn.',
+        ],
+        designerMsgs: [
+          'Chào chị Quỳnh Như, em đã xử lý tách nền halftone mượt vào vải đen, gửi chị duyệt thử ạ.',
+          'Cảm ơn chị, em đã gửi bản hoàn thiện nét cao sẵn sàng in ạ!',
+        ],
         backDescription: 'Mặt sau để trơn hoàn toàn trên nền vải cotton CVC màu đen.',
-        takeMins: 15, workHours: 2.1,
+        takeMins: 15,
+        workHours: 2.1,
       },
       provider: 'MOMO',
-      contactName: 'Vũ Quỳnh Như', phone: '0984129300',
+      contactName: 'Vũ Quỳnh Như',
+      phone: '0984129300',
       deliveryAddress: '84 Pasteur, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
       orderNote: 'Gói kèm túi zip từng áo giúp CLB nha shop',
-      targetStatus: OrderStatus.SHIPPED, confirmAdminKey: 'admin2',
+      targetStatus: OrderStatus.SHIPPED,
+      confirmAdminKey: 'admin2',
       confirmNote: 'Đã xác nhận 25 áo CVC đen cho CLB Nhiếp ảnh, kiểm tra file tách nền của Bảo.',
       handoffNote: '25 áo CVC đen in DTG không nền. Đóng túi zip riêng từng chiếc.',
-      prodKey: 'prod1', shipNote: 'Giao nội thành Q1 bằng Ahamove — đã nhận hàng.',
+      prodKey: 'prod1',
+      shipNote: 'Giao nội thành Q1 bằng Ahamove — đã nhận hàng.',
     },
     {
-      daysAgo: 19, hour: 13, customerKey: 'cust7', productId: 'football-shirt', materialId: 'cool-knit',
+      daysAgo: 19,
+      hour: 13,
+      customerKey: 'cust7',
+      productId: 'football-shirt',
+      materialId: 'cool-knit',
       templateId: 'football-15-royal-blue-white',
-      answersExtra: { team_name: 'BK IT UNITED', sample_name: 'HOÀNG LONG', sample_number: '8', has_logo: 'yes', logo_position: 'left-chest' },
+      answersExtra: {
+        team_name: 'BK IT UNITED',
+        sample_name: 'HOÀNG LONG',
+        sample_number: '8',
+        has_logo: 'yes',
+        logo_position: 'left-chest',
+      },
       members: makeTeamRoster(15, 'male', 7),
       aiEdits: [],
       provider: 'SEPAY',
-      contactName: 'Đặng Hoàng Long', phone: '0918654321',
+      contactName: 'Đặng Hoàng Long',
+      phone: '0918654321',
       deliveryAddress: '268 Lý Thường Kiệt, Phường 14, Quận 10, TP. Hồ Chí Minh',
       orderNote: 'Đặt cho giải khoa tháng sau',
-      targetStatus: OrderStatus.CANCELLED, confirmAdminKey: 'admin2',
-      cancelNote: 'Khách báo giải khoa dời sang học kỳ sau nên xin hủy đơn và hoàn cọc qua chuyển khoản.',
+      targetStatus: OrderStatus.CANCELLED,
+      confirmAdminKey: 'admin2',
+      cancelNote:
+        'Khách báo giải khoa dời sang học kỳ sau nên xin hủy đơn và hoàn cọc qua chuyển khoản.',
     },
     {
-      daysAgo: 17, hour: 11, customerKey: 'cust8', productId: 'volleyball-shirt', materialId: 'cool-knit',
+      daysAgo: 17,
+      hour: 11,
+      customerKey: 'cust8',
+      productId: 'volleyball-shirt',
+      materialId: 'cool-knit',
       templateId: 'volleyball-06-yellow-blue',
-      answersExtra: { team_name: 'CLB BÌNH THẠNH', sample_name: 'NGỌC ÁNH', sample_number: '12', has_logo: 'no', number_position: 'both', libero: 'no' },
+      answersExtra: {
+        team_name: 'CLB BÌNH THẠNH',
+        sample_name: 'NGỌC ÁNH',
+        sample_number: '12',
+        has_logo: 'no',
+        number_position: 'both',
+        libero: 'no',
+      },
       members: makeTeamRoster(22, 'mixed', 4),
       aiEdits: ['Tăng độ tương phản tia chớp xanh vàng ở ngực áo'],
-      couponKey: 'KHAITRUONG10', provider: 'SEPAY',
-      contactName: 'Trịnh Ngọc Ánh', phone: '0909334118',
+      couponKey: 'KHAITRUONG10',
+      provider: 'SEPAY',
+      contactName: 'Trịnh Ngọc Ánh',
+      phone: '0909334118',
       deliveryAddress: '192 Điện Biên Phủ, Phường 17, Quận Bình Thạnh, TP. Hồ Chí Minh',
       orderNote: 'Cần giao trước chủ nhật để kịp khai mạc giải',
-      targetStatus: OrderStatus.SHIPPED, confirmAdminKey: 'admin1',
-      confirmNote: 'Chị Ngọc Ánh xác nhận 22 bộ bóng chuyền hỗn hợp nam nữ, giao gấp trước cuối tuần.',
+      targetStatus: OrderStatus.SHIPPED,
+      confirmAdminKey: 'admin1',
+      confirmNote:
+        'Chị Ngọc Ánh xác nhận 22 bộ bóng chuyền hỗn hợp nam nữ, giao gấp trước cuối tuần.',
       handoffNote: '22 bộ bóng chuyền CLB Bình Thạnh (ưu tiên tiến độ). Số in 2 mặt rõ nét.',
-      prodKey: 'prod2', shipNote: 'Đã giao tận nhà thi đấu Bình Thạnh đúng hẹn.',
+      prodKey: 'prod2',
+      shipNote: 'Đã giao tận nhà thi đấu Bình Thạnh đúng hẹn.',
     },
     {
-      daysAgo: 15, hour: 16, customerKey: 'cust2', productId: 'printed-shirt', colourId: 'yellow', materialId: 'cotton',
+      daysAgo: 15,
+      hour: 16,
+      customerKey: 'cust2',
+      productId: 'printed-shirt',
+      colourId: 'yellow',
+      materialId: 'cotton',
       templateId: 'printed-26-cheems-bonk',
       answersExtra: { has_text: 'yes', text_content: 'NHÓM ĐỒ ÁN K22', back_print: 'plain' },
       members: makePrintedRoster({ S: 3, M: 6, L: 4, XL: 2 }),
       aiEdits: ['Đổi chữ BONK! thành NHÓM ĐỒ ÁN K22'],
       provider: 'MOMO',
-      contactName: 'Lê Thu Hiền', phone: '0912348701',
+      contactName: 'Lê Thu Hiền',
+      phone: '0912348701',
       deliveryAddress: '235 Nguyễn Văn Cừ, Phường 4, Quận 5, TP. Hồ Chí Minh',
       orderNote: 'Khách cũ đặt thêm cho nhóm bạn thân',
-      targetStatus: OrderStatus.SHIPPED, confirmAdminKey: 'admin2',
+      targetStatus: OrderStatus.SHIPPED,
+      confirmAdminKey: 'admin2',
       confirmNote: 'Bạn Hiền đặt lần 2, xác nhận nhanh 15 áo cotton vàng.',
       handoffNote: '15 áo cotton 100% vàng hình Cheems — khách quen ưu tiên kiểm tra màu in tươi.',
-      prodKey: 'prod1', shipNote: 'Giao nội thành Q5 thành công.',
+      prodKey: 'prod1',
+      shipNote: 'Giao nội thành Q5 thành công.',
     },
 
     // --- WEEK 3 (Days -14 to -8): Black Friday peak + rich designer & workshop activity ---
     {
-      daysAgo: 13, hour: 10, customerKey: 'cust5', productId: 'printed-shirt', colourId: 'white', materialId: 'cool-knit',
+      daysAgo: 13,
+      hour: 10,
+      customerKey: 'cust5',
+      productId: 'printed-shirt',
+      colourId: 'white',
+      materialId: 'cool-knit',
       templateId: 'printed-03-fly-high',
-      answersExtra: { has_text: 'yes', text_content: 'TECHVINA RUN 2026', back_print: 'printed', back_description: 'Danh sách nhà tài trợ và cự ly 5KM / 10KM ở lưng áo' },
+      answersExtra: {
+        has_text: 'yes',
+        text_content: 'TECHVINA RUN 2026',
+        back_print: 'printed',
+        back_description: 'Danh sách nhà tài trợ và cự ly 5KM / 10KM ở lưng áo',
+      },
       members: makePrintedRoster({ S: 10, M: 22, L: 20, XL: 10, '2XL': 4 }),
       aiEdits: ['Sửa tiêu đề thành TECHVINA RUN 2026 phong cách thể thao năng động'],
       designerFlow: {
         designerKey: 'des4',
-        requirement: 'Chỉnh bố cục mặt trước và vẽ dàn trang mặt sau gồm mốc cự ly 5KM / 10KM cùng logo công ty.',
-        customerMsgs: ['Anh gửi bố cục mặt sau nhé, để chữ 5KM - 10KM nhỏ gọn bên dưới logo TechVina.', 'Quá chuẩn em ơi, anh chốt mẫu này để kịp đặt đợt Black Friday!'],
-        designerMsgs: ['Chào anh Mạnh, em đã lên mẫu chỉnh mặt trước và dựng layout lưng áo rất thoáng ạ.', 'Dạ em đã hoàn tất file chuẩn in cho anh, chúc giải chạy công ty thành công ạ!'],
-        backDescription: 'Lưng áo trắng in cụm logo TechVina Run 2026 màu xanh dương kèm dải chữ 5KM · 10KM căn giữa ngang vai.',
-        takeMins: 18, workHours: 4.5,
+        requirement:
+          'Chỉnh bố cục mặt trước và vẽ dàn trang mặt sau gồm mốc cự ly 5KM / 10KM cùng logo công ty.',
+        customerMsgs: [
+          'Anh gửi bố cục mặt sau nhé, để chữ 5KM - 10KM nhỏ gọn bên dưới logo TechVina.',
+          'Quá chuẩn em ơi, anh chốt mẫu này để kịp đặt đợt Black Friday!',
+        ],
+        designerMsgs: [
+          'Chào anh Mạnh, em đã lên mẫu chỉnh mặt trước và dựng layout lưng áo rất thoáng ạ.',
+          'Dạ em đã hoàn tất file chuẩn in cho anh, chúc giải chạy công ty thành công ạ!',
+        ],
+        backDescription:
+          'Lưng áo trắng in cụm logo TechVina Run 2026 màu xanh dương kèm dải chữ 5KM · 10KM căn giữa ngang vai.',
+        takeMins: 18,
+        workHours: 4.5,
       },
       extraViewDesc: 'Cận cảnh chất liệu vải thun lạnh và đường viền cổ áo',
-      couponKey: 'BLACKFRIDAY15', provider: 'SEPAY',
-      contactName: 'Phạm Đức Mạnh', phone: '0903812445',
+      couponKey: 'BLACKFRIDAY15',
+      provider: 'SEPAY',
+      contactName: 'Phạm Đức Mạnh',
+      phone: '0903812445',
       deliveryAddress: 'Tầng 8, Tòa nhà E-Town 2, 364 Cộng Hòa, Quận Tân Bình, TP. Hồ Chí Minh',
       orderNote: 'Áo giải chạy nội bộ 66 người, chia thùng theo từng size',
-      targetStatus: OrderStatus.PRODUCED, confirmAdminKey: 'admin1',
-      confirmNote: 'Xác nhận 66 áo giải chạy TechVina Run, áp dụng BLACKFRIDAY15 + chiết khấu 10% số lượng.',
-      handoffNote: '66 áo thun lạnh trắng TechVina Run 2026. Phân loại thùng riêng theo size S/M/L/XL/2XL.',
+      targetStatus: OrderStatus.PRODUCED,
+      confirmAdminKey: 'admin1',
+      confirmNote:
+        'Xác nhận 66 áo giải chạy TechVina Run, áp dụng BLACKFRIDAY15 + chiết khấu 10% số lượng.',
+      handoffNote:
+        '66 áo thun lạnh trắng TechVina Run 2026. Phân loại thùng riêng theo size S/M/L/XL/2XL.',
       prodKey: 'prod1',
     },
     {
-      daysAgo: 12, hour: 15, customerKey: 'cust3', productId: 'football-shirt', materialId: 'cool-knit',
+      daysAgo: 12,
+      hour: 15,
+      customerKey: 'cust3',
+      productId: 'football-shirt',
+      materialId: 'cool-knit',
       templateId: 'football-06-blue-black',
-      answersExtra: { team_name: 'FC HÀN GIANG', sample_name: 'QUANG HẢI', sample_number: '19', has_logo: 'yes', logo_position: 'left-chest' },
+      answersExtra: {
+        team_name: 'FC HÀN GIANG',
+        sample_name: 'QUANG HẢI',
+        sample_number: '19',
+        has_logo: 'yes',
+        logo_position: 'left-chest',
+      },
       members: makeTeamRoster(28, 'male', 5),
       aiEdits: ['Chỉnh viền cam bên sườn đậm và sắc hơn'],
       failedAiAttempt: true,
-      couponKey: 'BLACKFRIDAY15', provider: 'SEPAY',
-      contactName: 'Trần Tuấn Anh', phone: '0935771290',
+      couponKey: 'BLACKFRIDAY15',
+      provider: 'SEPAY',
+      contactName: 'Trần Tuấn Anh',
+      phone: '0935771290',
       deliveryAddress: '112 Nguyễn Văn Linh, Quận Hải Châu, TP. Đà Nẵng',
       orderNote: 'Đặt cho 2 đội liên quân đá giải mở rộng',
-      targetStatus: OrderStatus.PRODUCED, confirmAdminKey: 'admin2',
+      targetStatus: OrderStatus.PRODUCED,
+      confirmAdminKey: 'admin2',
       confirmNote: 'Anh Tuấn Anh đặt tiếp 28 bộ giải mở rộng, đã đối chiếu danh sách 28 cầu thủ.',
       handoffNote: '28 bộ đá bóng xanh đen viền cam FC Hàn Giang. Kiểm tra kỹ 3 áo size 2XL.',
       prodKey: 'prod2',
     },
     {
-      daysAgo: 11, hour: 11, customerKey: 'cust9', productId: 'printed-shirt', colourId: 'black', materialId: 'cotton',
+      daysAgo: 11,
+      hour: 11,
+      customerKey: 'cust9',
+      productId: 'printed-shirt',
+      colourId: 'black',
+      materialId: 'cotton',
       templateId: 'printed-47-kyoto-night',
-      answersExtra: { has_text: 'yes', text_content: 'KAIRO COFFEE', back_print: 'printed', back_description: 'Dòng chữ EST. 2024 · SPECIALTY COFFEE nhỏ giữa lưng' },
+      answersExtra: {
+        has_text: 'yes',
+        text_content: 'KAIRO COFFEE',
+        back_print: 'printed',
+        back_description: 'Dòng chữ EST. 2024 · SPECIALTY COFFEE nhỏ giữa lưng',
+      },
       members: makePrintedRoster({ S: 6, M: 12, L: 10, XL: 4 }),
       aiEdits: ['Thay chữ KYOTO thành KAIRO COFFEE theo font tối giản Nhật Bản'],
       designerFlow: {
         designerKey: 'des1',
-        requirement: 'Chuyển hình in sang 2 màu trắng kem và đỏ đô để in lụa lên áo đồng phục quán cà phê màu đen thật bền màu.',
-        customerMsgs: ['Quán mình giặt áo mỗi ngày nên nhờ bạn tinh giản màu để in lụa bền nhất nhé.', 'Nhìn sang xịn lắm bạn! Mình chốt nha.'],
-        designerMsgs: ['Chào anh Đạt, em đã rút gọn bảng màu còn trắng kem + đỏ đô chuẩn in lụa, giữ nguyên tinh thần tối giản ạ.', 'Em đã xuất file tách màu sẵn cho xưởng in rồi ạ!'],
+        requirement:
+          'Chuyển hình in sang 2 màu trắng kem và đỏ đô để in lụa lên áo đồng phục quán cà phê màu đen thật bền màu.',
+        customerMsgs: [
+          'Quán mình giặt áo mỗi ngày nên nhờ bạn tinh giản màu để in lụa bền nhất nhé.',
+          'Nhìn sang xịn lắm bạn! Mình chốt nha.',
+        ],
+        designerMsgs: [
+          'Chào anh Đạt, em đã rút gọn bảng màu còn trắng kem + đỏ đô chuẩn in lụa, giữ nguyên tinh thần tối giản ạ.',
+          'Em đã xuất file tách màu sẵn cho xưởng in rồi ạ!',
+        ],
         backDescription: 'In dòng chữ nhỏ KAIRO COFFEE · EST. 2024 màu trắng kem cách cổ sau 7cm.',
-        takeMins: 28, workHours: 2.8,
+        takeMins: 28,
+        workHours: 2.8,
       },
-      couponKey: 'BLACKFRIDAY15', provider: 'SEPAY',
-      contactName: 'Huỳnh Thành Đạt', phone: '0907661923',
+      couponKey: 'BLACKFRIDAY15',
+      provider: 'SEPAY',
+      contactName: 'Huỳnh Thành Đạt',
+      phone: '0907661923',
       deliveryAddress: '28 Lê Lợi, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
       orderNote: 'Đồng phục nhân viên quán cà phê, chọn vải cotton dày dặn',
-      targetStatus: OrderStatus.IN_PRODUCTION, confirmAdminKey: 'admin1',
+      targetStatus: OrderStatus.IN_PRODUCTION,
+      confirmAdminKey: 'admin1',
       confirmNote: 'Anh Đạt chủ quán Kairo Coffee xác nhận 32 áo cotton 100% đen, in lụa 2 màu.',
-      handoffNote: '32 áo đồng phục Kairo Coffee. In lụa mực plastisol màu trắng kem + đỏ đô theo file của Nhi.',
+      handoffNote:
+        '32 áo đồng phục Kairo Coffee. In lụa mực plastisol màu trắng kem + đỏ đô theo file của Nhi.',
       prodKey: 'prod1',
     },
     {
-      daysAgo: 10, hour: 14, customerKey: 'cust7', productId: 'football-shirt', materialId: 'mesh',
+      daysAgo: 10,
+      hour: 14,
+      customerKey: 'cust7',
+      productId: 'football-shirt',
+      materialId: 'mesh',
       templateId: 'football-19-navy-white',
-      answersExtra: { team_name: 'BÁCH KHOA FC', sample_name: 'HOÀNG LONG', sample_number: '11', has_logo: 'yes', logo_position: 'left-chest', sponsor: 'K23 CSE' },
+      answersExtra: {
+        team_name: 'BÁCH KHOA FC',
+        sample_name: 'HOÀNG LONG',
+        sample_number: '11',
+        has_logo: 'yes',
+        logo_position: 'left-chest',
+        sponsor: 'K23 CSE',
+      },
       members: makeTeamRoster(32, 'male', 10),
       aiEdits: ['In chữ K23 CSE nhỏ gọn trước ngực'],
-      couponKey: 'BLACKFRIDAY15', provider: 'SEPAY',
-      contactName: 'Đặng Hoàng Long', phone: '0918654321',
+      couponKey: 'BLACKFRIDAY15',
+      provider: 'SEPAY',
+      contactName: 'Đặng Hoàng Long',
+      phone: '0918654321',
       deliveryAddress: '268 Lý Thường Kiệt, Phường 14, Quận 10, TP. Hồ Chí Minh',
       orderNote: 'Đặt cho liên quân khoa CNTT đá giải sinh viên toàn thành',
-      targetStatus: OrderStatus.IN_PRODUCTION, confirmAdminKey: 'admin1',
+      targetStatus: OrderStatus.IN_PRODUCTION,
+      confirmAdminKey: 'admin1',
       confirmNote: 'Bạn Long chốt 32 bộ thun mè xanh dương phối trắng, áp dụng BLACKFRIDAY15.',
-      handoffNote: '32 bộ đá bóng Bách Khoa FC, vải thun mè. Kiểm tra đủ số từ 1 đến 32 không trùng.',
+      handoffNote:
+        '32 bộ đá bóng Bách Khoa FC, vải thun mè. Kiểm tra đủ số từ 1 đến 32 không trùng.',
       prodKey: 'prod2',
     },
     {
-      daysAgo: 9, hour: 16, customerKey: 'cust1', productId: 'printed-shirt', colourId: 'black', materialId: 'cotton',
+      daysAgo: 9,
+      hour: 16,
+      customerKey: 'cust1',
+      productId: 'printed-shirt',
+      colourId: 'black',
+      materialId: 'cotton',
       templateId: 'printed-11-cr7-siuuu',
       answersExtra: { has_text: 'yes', text_content: 'SIUUU CLUB', back_print: 'plain' },
       members: makePrintedRoster({ S: 2, M: 8, L: 8, XL: 4, '2XL': 2 }),
       aiEdits: ['Chỉnh chữ SIUUU CLUB màu vàng ánh kim nổi bật hơn trên áo đen'],
       viewTaskDesignerKey: 'des2',
-      couponKey: 'VIPKHACHQUEN', provider: 'MOMO',
-      contactName: 'Nguyễn Minh Khang', phone: '0908456123',
+      couponKey: 'VIPKHACHQUEN',
+      provider: 'MOMO',
+      contactName: 'Nguyễn Minh Khang',
+      phone: '0908456123',
       deliveryAddress: '48 Hoàng Hoa Thám, Phường 7, Quận Bình Thạnh, TP. Hồ Chí Minh',
       orderNote: 'Đặt cho hội cổ động viên xem bóng đá cuối tuần',
-      targetStatus: OrderStatus.IN_PRODUCTION, confirmAdminKey: 'admin2',
+      targetStatus: OrderStatus.IN_PRODUCTION,
+      confirmAdminKey: 'admin2',
       confirmNote: 'Anh Khang khách quen đặt 24 áo cotton đen, xưởng đang lên chuyền in.',
-      handoffNote: '24 áo cotton đen in hình CR7 SIUUU CLUB. Dùng mực nhũ vàng theo góc cận cảnh đã duyệt.',
+      handoffNote:
+        '24 áo cotton đen in hình CR7 SIUUU CLUB. Dùng mực nhũ vàng theo góc cận cảnh đã duyệt.',
       prodKey: 'prod1',
     },
     {
-      daysAgo: 8, hour: 11, customerKey: 'cust6', productId: 'printed-shirt', colourId: 'white', materialId: 'cvc',
+      daysAgo: 8,
+      hour: 11,
+      customerKey: 'cust6',
+      productId: 'printed-shirt',
+      colourId: 'white',
+      materialId: 'cvc',
       templateId: 'printed-35-ukiyoe-wave',
       answersExtra: { has_text: 'no', back_print: 'plain' },
       members: makePrintedRoster({ S: 5, M: 8, L: 5 }),
       aiEdits: [],
       provider: 'MOMO',
-      contactName: 'Vũ Quỳnh Như', phone: '0984129300',
+      contactName: 'Vũ Quỳnh Như',
+      phone: '0984129300',
       deliveryAddress: '84 Pasteur, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
       orderNote: 'Đặt cho chuyến du lịch Đà Lạt của nhóm',
-      targetStatus: OrderStatus.CANCELLED, confirmAdminKey: 'admin2',
+      targetStatus: OrderStatus.CANCELLED,
+      confirmAdminKey: 'admin2',
       cancelNote: 'Nhóm hủy chuyến đi do thời tiết mưa bão nên báo hủy đơn trước khi xác nhận in.',
     },
 
     // --- WEEK 4 (Days -7 to 0): Live pipeline across IN_PRODUCTION -> RECEIVED -> HANDED_OFF -> CONFIRMED -> NEGOTIATING -> CALLBACK -> WAITING_CONTACT ---
     {
-      daysAgo: 7, hour: 10, customerKey: 'cust4', productId: 'volleyball-shirt', materialId: 'mesh',
+      daysAgo: 7,
+      hour: 10,
+      customerKey: 'cust4',
+      productId: 'volleyball-shirt',
+      materialId: 'mesh',
       templateId: 'volleyball-08-mint-black',
-      answersExtra: { team_name: 'UEH VOLLEY B', sample_name: 'LAN ANH', sample_number: '6', has_logo: 'yes', logo_position: 'left-chest', number_position: 'both', libero: 'yes', libero_note: 'Áo libero số 2 màu hồng phấn' },
+      answersExtra: {
+        team_name: 'UEH VOLLEY B',
+        sample_name: 'LAN ANH',
+        sample_number: '6',
+        has_logo: 'yes',
+        logo_position: 'left-chest',
+        number_position: 'both',
+        libero: 'yes',
+        libero_note: 'Áo libero số 2 màu hồng phấn',
+      },
       members: makeTeamRoster(16, 'female', 6),
       aiEdits: ['Chỉnh họa tiết vệt chéo xanh ngọc sáng hơn một chút'],
       designerFlow: {
         designerKey: 'des3',
-        requirement: 'Chỉnh giúp viền cổ màu hồng phấn dịu hơn và đồng bộ phông số áo cho đội hình 2.',
-        customerMsgs: ['Nhờ bạn làm màu hồng viền cổ nhẹ tay hơn để hợp với màu xanh ngọc nha.', 'Mẫu này đẹp dịu dàng đúng ý cả đội rồi, cảm ơn bạn!'],
-        designerMsgs: ['Chào Thảo, mình gửi bản chỉnh tone hồng pastel dịu mắt hơn kèm số áo mảnh thể thao nhé.', 'Mình đã xuất file in sắc nét kèm ghi chú áo Libero riêng rồi nhé!'],
-        backDescription: 'Lưng xanh ngọc trơn, in tên và số màu đen viền trắng. Riêng áo Libero số 2 in nền hồng phấn.',
-        takeMins: 35, workHours: 3.6,
+        requirement:
+          'Chỉnh giúp viền cổ màu hồng phấn dịu hơn và đồng bộ phông số áo cho đội hình 2.',
+        customerMsgs: [
+          'Nhờ bạn làm màu hồng viền cổ nhẹ tay hơn để hợp với màu xanh ngọc nha.',
+          'Mẫu này đẹp dịu dàng đúng ý cả đội rồi, cảm ơn bạn!',
+        ],
+        designerMsgs: [
+          'Chào Thảo, mình gửi bản chỉnh tone hồng pastel dịu mắt hơn kèm số áo mảnh thể thao nhé.',
+          'Mình đã xuất file in sắc nét kèm ghi chú áo Libero riêng rồi nhé!',
+        ],
+        backDescription:
+          'Lưng xanh ngọc trơn, in tên và số màu đen viền trắng. Riêng áo Libero số 2 in nền hồng phấn.',
+        takeMins: 35,
+        workHours: 3.6,
         requeuedByKey: 'des4',
         requeueReason: 'Hoàng Hải Nam bận xử lý đơn gấp, chuyển hàng chờ để Khánh Vy nhận tiếp.',
       },
-      couponKey: 'DOIBONG5', provider: 'SEPAY',
-      contactName: 'Nguyễn Phương Thảo', phone: '0978234510',
+      couponKey: 'DOIBONG5',
+      provider: 'SEPAY',
+      contactName: 'Nguyễn Phương Thảo',
+      phone: '0978234510',
       deliveryAddress: '59C Nguyễn Đình Chiểu, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh',
       orderNote: 'Gom giao chung giờ tập thứ 5 chiều',
-      targetStatus: OrderStatus.IN_PRODUCTION, confirmAdminKey: 'admin2',
+      targetStatus: OrderStatus.IN_PRODUCTION,
+      confirmAdminKey: 'admin2',
       confirmNote: 'Chị Thảo chốt 16 bộ đội hình B, đã xác nhận size nữ form vừa.',
-      handoffNote: '16 bộ bóng chuyền nữ xanh ngọc UEH Volley B (15 chính + 1 Libero số 2 hồng phấn).',
+      handoffNote:
+        '16 bộ bóng chuyền nữ xanh ngọc UEH Volley B (15 chính + 1 Libero số 2 hồng phấn).',
       prodKey: 'prod2',
     },
     {
-      daysAgo: 6, hour: 15, customerKey: 'cust8', productId: 'volleyball-shirt', materialId: 'cool-knit',
+      daysAgo: 6,
+      hour: 15,
+      customerKey: 'cust8',
+      productId: 'volleyball-shirt',
+      materialId: 'cool-knit',
       templateId: 'volleyball-09-white-red-blue',
-      answersExtra: { team_name: 'THỦ ĐỨC SPIKERS', sample_name: 'NGỌC ÁNH', sample_number: '5', has_logo: 'yes', logo_position: 'centre-chest', number_position: 'both', libero: 'no' },
+      answersExtra: {
+        team_name: 'THỦ ĐỨC SPIKERS',
+        sample_name: 'NGỌC ÁNH',
+        sample_number: '5',
+        has_logo: 'yes',
+        logo_position: 'centre-chest',
+        number_position: 'both',
+        libero: 'no',
+      },
       members: makeTeamRoster(20, 'mixed', 9),
       aiEdits: ['Thêm logo giữa ngực trên số áo'],
-      couponKey: 'DOIBONG5', provider: 'SEPAY',
-      contactName: 'Trịnh Ngọc Ánh', phone: '0909334118',
+      couponKey: 'DOIBONG5',
+      provider: 'SEPAY',
+      contactName: 'Trịnh Ngọc Ánh',
+      phone: '0909334118',
       deliveryAddress: '18 Võ Văn Ngân, Phường Linh Chiểu, TP. Thủ Đức, TP. Hồ Chí Minh',
       orderNote: 'Đóng gói riêng áo nam và áo nữ giúp mình',
-      targetStatus: OrderStatus.RECEIVED, confirmAdminKey: 'admin1',
+      targetStatus: OrderStatus.RECEIVED,
+      confirmAdminKey: 'admin1',
       confirmNote: 'Đã gọi xác nhận 20 bộ bóng chuyền Thủ Đức Spikers, vải thun lạnh.',
       handoffNote: '20 bộ bóng chuyền Thủ Đức Spikers, đóng riêng 2 túi nam/nữ.',
       prodKey: 'prod1',
     },
     {
-      daysAgo: 5, hour: 11, customerKey: 'cust2', productId: 'printed-shirt', colourId: 'white', materialId: 'cotton',
+      daysAgo: 5,
+      hour: 11,
+      customerKey: 'cust2',
+      productId: 'printed-shirt',
+      colourId: 'white',
+      materialId: 'cotton',
       templateId: 'printed-44-full-topping',
       answersExtra: { has_text: 'yes', text_content: '11A3 FULL TOPPING', back_print: 'plain' },
       members: makePrintedRoster({ S: 9, M: 16, L: 10, XL: 5 }),
       aiEdits: ['Đổi chữ thành 11A3 FULL TOPPING giữ hình gấu trà sữa'],
-      couponKey: 'AOLOP100K', provider: 'SEPAY',
-      contactName: 'Lê Thu Hiền', phone: '0912348701',
+      couponKey: 'AOLOP100K',
+      provider: 'SEPAY',
+      contactName: 'Lê Thu Hiền',
+      phone: '0912348701',
       deliveryAddress: '235 Nguyễn Văn Cừ, Phường 4, Quận 5, TP. Hồ Chí Minh',
       orderNote: 'Giới thiệu giúp lớp em khóa dưới 11A3 đặt áo hội trại',
-      targetStatus: OrderStatus.RECEIVED, confirmAdminKey: 'admin2',
+      targetStatus: OrderStatus.RECEIVED,
+      confirmAdminKey: 'admin2',
       confirmNote: 'Lớp 11A3 chốt đủ 40 áo cotton trắng, áp dụng mã AOLOP100K.',
-      handoffNote: '40 áo lớp 11A3 hình gấu trà sữa Full Topping. In nhiệt sắc nét không lem màu nâu.',
+      handoffNote:
+        '40 áo lớp 11A3 hình gấu trà sữa Full Topping. In nhiệt sắc nét không lem màu nâu.',
       prodKey: 'prod2',
     },
     {
-      daysAgo: 4, hour: 14, customerKey: 'cust3', productId: 'football-shirt', materialId: 'cool-knit',
+      daysAgo: 4,
+      hour: 14,
+      customerKey: 'cust3',
+      productId: 'football-shirt',
+      materialId: 'cool-knit',
       templateId: 'football-14-yellow-green',
-      answersExtra: { team_name: 'FC ĐẠI LỘC', sample_name: 'VĂN ĐỨC', sample_number: '20', has_logo: 'yes', logo_position: 'left-chest' },
+      answersExtra: {
+        team_name: 'FC ĐẠI LỘC',
+        sample_name: 'VĂN ĐỨC',
+        sample_number: '20',
+        has_logo: 'yes',
+        logo_position: 'left-chest',
+      },
       members: makeTeamRoster(18, 'male', 11),
       aiEdits: ['Làm nổi bật họa tiết chấm bi vai màu xanh lá đậm'],
       provider: 'SEPAY',
-      contactName: 'Trần Tuấn Anh', phone: '0935771290',
+      contactName: 'Trần Tuấn Anh',
+      phone: '0935771290',
       deliveryAddress: '45 Hùng Vương, Thị trấn Ái Nghĩa, Đại Lộc, Quảng Nam',
       orderNote: 'Nhờ gửi chành xe hoặc Viettel Post về Quảng Nam',
-      targetStatus: OrderStatus.HANDED_OFF, confirmAdminKey: 'admin1',
+      targetStatus: OrderStatus.HANDED_OFF,
+      confirmAdminKey: 'admin1',
       confirmNote: 'Đã gọi xác nhận địa chỉ nhận hàng tại Đại Lộc, Quảng Nam, 18 bộ.',
-      handoffNote: '18 bộ đá bóng vàng phối xanh lá FC Đại Lộc. Đóng thùng carton chắc chắn gửi liên tỉnh.',
+      handoffNote:
+        '18 bộ đá bóng vàng phối xanh lá FC Đại Lộc. Đóng thùng carton chắc chắn gửi liên tỉnh.',
     },
     {
-      daysAgo: 3, hour: 16, customerKey: 'cust9', productId: 'printed-shirt', colourId: 'navy', materialId: 'cvc',
+      daysAgo: 3,
+      hour: 16,
+      customerKey: 'cust9',
+      productId: 'printed-shirt',
+      colourId: 'navy',
+      materialId: 'cvc',
       templateId: 'printed-32-stay-creative',
-      answersExtra: { has_text: 'yes', text_content: 'STUDIO SÁNG TẠO', back_print: 'printed', back_description: 'Website studio nhỏ dưới cổ sau' },
+      answersExtra: {
+        has_text: 'yes',
+        text_content: 'STUDIO SÁNG TẠO',
+        back_print: 'printed',
+        back_description: 'Website studio nhỏ dưới cổ sau',
+      },
       members: makePrintedRoster({ S: 4, M: 9, L: 7, XL: 4 }),
       aiEdits: ['Vẽ lại dòng chữ STAY CREATIVE thành STUDIO SÁNG TẠO có dấu chuẩn'],
       designerFlow: {
         designerKey: 'des2',
-        requirement: 'Chữ tiếng Việt AI vẽ hơi lệch dấu sắc ở chữ SÁNG, nhờ designer vẽ lại đúng dấu tiếng Việt theo phong cách halftone cổ điển.',
-        customerMsgs: ['Nhờ bạn sửa đúng dấu sắc chữ SÁNG và dấu nặng chữ TẠO giúp mình nhé.', 'Quá nét luôn, cảm ơn Bảo nhiều!'],
-        designerMsgs: ['Chào anh Đạt, em đã vẽ lại toàn bộ typography tiếng Việt chuẩn dấu theo đúng texture halftone ạ.', 'Dạ em đã gửi file hoàn chỉnh kèm layout mặt sau rồi ạ!'],
+        requirement:
+          'Chữ tiếng Việt AI vẽ hơi lệch dấu sắc ở chữ SÁNG, nhờ designer vẽ lại đúng dấu tiếng Việt theo phong cách halftone cổ điển.',
+        customerMsgs: [
+          'Nhờ bạn sửa đúng dấu sắc chữ SÁNG và dấu nặng chữ TẠO giúp mình nhé.',
+          'Quá nét luôn, cảm ơn Bảo nhiều!',
+        ],
+        designerMsgs: [
+          'Chào anh Đạt, em đã vẽ lại toàn bộ typography tiếng Việt chuẩn dấu theo đúng texture halftone ạ.',
+          'Dạ em đã gửi file hoàn chỉnh kèm layout mặt sau rồi ạ!',
+        ],
         backDescription: 'Dòng chữ kairo-creative.vn màu vàng kem nhỏ gọn cách cổ sau 6cm.',
-        takeMins: 12, workHours: 1.8,
+        takeMins: 12,
+        workHours: 1.8,
       },
-      couponKey: 'KHAITRUONG10', provider: 'SEPAY',
-      contactName: 'Huỳnh Thành Đạt', phone: '0907661923',
+      couponKey: 'KHAITRUONG10',
+      provider: 'SEPAY',
+      contactName: 'Huỳnh Thành Đạt',
+      phone: '0907661923',
       deliveryAddress: '28 Lê Lợi, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
       orderNote: 'Cần giao trước sự kiện workshop cuối tuần sau',
-      targetStatus: OrderStatus.HANDED_OFF, confirmAdminKey: 'admin1',
-      confirmNote: 'Đã kiểm tra kỹ dấu tiếng Việt file của Bảo, anh Đạt xác nhận in 24 áo CVC navy.',
-      handoffNote: '24 áo CVC xanh navy STUDIO SÁNG TẠO. File đã chỉnh dấu chuẩn từ designer Quốc Bảo.',
+      targetStatus: OrderStatus.HANDED_OFF,
+      confirmAdminKey: 'admin1',
+      confirmNote:
+        'Đã kiểm tra kỹ dấu tiếng Việt file của Bảo, anh Đạt xác nhận in 24 áo CVC navy.',
+      handoffNote:
+        '24 áo CVC xanh navy STUDIO SÁNG TẠO. File đã chỉnh dấu chuẩn từ designer Quốc Bảo.',
     },
     {
-      daysAgo: 3, hour: 10, customerKey: 'cust5', productId: 'printed-shirt', colourId: 'grey', materialId: 'cotton',
+      daysAgo: 3,
+      hour: 10,
+      customerKey: 'cust5',
+      productId: 'printed-shirt',
+      colourId: 'grey',
+      materialId: 'cotton',
       templateId: 'printed-24-di-lam-vi-tien',
       answersExtra: { has_text: 'yes', text_content: 'ĐI LÀM VÌ ĐAM MÊ', back_print: 'plain' },
       members: makePrintedRoster({ S: 3, M: 8, L: 7, XL: 4 }),
       aiEdits: ['Sửa chữ ĐI LÀM VÌ TIỀN thành ĐI LÀM VÌ ĐAM MÊ cho phòng Marketing'],
-      couponKey: 'KHAITRUONG10', provider: 'MOMO',
-      contactName: 'Phạm Đức Mạnh', phone: '0903812445',
+      couponKey: 'KHAITRUONG10',
+      provider: 'MOMO',
+      contactName: 'Phạm Đức Mạnh',
+      phone: '0903812445',
       deliveryAddress: 'Tầng 8, Tòa nhà E-Town 2, 364 Cộng Hòa, Quận Tân Bình, TP. Hồ Chí Minh',
       orderNote: 'Áo team Marketing 22 người',
-      targetStatus: OrderStatus.CONFIRMED, confirmAdminKey: 'admin2',
-      confirmNote: 'Anh Mạnh xác nhận 22 áo xám cotton phòng Marketing, chuẩn bị bàn giao xưởng chiều nay.',
+      targetStatus: OrderStatus.CONFIRMED,
+      confirmAdminKey: 'admin2',
+      confirmNote:
+        'Anh Mạnh xác nhận 22 áo xám cotton phòng Marketing, chuẩn bị bàn giao xưởng chiều nay.',
     },
     {
-      daysAgo: 2, hour: 15, customerKey: 'cust7', productId: 'football-shirt', materialId: 'cool-knit',
+      daysAgo: 2,
+      hour: 15,
+      customerKey: 'cust7',
+      productId: 'football-shirt',
+      materialId: 'cool-knit',
       templateId: 'football-21-royal-blue-yellow',
-      answersExtra: { team_name: 'FC KÝ TÚC XÁ', sample_name: 'TIẾN LINH', sample_number: '22', has_logo: 'yes', logo_position: 'left-chest' },
+      answersExtra: {
+        team_name: 'FC KÝ TÚC XÁ',
+        sample_name: 'TIẾN LINH',
+        sample_number: '22',
+        has_logo: 'yes',
+        logo_position: 'left-chest',
+      },
       members: makeTeamRoster(15, 'male', 14),
       aiEdits: ['Tăng độ sáng phần vệt cọ vàng ở hai bên tay áo'],
       provider: 'SEPAY',
-      contactName: 'Đặng Hoàng Long', phone: '0918654321',
+      contactName: 'Đặng Hoàng Long',
+      phone: '0918654321',
       deliveryAddress: 'KTX Khu B ĐHQG, Đông Hòa, Dĩ An, Bình Dương',
       orderNote: 'Giao cổng chính KTX Khu B sau 17h',
-      targetStatus: OrderStatus.CONFIRMED, confirmAdminKey: 'admin1',
+      targetStatus: OrderStatus.CONFIRMED,
+      confirmAdminKey: 'admin1',
       confirmNote: 'Bạn Long xác nhận đủ 15 bộ, thống nhất giao KTX Khu B sau 17h.',
     },
     {
-      daysAgo: 2, hour: 11, customerKey: 'cust6', productId: 'printed-shirt', colourId: 'white', materialId: 'cotton',
+      daysAgo: 2,
+      hour: 11,
+      customerKey: 'cust6',
+      productId: 'printed-shirt',
+      colourId: 'white',
+      materialId: 'cotton',
       templateId: 'printed-18-ech-vo-tri',
       answersExtra: { has_text: 'yes', text_content: 'VÔ TRI TEAM', back_print: 'plain' },
       members: makePrintedRoster({ S: 5, M: 8, L: 5, XL: 2 }),
       aiEdits: ['Thêm chữ TEAM cạnh chữ VÔ TRI'],
       provider: 'SEPAY',
-      contactName: 'Vũ Quỳnh Như', phone: '0984129300',
+      contactName: 'Vũ Quỳnh Như',
+      phone: '0984129300',
       deliveryAddress: '84 Pasteur, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
       orderNote: 'Nhờ kiểm tra địa chỉ giao mới nếu chuyển văn phòng',
-      targetStatus: OrderStatus.NEGOTIATING, confirmAdminKey: 'admin2',
+      targetStatus: OrderStatus.NEGOTIATING,
+      confirmAdminKey: 'admin2',
       adjustAction: {
         note: 'Khách xin đổi địa chỉ nhận sang văn phòng mới ở Quận 3 và đang hỏi lại bạn trong nhóm chốt giờ nhận hàng.',
         newAddress: '142 Nam Kỳ Khởi Nghĩa, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh',
       },
     },
     {
-      daysAgo: 1, hour: 14, customerKey: 'cust4', productId: 'volleyball-shirt', materialId: 'cool-knit',
+      daysAgo: 1,
+      hour: 14,
+      customerKey: 'cust4',
+      productId: 'volleyball-shirt',
+      materialId: 'cool-knit',
       templateId: 'volleyball-10-royal-red-white',
-      answersExtra: { team_name: 'SAIGON QUEENS', sample_name: 'KHÁNH LINH', sample_number: '14', has_logo: 'yes', logo_position: 'left-chest', number_position: 'both', libero: 'yes', libero_note: 'Libero số 3 màu trắng đỏ' },
+      answersExtra: {
+        team_name: 'SAIGON QUEENS',
+        sample_name: 'KHÁNH LINH',
+        sample_number: '14',
+        has_logo: 'yes',
+        logo_position: 'left-chest',
+        number_position: 'both',
+        libero: 'yes',
+        libero_note: 'Libero số 3 màu trắng đỏ',
+      },
       members: makeTeamRoster(15, 'female', 8),
       aiEdits: ['Chỉnh dải sọc dọc giữa ngực thoáng hơn để dễ nhìn số áo'],
       provider: 'SEPAY',
-      contactName: 'Nguyễn Phương Thảo', phone: '0978234510',
+      contactName: 'Nguyễn Phương Thảo',
+      phone: '0978234510',
       deliveryAddress: '59C Nguyễn Đình Chiểu, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh',
       orderNote: 'Gọi giờ trưa hoặc sau 18h giúp mình nhé',
-      targetStatus: OrderStatus.CALLBACK, confirmAdminKey: 'admin2',
-      callbackNote: 'Gọi 2 lần chị Thảo đang có tiết học, hẹn gọi lại lúc 18h30 ngày mai để chốt bảng size.',
+      targetStatus: OrderStatus.CALLBACK,
+      confirmAdminKey: 'admin2',
+      callbackNote:
+        'Gọi 2 lần chị Thảo đang có tiết học, hẹn gọi lại lúc 18h30 ngày mai để chốt bảng size.',
     },
     {
-      daysAgo: 1, hour: 16, customerKey: 'cust8', productId: 'printed-shirt', colourId: 'green', materialId: 'cotton',
+      daysAgo: 1,
+      hour: 16,
+      customerKey: 'cust8',
+      productId: 'printed-shirt',
+      colourId: 'green',
+      materialId: 'cotton',
       templateId: 'printed-50-an-gi-day',
       answersExtra: { has_text: 'yes', text_content: 'HÔM NAY ĂN GÌ?', back_print: 'plain' },
       members: makePrintedRoster({ S: 4, M: 10, L: 6, XL: 2 }),
       aiEdits: ['Đổi tiêu đề thành HÔM NAY ĂN GÌ? màu trắng kem rõ nét'],
-      couponKey: 'AOLOP100K', provider: 'SEPAY',
-      contactName: 'Trịnh Ngọc Ánh', phone: '0909334118',
+      couponKey: 'AOLOP100K',
+      provider: 'SEPAY',
+      contactName: 'Trịnh Ngọc Ánh',
+      phone: '0909334118',
       deliveryAddress: '18 Võ Văn Ngân, Phường Linh Chiểu, TP. Thủ Đức, TP. Hồ Chí Minh',
       orderNote: 'Đặt cho hội bạn thân đi cắm trại cuối tuần sau',
       targetStatus: OrderStatus.WAITING_CONTACT,
     },
     {
-      daysAgo: 0, hour: 10, customerKey: 'cust1', productId: 'football-shirt', materialId: 'mesh',
+      daysAgo: 0,
+      hour: 10,
+      customerKey: 'cust1',
+      productId: 'football-shirt',
+      materialId: 'mesh',
       templateId: 'football-27-lime-navy',
-      answersExtra: { team_name: 'FC BÌNH THẠNH', sample_name: 'MINH KHANG', sample_number: '10', has_logo: 'yes', logo_position: 'left-chest', sponsor: 'FAXTECH CUP' },
+      answersExtra: {
+        team_name: 'FC BÌNH THẠNH',
+        sample_name: 'MINH KHANG',
+        sample_number: '10',
+        has_logo: 'yes',
+        logo_position: 'left-chest',
+        sponsor: 'FAXTECH CUP',
+      },
       members: makeTeamRoster(18, 'male', 2),
       aiEdits: ['Chỉnh màu xanh chuối dịu mắt hơn một chút và thêm chữ FAXTECH CUP nhỏ giữa ngực'],
       provider: 'SEPAY',
-      contactName: 'Nguyễn Minh Khang', phone: '0908456123',
+      contactName: 'Nguyễn Minh Khang',
+      phone: '0908456123',
       deliveryAddress: '48 Hoàng Hoa Thám, Phường 7, Quận Bình Thạnh, TP. Hồ Chí Minh',
-      orderNote: 'Đặt cho đội đá giải giao hữu cuối tháng 12, gọi xác nhận trong chiều nay nhé shop!',
+      orderNote:
+        'Đặt cho đội đá giải giao hữu cuối tháng 12, gọi xác nhận trong chiều nay nhé shop!',
       targetStatus: OrderStatus.WAITING_CONTACT,
     },
   ];
 
   // Track audit logs to insert
-  const auditLogs: { actorId: string; action: string; entityId: string | null; data: Record<string, unknown>; createdAt: Date }[] = [
+  const auditLogs: {
+    actorId: string;
+    action: string;
+    entityId: string | null;
+    data: Record<string, unknown>;
+    createdAt: Date;
+  }[] = [
     {
-      actorId: U.admin1.id, action: 'USER_CREATED', entityId: U.admin2.id,
+      actorId: U.admin1.id,
+      action: 'USER_CREATED',
+      entityId: U.admin2.id,
       data: { name: U.admin2.name, email: U.admin2.email, role: Role.ADMIN },
       createdAt: vnTime(28, 9, 5),
     },
     {
-      actorId: U.admin1.id, action: 'USER_CREATED', entityId: U.des2.id,
+      actorId: U.admin1.id,
+      action: 'USER_CREATED',
+      entityId: U.des2.id,
       data: { name: U.des2.name, email: U.des2.email, role: Role.DESIGNER },
       createdAt: vnTime(29, 9, 10),
     },
     {
-      actorId: U.admin1.id, action: 'USER_CREATED', entityId: U.des3.id,
+      actorId: U.admin1.id,
+      action: 'USER_CREATED',
+      entityId: U.des3.id,
       data: { name: U.des3.name, email: U.des3.email, role: Role.DESIGNER },
       createdAt: vnTime(26, 9, 15),
     },
     {
-      actorId: U.admin1.id, action: 'USER_CREATED', entityId: U.prod2.id,
+      actorId: U.admin1.id,
+      action: 'USER_CREATED',
+      entityId: U.prod2.id,
       data: { name: U.prod2.name, email: U.prod2.email, role: Role.PRODUCTION },
       createdAt: vnTime(25, 9, 20),
     },
     {
-      actorId: U.admin1.id, action: 'USER_CREATED', entityId: U.des4.id,
+      actorId: U.admin1.id,
+      action: 'USER_CREATED',
+      entityId: U.des4.id,
       data: { name: U.des4.name, email: U.des4.email, role: Role.DESIGNER },
       createdAt: vnTime(24, 9, 25),
     },
     {
-      actorId: U.admin1.id, action: 'PRODUCT_UPDATED', entityId: 'printed-shirt',
+      actorId: U.admin1.id,
+      action: 'PRODUCT_UPDATED',
+      entityId: 'printed-shirt',
       data: { name: 'Áo in hình', basePrice: 95_000, active: true },
       createdAt: vnTime(14, 10, 15),
     },
     {
-      actorId: U.admin1.id, action: 'USER_UPDATED', entityId: U.cust10.id,
+      actorId: U.admin1.id,
+      action: 'USER_UPDATED',
+      entityId: U.cust10.id,
       data: { name: U.cust10.name, role: Role.CUSTOMER, active: false },
       createdAt: vnTime(12, 16, 40),
     },
     {
-      actorId: U.admin1.id, action: 'TEMPLATE_UPDATED', entityId: 'printed-34-broken-prayer',
+      actorId: U.admin1.id,
+      action: 'TEMPLATE_UPDATED',
+      entityId: 'printed-34-broken-prayer',
       data: { name: 'Tượng Cổ Broken Prayer', active: false },
       createdAt: vnTime(9, 15, 20),
     },
     {
-      actorId: U.admin1.id, action: 'TEMPLATE_UPDATED', entityId: 'football-46-tan-black',
+      actorId: U.admin1.id,
+      action: 'TEMPLATE_UPDATED',
+      entityId: 'football-46-tan-black',
       data: { name: 'Cà rốt phối đen xanh', active: false },
       createdAt: vnTime(9, 15, 25),
     },
     {
-      actorId: U.admin1.id, action: 'DESIGNER_STATE', entityId: U.des4.id,
+      actorId: U.admin1.id,
+      action: 'DESIGNER_STATE',
+      entityId: U.des4.id,
       data: { from: 'FREE', to: 'PAUSED' },
       createdAt: vnTime(2, 17, 0),
     },
@@ -1189,7 +1778,13 @@ async function main() {
     // Initial CREATE AI version
     const tCreate = addMins(tStart, 5);
     const frontBuf = await templateImage(template.id);
-    const createFileId = await uploadFile(cust.id, frontBuf, 'image/webp', FilePurpose.AI_IMAGE, tCreate);
+    const createFileId = await uploadFile(
+      cust.id,
+      frontBuf,
+      'image/webp',
+      FilePurpose.AI_IMAGE,
+      tCreate,
+    );
     let latestVersion = await prisma.designVersion.create({
       data: {
         sessionId: session.id,
@@ -1209,7 +1804,7 @@ async function main() {
         versionId: latestVersion.id,
         model: idx % 3 === 0 ? 'gemini-3.1-flash-image' : 'gemini-3.1-flash-lite-image',
         costUsd: new Prisma.Decimal(idx % 3 === 0 ? '0.0450' : '0.0390'),
-        durationMs: 8400 + (idx * 731) % 7200,
+        durationMs: 8400 + ((idx * 731) % 7200),
         attempts: 1,
         createdAt: tCreate,
         finishedAt: new Date(tCreate.getTime() + 11_000),
@@ -1222,7 +1817,13 @@ async function main() {
     for (let eIdx = 0; eIdx < s.aiEdits.length; eIdx++) {
       const editReq = s.aiEdits[eIdx];
       const editBuf = await editedVariant(template.id, eIdx + 1);
-      const editFileId = await uploadFile(cust.id, editBuf, 'image/webp', FilePurpose.AI_IMAGE, cursor);
+      const editFileId = await uploadFile(
+        cust.id,
+        editBuf,
+        'image/webp',
+        FilePurpose.AI_IMAGE,
+        cursor,
+      );
       const parentId = latestVersion.id;
       latestVersion = await prisma.designVersion.create({
         data: {
@@ -1246,7 +1847,7 @@ async function main() {
           versionId: latestVersion.id,
           model: 'gemini-3.1-flash-lite-image',
           costUsd: new Prisma.Decimal('0.0390'),
-          durationMs: 9200 + (eIdx * 1120 + idx * 419) % 6800,
+          durationMs: 9200 + ((eIdx * 1120 + idx * 419) % 6800),
           attempts: 1,
           createdAt: cursor,
           finishedAt: new Date(cursor.getTime() + 12_000),
@@ -1269,7 +1870,13 @@ async function main() {
       const tDone = addMins(tFinal, 5);
 
       const sampleBuf = await editedVariant(template.id, 2);
-      const sampleFileId = await uploadFile(des.id, sampleBuf, 'image/webp', FilePurpose.CHAT, tSample);
+      const sampleFileId = await uploadFile(
+        des.id,
+        sampleBuf,
+        'image/webp',
+        FilePurpose.CHAT,
+        tSample,
+      );
       const sampleVersion = await prisma.designVersion.create({
         data: {
           sessionId: session.id,
@@ -1281,7 +1888,13 @@ async function main() {
       });
 
       const finalBuf = await templateImage(template.id);
-      const finalFileId = await uploadFile(des.id, finalBuf, 'image/webp', FilePurpose.FINAL_DESIGN, tFinal);
+      const finalFileId = await uploadFile(
+        des.id,
+        finalBuf,
+        'image/webp',
+        FilePurpose.FINAL_DESIGN,
+        tFinal,
+      );
       const finalVersion = await prisma.designVersion.create({
         data: {
           sessionId: session.id,
@@ -1323,13 +1936,51 @@ async function main() {
         });
       }
 
-      const msgs: { senderId: string; kind: TaskMessageKind; text?: string; versionId?: string; createdAt: Date }[] = [
-        { senderId: cust.id, kind: TaskMessageKind.TEXT, text: df.customerMsgs[0], createdAt: addMins(tAssigned, 4) },
-        { senderId: des.id, kind: TaskMessageKind.TEXT, text: df.designerMsgs[0], createdAt: addMins(tAssigned, 12) },
-        { senderId: des.id, kind: TaskMessageKind.SAMPLE, text: 'Em gửi mẫu dựng lần 1 để anh/chị xem bố cục nhé.', versionId: sampleVersion.id, createdAt: tSample },
-        { senderId: cust.id, kind: TaskMessageKind.TEXT, text: df.customerMsgs[1], createdAt: addMins(tAgreed, -2) },
-        { senderId: des.id, kind: TaskMessageKind.FINAL, text: df.backDescription, versionId: finalVersion.id, createdAt: tFinal },
-        { senderId: des.id, kind: TaskMessageKind.TEXT, text: df.designerMsgs[1], createdAt: addMins(tFinal, 2) },
+      const msgs: {
+        senderId: string;
+        kind: TaskMessageKind;
+        text?: string;
+        versionId?: string;
+        createdAt: Date;
+      }[] = [
+        {
+          senderId: cust.id,
+          kind: TaskMessageKind.TEXT,
+          text: df.customerMsgs[0],
+          createdAt: addMins(tAssigned, 4),
+        },
+        {
+          senderId: des.id,
+          kind: TaskMessageKind.TEXT,
+          text: df.designerMsgs[0],
+          createdAt: addMins(tAssigned, 12),
+        },
+        {
+          senderId: des.id,
+          kind: TaskMessageKind.SAMPLE,
+          text: 'Em gửi mẫu dựng lần 1 để anh/chị xem bố cục nhé.',
+          versionId: sampleVersion.id,
+          createdAt: tSample,
+        },
+        {
+          senderId: cust.id,
+          kind: TaskMessageKind.TEXT,
+          text: df.customerMsgs[1],
+          createdAt: addMins(tAgreed, -2),
+        },
+        {
+          senderId: des.id,
+          kind: TaskMessageKind.FINAL,
+          text: df.backDescription,
+          versionId: finalVersion.id,
+          createdAt: tFinal,
+        },
+        {
+          senderId: des.id,
+          kind: TaskMessageKind.TEXT,
+          text: df.designerMsgs[1],
+          createdAt: addMins(tFinal, 2),
+        },
       ];
       for (const m of msgs) {
         await prisma.taskMessage.create({ data: { taskId: task.id, ...m } });
@@ -1354,7 +2005,13 @@ async function main() {
 
     const tBack = addMins(cursor, 2);
     const backAsset = await backImage(product.shirtType, idx % 2 === 1);
-    const backFileId = await uploadFile(cust.id, backAsset.buf, backAsset.mime, FilePurpose.AI_IMAGE, tBack);
+    const backFileId = await uploadFile(
+      cust.id,
+      backAsset.buf,
+      backAsset.mime,
+      FilePurpose.AI_IMAGE,
+      tBack,
+    );
     const backVersion = await prisma.designVersion.create({
       data: {
         sessionId: session.id,
@@ -1388,7 +2045,7 @@ async function main() {
         versionId: backVersion.id,
         model: 'gemini-3.1-flash-lite-image',
         costUsd: new Prisma.Decimal('0.0390'),
-        durationMs: 9100 + (idx * 503) % 5200,
+        durationMs: 9100 + ((idx * 503) % 5200),
         attempts: 1,
         createdAt: tBack,
         finishedAt: new Date(tBack.getTime() + 10_000),
@@ -1403,7 +2060,13 @@ async function main() {
       const vtAssigned = addMins(vtQueued, 18);
       const vtFinal = addMins(vtAssigned, 45);
       const vtDone = addMins(vtFinal, 4);
-      const fixedBackFileId = await uploadFile(vDes.id, backAsset.buf, backAsset.mime, FilePurpose.FINAL_DESIGN, vtFinal);
+      const fixedBackFileId = await uploadFile(
+        vDes.id,
+        backAsset.buf,
+        backAsset.mime,
+        FilePurpose.FINAL_DESIGN,
+        vtFinal,
+      );
       const fixedBackVer = await prisma.designVersion.create({
         data: {
           sessionId: session.id,
@@ -1417,7 +2080,8 @@ async function main() {
         data: {
           sessionId: session.id,
           customerId: cust.id,
-          requirement: 'Nhờ chỉnh lại mặt sau cho sạch hẳn, không bị bóng mờ từ họa tiết mặt trước.',
+          requirement:
+            'Nhờ chỉnh lại mặt sau cho sạch hẳn, không bị bóng mờ từ họa tiết mặt trước.',
           referenceVersionId: frontVersionId,
           targetViewId: backView.id,
           status: TaskStatus.DONE,
@@ -1432,8 +2096,21 @@ async function main() {
       totalTasks++;
       await prisma.taskMessage.createMany({
         data: [
-          { taskId: vTask.id, senderId: vDes.id, kind: TaskMessageKind.TEXT, text: 'Em đã làm sạch mặt sau cho đồng màu vải đen ạ.', createdAt: addMins(vtAssigned, 20) },
-          { taskId: vTask.id, senderId: vDes.id, kind: TaskMessageKind.FINAL, text: 'Mặt sau hoàn thiện', versionId: fixedBackVer.id, createdAt: vtFinal },
+          {
+            taskId: vTask.id,
+            senderId: vDes.id,
+            kind: TaskMessageKind.TEXT,
+            text: 'Em đã làm sạch mặt sau cho đồng màu vải đen ạ.',
+            createdAt: addMins(vtAssigned, 20),
+          },
+          {
+            taskId: vTask.id,
+            senderId: vDes.id,
+            kind: TaskMessageKind.FINAL,
+            text: 'Mặt sau hoàn thiện',
+            versionId: fixedBackVer.id,
+            createdAt: vtFinal,
+          },
         ],
       });
       totalMessages += 2;
@@ -1446,7 +2123,13 @@ async function main() {
 
     const tClose = addMins(tBack, 3);
     const closeBuf = await closeupFromTemplate(template.id);
-    const closeFileId = await uploadFile(cust.id, closeBuf, 'image/webp', FilePurpose.AI_IMAGE, tClose);
+    const closeFileId = await uploadFile(
+      cust.id,
+      closeBuf,
+      'image/webp',
+      FilePurpose.AI_IMAGE,
+      tClose,
+    );
     const closeVersion = await prisma.designVersion.create({
       data: {
         sessionId: session.id,
@@ -1480,7 +2163,7 @@ async function main() {
         versionId: closeVersion.id,
         model: 'gemini-3.1-flash-lite-image',
         costUsd: new Prisma.Decimal('0.0390'),
-        durationMs: 7900 + (idx * 613) % 4800,
+        durationMs: 7900 + ((idx * 613) % 4800),
         attempts: 1,
         createdAt: tClose,
         finishedAt: new Date(tClose.getTime() + 9_000),
@@ -1491,7 +2174,13 @@ async function main() {
     if (s.extraViewDesc) {
       const tExtra = addMins(tClose, 6);
       const extraBuf = await editedVariant(template.id, 3);
-      const extraFileId = await uploadFile(cust.id, extraBuf, 'image/webp', FilePurpose.AI_IMAGE, tExtra);
+      const extraFileId = await uploadFile(
+        cust.id,
+        extraBuf,
+        'image/webp',
+        FilePurpose.AI_IMAGE,
+        tExtra,
+      );
       const extraVersion = await prisma.designVersion.create({
         data: {
           sessionId: session.id,
@@ -1538,7 +2227,10 @@ async function main() {
     // Lock product — strictly after all views/tasks finish
     const tLocked = new Date(
       Math.min(
-        Math.max(vnTime(s.daysAgo, s.hour, (idx * 7) % 45).getTime(), addMins(cursor, 20).getTime()),
+        Math.max(
+          vnTime(s.daysAgo, s.hour, (idx * 7) % 45).getTime(),
+          addMins(cursor, 20).getTime(),
+        ),
         NOW.getTime() - 25 * MINUTE_MS,
       ),
     );
@@ -1622,7 +2314,19 @@ async function main() {
         referenceCode: `FT${receiptNum}`,
       };
       const fingerprint = createHash('sha256')
-        .update(JSON.stringify([payload.id, payload.gateway, payload.accountNumber, '', payload.code, payload.content, payload.transferType, payload.transferAmount, payload.referenceCode]))
+        .update(
+          JSON.stringify([
+            payload.id,
+            payload.gateway,
+            payload.accountNumber,
+            '',
+            payload.code,
+            payload.content,
+            payload.transferType,
+            payload.transferAmount,
+            payload.referenceCode,
+          ]),
+        )
         .digest('hex');
       await prisma.bankWebhookReceipt.create({
         data: {
@@ -1648,7 +2352,13 @@ async function main() {
     let currentSnap: OrderSnapshot = pricedSnap;
     let lastEventAt = tPaid;
 
-    const events: { actorId: string; action: string; note: string; data?: Prisma.InputJsonObject; createdAt: Date }[] = [
+    const events: {
+      actorId: string;
+      action: string;
+      note: string;
+      data?: Prisma.InputJsonObject;
+      createdAt: Date;
+    }[] = [
       {
         actorId: cust.id,
         action: 'CREATED',
@@ -1658,7 +2368,13 @@ async function main() {
       },
     ];
 
-    const pushEvent = (actorId: string, action: string, note: string, createdAt: Date, extraData: Record<string, unknown> = {}) => {
+    const pushEvent = (
+      actorId: string,
+      action: string,
+      note: string,
+      createdAt: Date,
+      extraData: Record<string, unknown> = {},
+    ) => {
       rev++;
       lastEventAt = createdAt;
       events.push({
@@ -1672,7 +2388,9 @@ async function main() {
 
     if (s.targetStatus === OrderStatus.CALLBACK) {
       nextContactAt = new Date(NOW.getTime() + 18 * HOUR_MS);
-      pushEvent(admin.id, 'CALLBACK', s.callbackNote!, addHours(tPaid, 3), { nextContactAt: nextContactAt.toISOString() });
+      pushEvent(admin.id, 'CALLBACK', s.callbackNote!, addHours(tPaid, 3), {
+        nextContactAt: nextContactAt.toISOString(),
+      });
     } else if (s.targetStatus === OrderStatus.NEGOTIATING && s.adjustAction) {
       currentAddress = s.adjustAction.newAddress ?? currentAddress;
       pushEvent(admin.id, 'ADJUST', s.adjustAction.note, addHours(tPaid, 4), {
@@ -1684,7 +2402,12 @@ async function main() {
     } else if (s.targetStatus !== OrderStatus.WAITING_CONTACT) {
       // CONFIRM
       const tConfirm = addHours(tPaid, 2.5);
-      pushEvent(admin.id, 'CONFIRM', s.confirmNote ?? 'Đã gọi xác nhận thông số và địa chỉ giao hàng với khách.', tConfirm);
+      pushEvent(
+        admin.id,
+        'CONFIRM',
+        s.confirmNote ?? 'Đã gọi xác nhận thông số và địa chỉ giao hàng với khách.',
+        tConfirm,
+      );
       confirmedRev = rev;
 
       const workshopOrder: OrderStatus[] = [
@@ -1697,24 +2420,45 @@ async function main() {
       const stageIdx = workshopOrder.indexOf(s.targetStatus);
       if (stageIdx >= 0) {
         const tHandoff = addHours(tConfirm, 1.5);
-        handoffNote = s.handoffNote ?? 'Đã kiểm duyệt file in và danh sách size, bàn giao xưởng sản xuất.';
+        handoffNote =
+          s.handoffNote ?? 'Đã kiểm duyệt file in và danh sách size, bàn giao xưởng sản xuất.';
         pushEvent(admin.id, 'HANDOFF', handoffNote, tHandoff);
       }
       if (stageIdx >= 1) {
         const tReceive = addHours(lastEventAt, 3);
-        pushEvent(prod.id, 'RECEIVE', 'Xưởng đã tiếp nhận hồ sơ in, kiểm tra đủ 3 góc ảnh duyệt và danh sách size.', tReceive);
+        pushEvent(
+          prod.id,
+          'RECEIVE',
+          'Xưởng đã tiếp nhận hồ sơ in, kiểm tra đủ 3 góc ảnh duyệt và danh sách size.',
+          tReceive,
+        );
       }
       if (stageIdx >= 2) {
         const tStartProd = addHours(lastEventAt, 18);
-        pushEvent(prod.id, 'START_PRODUCTION', 'Đã cắt vải, xuất phim in và đưa lên chuyền sản xuất.', tStartProd);
+        pushEvent(
+          prod.id,
+          'START_PRODUCTION',
+          'Đã cắt vải, xuất phim in và đưa lên chuyền sản xuất.',
+          tStartProd,
+        );
       }
       if (stageIdx >= 3) {
         const tProduced = addHours(lastEventAt, 48);
-        pushEvent(prod.id, 'COMPLETE_PRODUCTION', 'Đã in ép hoàn thiện, kiểm tra QC từng áo và đóng gói theo size.', tProduced);
+        pushEvent(
+          prod.id,
+          'COMPLETE_PRODUCTION',
+          'Đã in ép hoàn thiện, kiểm tra QC từng áo và đóng gói theo size.',
+          tProduced,
+        );
       }
       if (stageIdx >= 4) {
         const tShip = addHours(lastEventAt, 12);
-        pushEvent(prod.id, 'SHIP', s.shipNote ?? 'Đã bàn giao đơn vị vận chuyển và gửi mã vận đơn cho khách.', tShip);
+        pushEvent(
+          prod.id,
+          'SHIP',
+          s.shipNote ?? 'Đã bàn giao đơn vị vận chuyển và gửi mã vận đơn cho khách.',
+          tShip,
+        );
       }
     }
 
@@ -1778,7 +2522,11 @@ async function main() {
       data: {
         customerId: cust.id,
         specSnapshot: spec as unknown as Prisma.InputJsonObject,
-        answers: { template: template.id, ...(template.defaults as Record<string, unknown>), ...opts.answersExtra } as Prisma.InputJsonObject,
+        answers: {
+          template: template.id,
+          ...(template.defaults as Record<string, unknown>),
+          ...opts.answersExtra,
+        } as Prisma.InputJsonObject,
         status: DesignSessionStatus.LOCKED,
         createdAt: t0,
         updatedAt: addMins(t0, 25),
@@ -1787,42 +2535,131 @@ async function main() {
     totalSessions++;
 
     const frontBuf = await templateImage(template.id);
-    const fFile = await uploadFile(cust.id, frontBuf, 'image/webp', FilePurpose.AI_IMAGE, addMins(t0, 3));
+    const fFile = await uploadFile(
+      cust.id,
+      frontBuf,
+      'image/webp',
+      FilePurpose.AI_IMAGE,
+      addMins(t0, 3),
+    );
     const fVer = await prisma.designVersion.create({
-      data: { sessionId: session.id, fileId: fFile, source: DesignVersionSource.AI, prompt: template.promptHint, createdAt: addMins(t0, 3) },
+      data: {
+        sessionId: session.id,
+        fileId: fFile,
+        source: DesignVersionSource.AI,
+        prompt: template.promptHint,
+        createdAt: addMins(t0, 3),
+      },
     });
     await prisma.aiJob.create({
       data: {
-        sessionId: session.id, customerId: cust.id, kind: AiJobKind.CREATE, status: AiJobStatus.DONE,
-        prompt: template.promptHint, versionId: fVer.id, model: 'gemini-3.1-flash-lite-image',
-        costUsd: new Prisma.Decimal('0.0390'), durationMs: 9400, attempts: 1,
-        createdAt: addMins(t0, 3), finishedAt: addMins(t0, 4),
+        sessionId: session.id,
+        customerId: cust.id,
+        kind: AiJobKind.CREATE,
+        status: AiJobStatus.DONE,
+        prompt: template.promptHint,
+        versionId: fVer.id,
+        model: 'gemini-3.1-flash-lite-image',
+        costUsd: new Prisma.Decimal('0.0390'),
+        durationMs: 9400,
+        attempts: 1,
+        createdAt: addMins(t0, 3),
+        finishedAt: addMins(t0, 4),
       },
     });
     totalAiJobs++;
 
     const backAsset = await backImage(product.shirtType);
-    const bFile = await uploadFile(cust.id, backAsset.buf, backAsset.mime, FilePurpose.AI_IMAGE, addMins(t0, 8));
+    const bFile = await uploadFile(
+      cust.id,
+      backAsset.buf,
+      backAsset.mime,
+      FilePurpose.AI_IMAGE,
+      addMins(t0, 8),
+    );
     const bVer = await prisma.designVersion.create({
-      data: { sessionId: session.id, parentVersionId: fVer.id, fileId: bFile, source: DesignVersionSource.AI, prompt: 'Back view', createdAt: addMins(t0, 8) },
+      data: {
+        sessionId: session.id,
+        parentVersionId: fVer.id,
+        fileId: bFile,
+        source: DesignVersionSource.AI,
+        prompt: 'Back view',
+        createdAt: addMins(t0, 8),
+      },
     });
     const cBuf = await closeupFromTemplate(template.id);
-    const cFile = await uploadFile(cust.id, cBuf, 'image/webp', FilePurpose.AI_IMAGE, addMins(t0, 10));
+    const cFile = await uploadFile(
+      cust.id,
+      cBuf,
+      'image/webp',
+      FilePurpose.AI_IMAGE,
+      addMins(t0, 10),
+    );
     const cVer = await prisma.designVersion.create({
-      data: { sessionId: session.id, parentVersionId: fVer.id, fileId: cFile, source: DesignVersionSource.AI, prompt: 'Close-up view', createdAt: addMins(t0, 10) },
+      data: {
+        sessionId: session.id,
+        parentVersionId: fVer.id,
+        fileId: cFile,
+        source: DesignVersionSource.AI,
+        prompt: 'Close-up view',
+        createdAt: addMins(t0, 10),
+      },
     });
 
-    await prisma.productView.create({ data: { sessionId: session.id, type: ProductViewType.FRONT, position: 0, versionId: fVer.id, status: ProductViewStatus.APPROVED, createdAt: addMins(t0, 6), updatedAt: addMins(t0, 6) } });
-    const bv = await prisma.productView.create({ data: { sessionId: session.id, type: ProductViewType.BACK, position: 0, versionId: bVer.id, status: ProductViewStatus.APPROVED, createdAt: addMins(t0, 8), updatedAt: addMins(t0, 16) } });
-    const cv = await prisma.productView.create({ data: { sessionId: session.id, type: ProductViewType.CLOSE_UP, position: 0, versionId: cVer.id, status: ProductViewStatus.APPROVED, createdAt: addMins(t0, 10), updatedAt: addMins(t0, 16) } });
+    await prisma.productView.create({
+      data: {
+        sessionId: session.id,
+        type: ProductViewType.FRONT,
+        position: 0,
+        versionId: fVer.id,
+        status: ProductViewStatus.APPROVED,
+        createdAt: addMins(t0, 6),
+        updatedAt: addMins(t0, 6),
+      },
+    });
+    const bv = await prisma.productView.create({
+      data: {
+        sessionId: session.id,
+        type: ProductViewType.BACK,
+        position: 0,
+        versionId: bVer.id,
+        status: ProductViewStatus.APPROVED,
+        createdAt: addMins(t0, 8),
+        updatedAt: addMins(t0, 16),
+      },
+    });
+    const cv = await prisma.productView.create({
+      data: {
+        sessionId: session.id,
+        type: ProductViewType.CLOSE_UP,
+        position: 0,
+        versionId: cVer.id,
+        status: ProductViewStatus.APPROVED,
+        createdAt: addMins(t0, 10),
+        updatedAt: addMins(t0, 16),
+      },
+    });
 
-    for (const [view, ver] of [[bv, bVer], [cv, cVer]] as const) {
+    for (const [view, ver] of [
+      [bv, bVer],
+      [cv, cVer],
+    ] as const) {
       await prisma.aiJob.create({
         data: {
-          sessionId: session.id, customerId: cust.id, kind: AiJobKind.VIEW, status: AiJobStatus.DONE,
-          prompt: ver.prompt!, parentVersionId: fVer.id, viewId: view.id, versionId: ver.id,
-          model: 'gemini-3.1-flash-lite-image', costUsd: new Prisma.Decimal('0.0390'), durationMs: 8800, attempts: 1,
-          createdAt: ver.createdAt, finishedAt: addMins(ver.createdAt, 1),
+          sessionId: session.id,
+          customerId: cust.id,
+          kind: AiJobKind.VIEW,
+          status: AiJobStatus.DONE,
+          prompt: ver.prompt!,
+          parentVersionId: fVer.id,
+          viewId: view.id,
+          versionId: ver.id,
+          model: 'gemini-3.1-flash-lite-image',
+          costUsd: new Prisma.Decimal('0.0390'),
+          durationMs: 8800,
+          attempts: 1,
+          createdAt: ver.createdAt,
+          finishedAt: addMins(ver.createdAt, 1),
         },
       });
       totalAiJobs++;
@@ -1841,7 +2678,13 @@ async function main() {
       const tDep = addMins(tLocked, 5);
       if (discountId) {
         await prisma.discountReservation.create({
-          data: { discountCodeId: discountId, lockedProductId: locked.id, customerId: cust.id, createdAt: tDep, redeemedAt: null },
+          data: {
+            discountCodeId: discountId,
+            lockedProductId: locked.id,
+            customerId: cust.id,
+            createdAt: tDep,
+            redeemedAt: null,
+          },
         });
       }
       const isSepay = opts.depositMode === 'PENDING_SEPAY';
@@ -1881,41 +2724,73 @@ async function main() {
 
   // 1) khach@example.test: LOCKED & unpaid — ready to test deposit & coupons immediately!
   await createLockedWithoutOrder({
-    customerKey: 'cust1', productId: 'printed-shirt', colourId: 'white', materialId: 'cotton',
+    customerKey: 'cust1',
+    productId: 'printed-shirt',
+    colourId: 'white',
+    materialId: 'cotton',
     templateId: 'printed-49-ua-gi-vay',
     members: makePrintedRoster({ S: 3, M: 7, L: 6, XL: 4 }),
     answersExtra: { has_text: 'yes', text_content: 'ỦA GÌ VẬY?', back_print: 'plain' },
-    daysAgo: 0, hour: 11, depositMode: 'NONE',
+    daysAgo: 0,
+    hour: 11,
+    depositMode: 'NONE',
   });
 
   // 2) Pending SEPAY deposit with active coupon reservation (customer hasn't transferred yet)
   const pendingSepay = await createLockedWithoutOrder({
-    customerKey: 'cust9', productId: 'football-shirt', materialId: 'cool-knit',
+    customerKey: 'cust9',
+    productId: 'football-shirt',
+    materialId: 'cool-knit',
     templateId: 'football-03-teal-yellow',
     members: makeTeamRoster(14, 'male', 16),
-    answersExtra: { team_name: 'FC SAIGON BREW', sample_name: 'THÀNH ĐẠT', sample_number: '9', has_logo: 'yes', logo_position: 'left-chest' },
-    daysAgo: 0, hour: 12, couponKey: 'DOIBONG5', depositMode: 'PENDING_SEPAY',
-    contactName: 'Huỳnh Thành Đạt', phone: '0907661923', address: '28 Lê Lợi, Quận 1, TP. Hồ Chí Minh',
+    answersExtra: {
+      team_name: 'FC SAIGON BREW',
+      sample_name: 'THÀNH ĐẠT',
+      sample_number: '9',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    daysAgo: 0,
+    hour: 12,
+    couponKey: 'DOIBONG5',
+    depositMode: 'PENDING_SEPAY',
+    contactName: 'Huỳnh Thành Đạt',
+    phone: '0907661923',
+    address: '28 Lê Lợi, Quận 1, TP. Hồ Chí Minh',
   });
 
   // 3) Pending MOMO deposit from yesterday
   await createLockedWithoutOrder({
-    customerKey: 'cust2', productId: 'printed-shirt', colourId: 'black', materialId: 'cvc',
+    customerKey: 'cust2',
+    productId: 'printed-shirt',
+    colourId: 'black',
+    materialId: 'cvc',
     templateId: 'printed-16-meo-van-on',
     members: makePrintedRoster({ S: 4, M: 6, L: 4 }),
     answersExtra: { has_text: 'yes', text_content: 'VẪN ỔN', back_print: 'plain' },
-    daysAgo: 1, hour: 17, depositMode: 'PENDING_MOMO',
-    contactName: 'Lê Thu Hiền', phone: '0912348701', address: '235 Nguyễn Văn Cừ, Quận 5, TP. Hồ Chí Minh',
+    daysAgo: 1,
+    hour: 17,
+    depositMode: 'PENDING_MOMO',
+    contactName: 'Lê Thu Hiền',
+    phone: '0912348701',
+    address: '235 Nguyễn Văn Cừ, Quận 5, TP. Hồ Chí Minh',
   });
 
   // 4) Failed MOMO deposit attempt from 4 days ago
   await createLockedWithoutOrder({
-    customerKey: 'cust6', productId: 'printed-shirt', colourId: 'yellow', materialId: 'cotton',
+    customerKey: 'cust6',
+    productId: 'printed-shirt',
+    colourId: 'yellow',
+    materialId: 'cotton',
     templateId: 'printed-43-pin-1-phan-tram',
     members: makePrintedRoster({ S: 2, M: 5, L: 3 }),
     answersExtra: { has_text: 'yes', text_content: 'PIN 1%', back_print: 'plain' },
-    daysAgo: 4, hour: 15, depositMode: 'FAILED_MOMO',
-    contactName: 'Vũ Quỳnh Như', phone: '0984129300', address: '84 Pasteur, Quận 1, TP. Hồ Chí Minh',
+    daysAgo: 4,
+    hour: 15,
+    depositMode: 'FAILED_MOMO',
+    contactName: 'Vũ Quỳnh Như',
+    phone: '0984129300',
+    address: '84 Pasteur, Quận 1, TP. Hồ Chí Minh',
   });
 
   // Add 2 realistic REVIEW BankWebhookReceipts & 1 IGNORED receipt for /admin/deposits
@@ -1989,7 +2864,11 @@ async function main() {
     const des = U.des1;
     const template = TEMPLATE_MAP.get('printed-04-mu-vao-hang')!;
     const t0 = vnTime(0, 9, 15);
-    const spec = buildSpecSnapshot({ productId: 'printed-shirt', colourId: 'red', materialId: 'cotton' });
+    const spec = buildSpecSnapshot({
+      productId: 'printed-shirt',
+      colourId: 'red',
+      materialId: 'cotton',
+    });
     const session = await prisma.designSession.create({
       data: {
         customerId: cust.id,
@@ -2010,16 +2889,36 @@ async function main() {
     totalSessions++;
 
     const refBuf = await templateImage(template.id);
-    const refFile = await uploadFile(cust.id, refBuf, 'image/webp', FilePurpose.AI_IMAGE, addMins(t0, 5));
+    const refFile = await uploadFile(
+      cust.id,
+      refBuf,
+      'image/webp',
+      FilePurpose.AI_IMAGE,
+      addMins(t0, 5),
+    );
     const refVer = await prisma.designVersion.create({
-      data: { sessionId: session.id, fileId: refFile, source: DesignVersionSource.AI, prompt: template.promptHint, createdAt: addMins(t0, 5) },
+      data: {
+        sessionId: session.id,
+        fileId: refFile,
+        source: DesignVersionSource.AI,
+        prompt: template.promptHint,
+        createdAt: addMins(t0, 5),
+      },
     });
     await prisma.aiJob.create({
       data: {
-        sessionId: session.id, customerId: cust.id, kind: AiJobKind.CREATE, status: AiJobStatus.DONE,
-        prompt: template.promptHint, versionId: refVer.id, model: 'gemini-3.1-flash-lite-image',
-        costUsd: new Prisma.Decimal('0.0390'), durationMs: 10200, attempts: 1,
-        createdAt: addMins(t0, 5), finishedAt: addMins(t0, 6),
+        sessionId: session.id,
+        customerId: cust.id,
+        kind: AiJobKind.CREATE,
+        status: AiJobStatus.DONE,
+        prompt: template.promptHint,
+        versionId: refVer.id,
+        model: 'gemini-3.1-flash-lite-image',
+        costUsd: new Prisma.Decimal('0.0390'),
+        durationMs: 10200,
+        attempts: 1,
+        createdAt: addMins(t0, 5),
+        finishedAt: addMins(t0, 6),
       },
     });
     totalAiJobs++;
@@ -2030,14 +2929,21 @@ async function main() {
     const sampleBuf = await editedVariant(template.id, 1);
     const sampleFile = await uploadFile(des.id, sampleBuf, 'image/webp', FilePurpose.CHAT, tSample);
     const sampleVer = await prisma.designVersion.create({
-      data: { sessionId: session.id, parentVersionId: refVer.id, fileId: sampleFile, source: DesignVersionSource.DESIGNER, createdAt: tSample },
+      data: {
+        sessionId: session.id,
+        parentVersionId: refVer.id,
+        fileId: sampleFile,
+        source: DesignVersionSource.DESIGNER,
+        createdAt: tSample,
+      },
     });
 
     const task = await prisma.task.create({
       data: {
         sessionId: session.id,
         customerId: cust.id,
-        requirement: 'Chữ tiếng Việt HỘI QUỶ ĐỎ SÀI GÒN trên bản AI bị sai dấu chữ QUỶ. Nhờ designer sửa đúng dấu và chỉnh chú quỷ đỏ đội thêm khăn quàng cổ nhé.',
+        requirement:
+          'Chữ tiếng Việt HỘI QUỶ ĐỎ SÀI GÒN trên bản AI bị sai dấu chữ QUỶ. Nhờ designer sửa đúng dấu và chỉnh chú quỷ đỏ đội thêm khăn quàng cổ nhé.',
         referenceVersionId: refVer.id,
         status: TaskStatus.ASSIGNED,
         designerId: des.designerProfileId!,
@@ -2050,11 +2956,42 @@ async function main() {
 
     await prisma.taskMessage.createMany({
       data: [
-        { taskId: task.id, senderId: des.id, kind: TaskMessageKind.TEXT, text: 'Chào anh Khang, em đã nhận yêu cầu sửa chữ HỘI QUỶ ĐỎ SÀI GÒN và vẽ thêm khăn quàng cổ cho chú quỷ đỏ ạ.', createdAt: addMins(tAssigned, 5) },
-        { taskId: task.id, senderId: cust.id, kind: TaskMessageKind.TEXT, text: 'Ok em, làm màu chữ vàng kem cho nổi trên nền áo đỏ nha.', createdAt: addMins(tAssigned, 12) },
-        { taskId: task.id, senderId: des.id, kind: TaskMessageKind.SAMPLE, text: 'Em gửi mẫu 1 đã sửa chuẩn dấu tiếng Việt và thêm khăn quàng cổ. Anh xem ổn chưa ạ?', versionId: sampleVer.id, createdAt: tSample },
-        { taskId: task.id, senderId: cust.id, kind: TaskMessageKind.TEXT, text: 'Khăn quàng dễ thương lắm em! Chỉnh chữ SÀI GÒN to hơn xíu nữa là anh chốt liền.', createdAt: addMins(tSample, 20) },
-        { taskId: task.id, senderId: des.id, kind: TaskMessageKind.TEXT, text: 'Dạ vâng anh, em đang kéo cỡ chữ lớn hơn một nhịp rồi gửi lại bản 2 trong ít phút nữa ạ!', createdAt: addMins(tSample, 28) },
+        {
+          taskId: task.id,
+          senderId: des.id,
+          kind: TaskMessageKind.TEXT,
+          text: 'Chào anh Khang, em đã nhận yêu cầu sửa chữ HỘI QUỶ ĐỎ SÀI GÒN và vẽ thêm khăn quàng cổ cho chú quỷ đỏ ạ.',
+          createdAt: addMins(tAssigned, 5),
+        },
+        {
+          taskId: task.id,
+          senderId: cust.id,
+          kind: TaskMessageKind.TEXT,
+          text: 'Ok em, làm màu chữ vàng kem cho nổi trên nền áo đỏ nha.',
+          createdAt: addMins(tAssigned, 12),
+        },
+        {
+          taskId: task.id,
+          senderId: des.id,
+          kind: TaskMessageKind.SAMPLE,
+          text: 'Em gửi mẫu 1 đã sửa chuẩn dấu tiếng Việt và thêm khăn quàng cổ. Anh xem ổn chưa ạ?',
+          versionId: sampleVer.id,
+          createdAt: tSample,
+        },
+        {
+          taskId: task.id,
+          senderId: cust.id,
+          kind: TaskMessageKind.TEXT,
+          text: 'Khăn quàng dễ thương lắm em! Chỉnh chữ SÀI GÒN to hơn xíu nữa là anh chốt liền.',
+          createdAt: addMins(tSample, 20),
+        },
+        {
+          taskId: task.id,
+          senderId: des.id,
+          kind: TaskMessageKind.TEXT,
+          text: 'Dạ vâng anh, em đang kéo cỡ chữ lớn hơn một nhịp rồi gửi lại bản 2 trong ít phút nữa ạ!',
+          createdAt: addMins(tSample, 28),
+        },
       ],
     });
     totalMessages += 5;
@@ -2088,16 +3025,36 @@ async function main() {
     totalSessions++;
 
     const refBuf = await templateImage(template.id);
-    const refFile = await uploadFile(cust.id, refBuf, 'image/webp', FilePurpose.AI_IMAGE, addMins(t0, 6));
+    const refFile = await uploadFile(
+      cust.id,
+      refBuf,
+      'image/webp',
+      FilePurpose.AI_IMAGE,
+      addMins(t0, 6),
+    );
     const refVer = await prisma.designVersion.create({
-      data: { sessionId: session.id, fileId: refFile, source: DesignVersionSource.AI, prompt: template.promptHint, createdAt: addMins(t0, 6) },
+      data: {
+        sessionId: session.id,
+        fileId: refFile,
+        source: DesignVersionSource.AI,
+        prompt: template.promptHint,
+        createdAt: addMins(t0, 6),
+      },
     });
     await prisma.aiJob.create({
       data: {
-        sessionId: session.id, customerId: cust.id, kind: AiJobKind.CREATE, status: AiJobStatus.DONE,
-        prompt: template.promptHint, versionId: refVer.id, model: 'gemini-3.1-flash-lite-image',
-        costUsd: new Prisma.Decimal('0.0390'), durationMs: 11400, attempts: 1,
-        createdAt: addMins(t0, 6), finishedAt: addMins(t0, 7),
+        sessionId: session.id,
+        customerId: cust.id,
+        kind: AiJobKind.CREATE,
+        status: AiJobStatus.DONE,
+        prompt: template.promptHint,
+        versionId: refVer.id,
+        model: 'gemini-3.1-flash-lite-image',
+        costUsd: new Prisma.Decimal('0.0390'),
+        durationMs: 11400,
+        attempts: 1,
+        createdAt: addMins(t0, 6),
+        finishedAt: addMins(t0, 7),
       },
     });
     totalAiJobs++;
@@ -2108,7 +3065,8 @@ async function main() {
       data: {
         sessionId: session.id,
         customerId: cust.id,
-        requirement: 'Chèn logo TechVina vector vào ngực trái và chỉnh dải viền trắng mảnh lại theo nhận diện công ty.',
+        requirement:
+          'Chèn logo TechVina vector vào ngực trái và chỉnh dải viền trắng mảnh lại theo nhận diện công ty.',
         referenceVersionId: refVer.id,
         status: TaskStatus.ASSIGNED,
         designerId: des.designerProfileId!,
@@ -2122,8 +3080,20 @@ async function main() {
 
     await prisma.taskMessage.createMany({
       data: [
-        { taskId: task.id, senderId: des.id, kind: TaskMessageKind.TEXT, text: 'Chào anh Mạnh, em đã nhận task ạ. Anh có yêu cầu màu sắc cụ thể nào cho logo không ạ?', createdAt: addMins(tAssigned, 10) },
-        { taskId: task.id, senderId: cust.id, kind: TaskMessageKind.TEXT, text: 'Logo màu trắng trơn để nổi trên nền áo xanh bích em nhé. Gửi anh xem mẫu sớm nha vì thứ 6 đội cần chốt.', createdAt: vnTime(1, 10, 30) },
+        {
+          taskId: task.id,
+          senderId: des.id,
+          kind: TaskMessageKind.TEXT,
+          text: 'Chào anh Mạnh, em đã nhận task ạ. Anh có yêu cầu màu sắc cụ thể nào cho logo không ạ?',
+          createdAt: addMins(tAssigned, 10),
+        },
+        {
+          taskId: task.id,
+          senderId: cust.id,
+          kind: TaskMessageKind.TEXT,
+          text: 'Logo màu trắng trơn để nổi trên nền áo xanh bích em nhé. Gửi anh xem mẫu sớm nha vì thứ 6 đội cần chốt.',
+          createdAt: vnTime(1, 10, 30),
+        },
       ],
     });
     totalMessages += 2;
@@ -2156,16 +3126,36 @@ async function main() {
     totalSessions++;
 
     const refBuf = await templateImage(template.id);
-    const refFile = await uploadFile(cust.id, refBuf, 'image/webp', FilePurpose.AI_IMAGE, addMins(t0, 5));
+    const refFile = await uploadFile(
+      cust.id,
+      refBuf,
+      'image/webp',
+      FilePurpose.AI_IMAGE,
+      addMins(t0, 5),
+    );
     const refVer = await prisma.designVersion.create({
-      data: { sessionId: session.id, fileId: refFile, source: DesignVersionSource.AI, prompt: template.promptHint, createdAt: addMins(t0, 5) },
+      data: {
+        sessionId: session.id,
+        fileId: refFile,
+        source: DesignVersionSource.AI,
+        prompt: template.promptHint,
+        createdAt: addMins(t0, 5),
+      },
     });
     await prisma.aiJob.create({
       data: {
-        sessionId: session.id, customerId: cust.id, kind: AiJobKind.CREATE, status: AiJobStatus.DONE,
-        prompt: template.promptHint, versionId: refVer.id, model: 'gemini-3.1-flash-lite-image',
-        costUsd: new Prisma.Decimal('0.0390'), durationMs: 9600, attempts: 1,
-        createdAt: addMins(t0, 5), finishedAt: addMins(t0, 6),
+        sessionId: session.id,
+        customerId: cust.id,
+        kind: AiJobKind.CREATE,
+        status: AiJobStatus.DONE,
+        prompt: template.promptHint,
+        versionId: refVer.id,
+        model: 'gemini-3.1-flash-lite-image',
+        costUsd: new Prisma.Decimal('0.0390'),
+        durationMs: 9600,
+        attempts: 1,
+        createdAt: addMins(t0, 5),
+        finishedAt: addMins(t0, 6),
       },
     });
     totalAiJobs++;
@@ -2174,7 +3164,8 @@ async function main() {
       data: {
         sessionId: session.id,
         customerId: cust.id,
-        requirement: 'Nhờ designer vẽ giúp huy hiệu hình con rồng đỏ cách điệu đặt ở ngực trái và đổi viền cổ tim sang đỏ đô đậm hơn.',
+        requirement:
+          'Nhờ designer vẽ giúp huy hiệu hình con rồng đỏ cách điệu đặt ở ngực trái và đổi viền cổ tim sang đỏ đô đậm hơn.',
         referenceVersionId: refVer.id,
         status: TaskStatus.WAITING,
         createdAt: new Date(NOW.getTime() - 40 * MINUTE_MS),
@@ -2213,16 +3204,36 @@ async function main() {
     totalSessions++;
 
     const refBuf = await templateImage(template.id);
-    const refFile = await uploadFile(cust.id, refBuf, 'image/webp', FilePurpose.AI_IMAGE, addMins(t0, 5));
+    const refFile = await uploadFile(
+      cust.id,
+      refBuf,
+      'image/webp',
+      FilePurpose.AI_IMAGE,
+      addMins(t0, 5),
+    );
     const refVer = await prisma.designVersion.create({
-      data: { sessionId: session.id, fileId: refFile, source: DesignVersionSource.AI, prompt: template.promptHint, createdAt: addMins(t0, 5) },
+      data: {
+        sessionId: session.id,
+        fileId: refFile,
+        source: DesignVersionSource.AI,
+        prompt: template.promptHint,
+        createdAt: addMins(t0, 5),
+      },
     });
     await prisma.aiJob.create({
       data: {
-        sessionId: session.id, customerId: cust.id, kind: AiJobKind.CREATE, status: AiJobStatus.DONE,
-        prompt: template.promptHint, versionId: refVer.id, model: 'gemini-3.1-flash-lite-image',
-        costUsd: new Prisma.Decimal('0.0390'), durationMs: 10900, attempts: 1,
-        createdAt: addMins(t0, 5), finishedAt: addMins(t0, 6),
+        sessionId: session.id,
+        customerId: cust.id,
+        kind: AiJobKind.CREATE,
+        status: AiJobStatus.DONE,
+        prompt: template.promptHint,
+        versionId: refVer.id,
+        model: 'gemini-3.1-flash-lite-image',
+        costUsd: new Prisma.Decimal('0.0390'),
+        durationMs: 10900,
+        attempts: 1,
+        createdAt: addMins(t0, 5),
+        finishedAt: addMins(t0, 6),
       },
     });
     totalAiJobs++;
@@ -2231,7 +3242,8 @@ async function main() {
       data: {
         sessionId: session.id,
         customerId: cust.id,
-        requirement: 'Chỉnh họa tiết hình học ngực áo bớt rối để số áo mặt trước nhìn thật rõ từ xa, đồng thời phối thử 1 bản màu áo Libero cam đậm.',
+        requirement:
+          'Chỉnh họa tiết hình học ngực áo bớt rối để số áo mặt trước nhìn thật rõ từ xa, đồng thời phối thử 1 bản màu áo Libero cam đậm.',
         referenceVersionId: refVer.id,
         status: TaskStatus.WAITING,
         createdAt: vnTime(0, 8, 30),
@@ -2247,28 +3259,74 @@ async function main() {
   // ---------------------------------------------------------------------------
   const viewSessionDefs = [
     {
-      customerKey: 'cust1', productId: 'volleyball-shirt' as const, materialId: 'cool-knit',
-      templateId: 'volleyball-01-teal-cream', daysAgo: 0, hour: 12, backStatus: ProductViewStatus.READY, closeStatus: ProductViewStatus.READY,
-      extra: { team_name: 'CLB BÌNH THẠNH', sample_name: 'MINH KHANG', sample_number: '11', has_logo: 'no', number_position: 'both', libero: 'no' },
+      customerKey: 'cust1',
+      productId: 'volleyball-shirt' as const,
+      materialId: 'cool-knit',
+      templateId: 'volleyball-01-teal-cream',
+      daysAgo: 0,
+      hour: 12,
+      backStatus: ProductViewStatus.READY,
+      closeStatus: ProductViewStatus.READY,
+      extra: {
+        team_name: 'CLB BÌNH THẠNH',
+        sample_name: 'MINH KHANG',
+        sample_number: '11',
+        has_logo: 'no',
+        number_position: 'both',
+        libero: 'no',
+      },
     },
     {
-      customerKey: 'cust2', productId: 'printed-shirt' as const, colourId: 'white', materialId: 'cotton',
-      templateId: 'printed-20-ngu-5-phut', daysAgo: 1, hour: 11, backStatus: ProductViewStatus.APPROVED, closeStatus: ProductViewStatus.READY,
+      customerKey: 'cust2',
+      productId: 'printed-shirt' as const,
+      colourId: 'white',
+      materialId: 'cotton',
+      templateId: 'printed-20-ngu-5-phut',
+      daysAgo: 1,
+      hour: 11,
+      backStatus: ProductViewStatus.APPROVED,
+      closeStatus: ProductViewStatus.READY,
       extra: { has_text: 'yes', text_content: '5 PHÚT NỮA', back_print: 'plain' },
     },
     {
-      customerKey: 'cust7', productId: 'football-shirt' as const, materialId: 'mesh',
-      templateId: 'football-10-teal-orange', daysAgo: 2, hour: 16, backStatus: ProductViewStatus.APPROVED, closeStatus: ProductViewStatus.APPROVED,
-      extra: { team_name: 'FC KHOA ĐIỆN', sample_name: 'HOÀNG LONG', sample_number: '6', has_logo: 'yes', logo_position: 'left-chest' },
+      customerKey: 'cust7',
+      productId: 'football-shirt' as const,
+      materialId: 'mesh',
+      templateId: 'football-10-teal-orange',
+      daysAgo: 2,
+      hour: 16,
+      backStatus: ProductViewStatus.APPROVED,
+      closeStatus: ProductViewStatus.APPROVED,
+      extra: {
+        team_name: 'FC KHOA ĐIỆN',
+        sample_name: 'HOÀNG LONG',
+        sample_number: '6',
+        has_logo: 'yes',
+        logo_position: 'left-chest',
+      },
     },
     {
-      customerKey: 'cust6', productId: 'printed-shirt' as const, colourId: 'black', materialId: 'cvc',
-      templateId: 'printed-28-stay-rare', daysAgo: 5, hour: 14, backStatus: ProductViewStatus.READY, closeStatus: ProductViewStatus.APPROVED,
+      customerKey: 'cust6',
+      productId: 'printed-shirt' as const,
+      colourId: 'black',
+      materialId: 'cvc',
+      templateId: 'printed-28-stay-rare',
+      daysAgo: 5,
+      hour: 14,
+      backStatus: ProductViewStatus.READY,
+      closeStatus: ProductViewStatus.APPROVED,
       extra: { has_text: 'yes', text_content: 'STAY RARE', back_print: 'plain' },
     },
     {
-      customerKey: 'cust9', productId: 'printed-shirt' as const, colourId: 'white', materialId: 'cotton',
-      templateId: 'printed-40-tokyo-walk', daysAgo: 7, hour: 13, backStatus: ProductViewStatus.READY, closeStatus: ProductViewStatus.READY,
+      customerKey: 'cust9',
+      productId: 'printed-shirt' as const,
+      colourId: 'white',
+      materialId: 'cotton',
+      templateId: 'printed-40-tokyo-walk',
+      daysAgo: 7,
+      hour: 13,
+      backStatus: ProductViewStatus.READY,
+      closeStatus: ProductViewStatus.READY,
       extra: { has_text: 'yes', text_content: 'SAIGON WALK', back_print: 'plain' },
     },
   ];
@@ -2278,12 +3336,20 @@ async function main() {
     const template = TEMPLATE_MAP.get(vs.templateId)!;
     const product = PRODUCT_MAP.get(vs.productId)!;
     const t0 = vnTime(vs.daysAgo, vs.hour, 15);
-    const spec = buildSpecSnapshot({ productId: vs.productId, colourId: vs.colourId, materialId: vs.materialId });
+    const spec = buildSpecSnapshot({
+      productId: vs.productId,
+      colourId: vs.colourId,
+      materialId: vs.materialId,
+    });
     const session = await prisma.designSession.create({
       data: {
         customerId: cust.id,
         specSnapshot: spec as unknown as Prisma.InputJsonObject,
-        answers: { template: template.id, ...(template.defaults as Record<string, unknown>), ...vs.extra } as Prisma.InputJsonObject,
+        answers: {
+          template: template.id,
+          ...(template.defaults as Record<string, unknown>),
+          ...vs.extra,
+        } as Prisma.InputJsonObject,
         status: DesignSessionStatus.VIEWS,
         createdAt: t0,
         updatedAt: addMins(t0, 20),
@@ -2292,37 +3358,132 @@ async function main() {
     totalSessions++;
 
     const fBuf = await templateImage(template.id);
-    const fFile = await uploadFile(cust.id, fBuf, 'image/webp', FilePurpose.AI_IMAGE, addMins(t0, 4));
-    const fVer = await prisma.designVersion.create({ data: { sessionId: session.id, fileId: fFile, source: DesignVersionSource.AI, prompt: template.promptHint, createdAt: addMins(t0, 4) } });
+    const fFile = await uploadFile(
+      cust.id,
+      fBuf,
+      'image/webp',
+      FilePurpose.AI_IMAGE,
+      addMins(t0, 4),
+    );
+    const fVer = await prisma.designVersion.create({
+      data: {
+        sessionId: session.id,
+        fileId: fFile,
+        source: DesignVersionSource.AI,
+        prompt: template.promptHint,
+        createdAt: addMins(t0, 4),
+      },
+    });
     await prisma.aiJob.create({
       data: {
-        sessionId: session.id, customerId: cust.id, kind: AiJobKind.CREATE, status: AiJobStatus.DONE,
-        prompt: template.promptHint, versionId: fVer.id, model: 'gemini-3.1-flash-lite-image',
-        costUsd: new Prisma.Decimal('0.0390'), durationMs: 9100, attempts: 1,
-        createdAt: addMins(t0, 4), finishedAt: addMins(t0, 5),
+        sessionId: session.id,
+        customerId: cust.id,
+        kind: AiJobKind.CREATE,
+        status: AiJobStatus.DONE,
+        prompt: template.promptHint,
+        versionId: fVer.id,
+        model: 'gemini-3.1-flash-lite-image',
+        costUsd: new Prisma.Decimal('0.0390'),
+        durationMs: 9100,
+        attempts: 1,
+        createdAt: addMins(t0, 4),
+        finishedAt: addMins(t0, 5),
       },
     });
     totalAiJobs++;
 
     const bAsset = await backImage(product.shirtType);
-    const bFile = await uploadFile(cust.id, bAsset.buf, bAsset.mime, FilePurpose.AI_IMAGE, addMins(t0, 10));
-    const bVer = await prisma.designVersion.create({ data: { sessionId: session.id, parentVersionId: fVer.id, fileId: bFile, source: DesignVersionSource.AI, prompt: 'Back view', createdAt: addMins(t0, 10) } });
+    const bFile = await uploadFile(
+      cust.id,
+      bAsset.buf,
+      bAsset.mime,
+      FilePurpose.AI_IMAGE,
+      addMins(t0, 10),
+    );
+    const bVer = await prisma.designVersion.create({
+      data: {
+        sessionId: session.id,
+        parentVersionId: fVer.id,
+        fileId: bFile,
+        source: DesignVersionSource.AI,
+        prompt: 'Back view',
+        createdAt: addMins(t0, 10),
+      },
+    });
 
     const cBuf = await closeupFromTemplate(template.id);
-    const cFile = await uploadFile(cust.id, cBuf, 'image/webp', FilePurpose.AI_IMAGE, addMins(t0, 12));
-    const cVer = await prisma.designVersion.create({ data: { sessionId: session.id, parentVersionId: fVer.id, fileId: cFile, source: DesignVersionSource.AI, prompt: 'Close-up view', createdAt: addMins(t0, 12) } });
+    const cFile = await uploadFile(
+      cust.id,
+      cBuf,
+      'image/webp',
+      FilePurpose.AI_IMAGE,
+      addMins(t0, 12),
+    );
+    const cVer = await prisma.designVersion.create({
+      data: {
+        sessionId: session.id,
+        parentVersionId: fVer.id,
+        fileId: cFile,
+        source: DesignVersionSource.AI,
+        prompt: 'Close-up view',
+        createdAt: addMins(t0, 12),
+      },
+    });
 
-    await prisma.productView.create({ data: { sessionId: session.id, type: ProductViewType.FRONT, position: 0, versionId: fVer.id, status: ProductViewStatus.APPROVED, createdAt: addMins(t0, 8), updatedAt: addMins(t0, 8) } });
-    const bv = await prisma.productView.create({ data: { sessionId: session.id, type: ProductViewType.BACK, position: 0, versionId: bVer.id, status: vs.backStatus, createdAt: addMins(t0, 10), updatedAt: addMins(t0, 16) } });
-    const cv = await prisma.productView.create({ data: { sessionId: session.id, type: ProductViewType.CLOSE_UP, position: 0, versionId: cVer.id, status: vs.closeStatus, createdAt: addMins(t0, 12), updatedAt: addMins(t0, 16) } });
+    await prisma.productView.create({
+      data: {
+        sessionId: session.id,
+        type: ProductViewType.FRONT,
+        position: 0,
+        versionId: fVer.id,
+        status: ProductViewStatus.APPROVED,
+        createdAt: addMins(t0, 8),
+        updatedAt: addMins(t0, 8),
+      },
+    });
+    const bv = await prisma.productView.create({
+      data: {
+        sessionId: session.id,
+        type: ProductViewType.BACK,
+        position: 0,
+        versionId: bVer.id,
+        status: vs.backStatus,
+        createdAt: addMins(t0, 10),
+        updatedAt: addMins(t0, 16),
+      },
+    });
+    const cv = await prisma.productView.create({
+      data: {
+        sessionId: session.id,
+        type: ProductViewType.CLOSE_UP,
+        position: 0,
+        versionId: cVer.id,
+        status: vs.closeStatus,
+        createdAt: addMins(t0, 12),
+        updatedAt: addMins(t0, 16),
+      },
+    });
 
-    for (const [view, ver] of [[bv, bVer], [cv, cVer]] as const) {
+    for (const [view, ver] of [
+      [bv, bVer],
+      [cv, cVer],
+    ] as const) {
       await prisma.aiJob.create({
         data: {
-          sessionId: session.id, customerId: cust.id, kind: AiJobKind.VIEW, status: AiJobStatus.DONE,
-          prompt: ver.prompt!, parentVersionId: fVer.id, viewId: view.id, versionId: ver.id,
-          model: 'gemini-3.1-flash-lite-image', costUsd: new Prisma.Decimal('0.0390'), durationMs: 8500, attempts: 1,
-          createdAt: ver.createdAt, finishedAt: addMins(ver.createdAt, 1),
+          sessionId: session.id,
+          customerId: cust.id,
+          kind: AiJobKind.VIEW,
+          status: AiJobStatus.DONE,
+          prompt: ver.prompt!,
+          parentVersionId: fVer.id,
+          viewId: view.id,
+          versionId: ver.id,
+          model: 'gemini-3.1-flash-lite-image',
+          costUsd: new Prisma.Decimal('0.0390'),
+          durationMs: 8500,
+          attempts: 1,
+          createdAt: ver.createdAt,
+          finishedAt: addMins(ver.createdAt, 1),
         },
       });
       totalAiJobs++;
@@ -2334,30 +3495,59 @@ async function main() {
   // ---------------------------------------------------------------------------
   const answeredDefs = [
     {
-      customerKey: 'cust4', productId: 'printed-shirt' as const, colourId: 'white', materialId: 'cotton',
-      templateId: 'printed-36-neko-toast', daysAgo: 20, hour: 15, taskOutcome: 'CLOSED' as const, designerKey: 'des4',
+      customerKey: 'cust4',
+      productId: 'printed-shirt' as const,
+      colourId: 'white',
+      materialId: 'cotton',
+      templateId: 'printed-36-neko-toast',
+      daysAgo: 20,
+      hour: 15,
+      taskOutcome: 'CLOSED' as const,
+      designerKey: 'des4',
       taskReq: 'Muốn thay ly nước thành ly trà sữa trân châu và thêm tên nhóm 4 đứa bên dưới.',
       closeReason: 'Khách không phản hồi sau 3 ngày gửi mẫu dựng lần 1 và đã nhắn nhắc 2 lần.',
     },
     {
-      customerKey: 'cust7', productId: 'football-shirt' as const, materialId: 'cool-knit',
-      templateId: 'football-08-orange-blue', daysAgo: 16, hour: 18, taskOutcome: 'CUSTOMER_CANCELLED' as const,
+      customerKey: 'cust7',
+      productId: 'football-shirt' as const,
+      materialId: 'cool-knit',
+      templateId: 'football-08-orange-blue',
+      daysAgo: 16,
+      hour: 18,
+      taskOutcome: 'CUSTOMER_CANCELLED' as const,
       taskReq: 'Sửa lại sọc vai màu xanh dương nhạt hơn.',
     },
     {
-      customerKey: 'cust6', productId: 'printed-shirt' as const, colourId: 'black', materialId: 'cotton',
-      templateId: 'printed-27-silent-cyber', daysAgo: 11, hour: 14, taskOutcome: 'ADMIN_CANCELLED' as const,
+      customerKey: 'cust6',
+      productId: 'printed-shirt' as const,
+      colourId: 'black',
+      materialId: 'cotton',
+      templateId: 'printed-27-silent-cyber',
+      daysAgo: 11,
+      hour: 14,
+      taskOutcome: 'ADMIN_CANCELLED' as const,
       taskReq: 'Vẽ lại nhân vật theo ảnh chụp cá nhân mình gửi ngoài.',
       cancelReason: 'Khách liên hệ hotline xin hủy yêu cầu để đổi sang mẫu áo nhóm khác.',
     },
     {
-      customerKey: 'cust3', productId: 'printed-shirt' as const, colourId: 'navy', materialId: 'cvc',
-      templateId: 'printed-22-check-var', daysAgo: 6, hour: 20, taskOutcome: 'NONE' as const,
+      customerKey: 'cust3',
+      productId: 'printed-shirt' as const,
+      colourId: 'navy',
+      materialId: 'cvc',
+      templateId: 'printed-22-check-var',
+      daysAgo: 6,
+      hour: 20,
+      taskOutcome: 'NONE' as const,
       failedEdit: true,
     },
     {
-      customerKey: 'cust8', productId: 'volleyball-shirt' as const, materialId: 'mesh',
-      templateId: 'volleyball-03-cream-orange', daysAgo: 3, hour: 19, taskOutcome: 'NONE' as const,
+      customerKey: 'cust8',
+      productId: 'volleyball-shirt' as const,
+      materialId: 'mesh',
+      templateId: 'volleyball-03-cream-orange',
+      daysAgo: 3,
+      hour: 19,
+      taskOutcome: 'NONE' as const,
       failedEdit: true,
     },
   ];
@@ -2366,12 +3556,19 @@ async function main() {
     const cust = U[ad.customerKey];
     const template = TEMPLATE_MAP.get(ad.templateId)!;
     const t0 = vnTime(ad.daysAgo, ad.hour, 20);
-    const spec = buildSpecSnapshot({ productId: ad.productId, colourId: ad.colourId, materialId: ad.materialId });
+    const spec = buildSpecSnapshot({
+      productId: ad.productId,
+      colourId: ad.colourId,
+      materialId: ad.materialId,
+    });
     const session = await prisma.designSession.create({
       data: {
         customerId: cust.id,
         specSnapshot: spec as unknown as Prisma.InputJsonObject,
-        answers: { template: template.id, ...(template.defaults as Record<string, unknown>) } as Prisma.InputJsonObject,
+        answers: {
+          template: template.id,
+          ...(template.defaults as Record<string, unknown>),
+        } as Prisma.InputJsonObject,
         status: DesignSessionStatus.ANSWERED,
         createdAt: t0,
         updatedAt: addHours(t0, 2),
@@ -2380,16 +3577,36 @@ async function main() {
     totalSessions++;
 
     const buf = await templateImage(template.id);
-    const fileId = await uploadFile(cust.id, buf, 'image/webp', FilePurpose.AI_IMAGE, addMins(t0, 4));
+    const fileId = await uploadFile(
+      cust.id,
+      buf,
+      'image/webp',
+      FilePurpose.AI_IMAGE,
+      addMins(t0, 4),
+    );
     const ver = await prisma.designVersion.create({
-      data: { sessionId: session.id, fileId, source: DesignVersionSource.AI, prompt: template.promptHint, createdAt: addMins(t0, 4) },
+      data: {
+        sessionId: session.id,
+        fileId,
+        source: DesignVersionSource.AI,
+        prompt: template.promptHint,
+        createdAt: addMins(t0, 4),
+      },
     });
     await prisma.aiJob.create({
       data: {
-        sessionId: session.id, customerId: cust.id, kind: AiJobKind.CREATE, status: AiJobStatus.DONE,
-        prompt: template.promptHint, versionId: ver.id, model: 'gemini-3.1-flash-lite-image',
-        costUsd: new Prisma.Decimal('0.0390'), durationMs: 10300, attempts: 1,
-        createdAt: addMins(t0, 4), finishedAt: addMins(t0, 5),
+        sessionId: session.id,
+        customerId: cust.id,
+        kind: AiJobKind.CREATE,
+        status: AiJobStatus.DONE,
+        prompt: template.promptHint,
+        versionId: ver.id,
+        model: 'gemini-3.1-flash-lite-image',
+        costUsd: new Prisma.Decimal('0.0390'),
+        durationMs: 10300,
+        attempts: 1,
+        createdAt: addMins(t0, 4),
+        finishedAt: addMins(t0, 5),
       },
     });
     totalAiJobs++;
@@ -2397,12 +3614,20 @@ async function main() {
     if (ad.failedEdit) {
       await prisma.aiJob.create({
         data: {
-          sessionId: session.id, customerId: cust.id, kind: AiJobKind.EDIT, status: AiJobStatus.FAILED,
-          prompt: 'Edit shirt illustration with requested changes', editRequest: 'Thêm hiệu ứng ánh sáng neon mạnh hơn',
-          parentVersionId: ver.id, model: 'gemini-3.1-flash-lite-image',
+          sessionId: session.id,
+          customerId: cust.id,
+          kind: AiJobKind.EDIT,
+          status: AiJobStatus.FAILED,
+          prompt: 'Edit shirt illustration with requested changes',
+          editRequest: 'Thêm hiệu ứng ánh sáng neon mạnh hơn',
+          parentVersionId: ver.id,
+          model: 'gemini-3.1-flash-lite-image',
           error: 'Image provider returned temporary 503 overloaded',
-          costUsd: new Prisma.Decimal('0.0000'), durationMs: 12400, attempts: 2,
-          createdAt: addMins(t0, 12), finishedAt: addMins(t0, 13),
+          costUsd: new Prisma.Decimal('0.0000'),
+          durationMs: 12400,
+          attempts: 2,
+          createdAt: addMins(t0, 12),
+          finishedAt: addMins(t0, 13),
         },
       });
       totalAiJobs++;
@@ -2417,20 +3642,47 @@ async function main() {
       const sBuf = await editedVariant(template.id, 1);
       const sFile = await uploadFile(des.id, sBuf, 'image/webp', FilePurpose.CHAT, tS);
       const sVer = await prisma.designVersion.create({
-        data: { sessionId: session.id, parentVersionId: ver.id, fileId: sFile, source: DesignVersionSource.DESIGNER, createdAt: tS },
+        data: {
+          sessionId: session.id,
+          parentVersionId: ver.id,
+          fileId: sFile,
+          source: DesignVersionSource.DESIGNER,
+          createdAt: tS,
+        },
       });
       const task = await prisma.task.create({
         data: {
-          sessionId: session.id, customerId: cust.id, requirement: ad.taskReq!, referenceVersionId: ver.id,
-          status: TaskStatus.CLOSED, designerId: des.designerProfileId!,
-          createdAt: tQ, queuedAt: tQ, assignedAt: tA, closedAt: tClose, closeReason: ad.closeReason,
+          sessionId: session.id,
+          customerId: cust.id,
+          requirement: ad.taskReq!,
+          referenceVersionId: ver.id,
+          status: TaskStatus.CLOSED,
+          designerId: des.designerProfileId!,
+          createdAt: tQ,
+          queuedAt: tQ,
+          assignedAt: tA,
+          closedAt: tClose,
+          closeReason: ad.closeReason,
         },
       });
       totalTasks++;
       await prisma.taskMessage.createMany({
         data: [
-          { taskId: task.id, senderId: des.id, kind: TaskMessageKind.SAMPLE, text: 'Chào Thảo, mình gửi bản đổi sang ly trà sữa để bạn xem thử nhé.', versionId: sVer.id, createdAt: tS },
-          { taskId: task.id, senderId: des.id, kind: TaskMessageKind.TEXT, text: 'Bạn ơi mình nhắn nhắc nhẹ, bạn xem mẫu ổn chưa để mình xuất file hoàn thiện nhé.', createdAt: addHours(tS, 30) },
+          {
+            taskId: task.id,
+            senderId: des.id,
+            kind: TaskMessageKind.SAMPLE,
+            text: 'Chào Thảo, mình gửi bản đổi sang ly trà sữa để bạn xem thử nhé.',
+            versionId: sVer.id,
+            createdAt: tS,
+          },
+          {
+            taskId: task.id,
+            senderId: des.id,
+            kind: TaskMessageKind.TEXT,
+            text: 'Bạn ơi mình nhắn nhắc nhẹ, bạn xem mẫu ổn chưa để mình xuất file hoàn thiện nhé.',
+            createdAt: addHours(tS, 30),
+          },
         ],
       });
       totalMessages += 2;
@@ -2438,8 +3690,14 @@ async function main() {
       const tQ = addMins(t0, 15);
       await prisma.task.create({
         data: {
-          sessionId: session.id, customerId: cust.id, requirement: ad.taskReq!, referenceVersionId: ver.id,
-          status: TaskStatus.CANCELLED, createdAt: tQ, queuedAt: tQ, cancelledAt: addMins(tQ, 35),
+          sessionId: session.id,
+          customerId: cust.id,
+          requirement: ad.taskReq!,
+          referenceVersionId: ver.id,
+          status: TaskStatus.CANCELLED,
+          createdAt: tQ,
+          queuedAt: tQ,
+          cancelledAt: addMins(tQ, 35),
         },
       });
       totalTasks++;
@@ -2448,13 +3706,22 @@ async function main() {
       const tCancel = addHours(tQ, 1.5);
       const task = await prisma.task.create({
         data: {
-          sessionId: session.id, customerId: cust.id, requirement: ad.taskReq!, referenceVersionId: ver.id,
-          status: TaskStatus.CANCELLED, createdAt: tQ, queuedAt: tQ, cancelledAt: tCancel, cancelReason: ad.cancelReason,
+          sessionId: session.id,
+          customerId: cust.id,
+          requirement: ad.taskReq!,
+          referenceVersionId: ver.id,
+          status: TaskStatus.CANCELLED,
+          createdAt: tQ,
+          queuedAt: tQ,
+          cancelledAt: tCancel,
+          cancelReason: ad.cancelReason,
         },
       });
       totalTasks++;
       auditLogs.push({
-        actorId: U.admin2.id, action: 'TASK_CANCELLED', entityId: task.id,
+        actorId: U.admin2.id,
+        action: 'TASK_CANCELLED',
+        entityId: task.id,
         data: { reason: ad.cancelReason, designerId: null },
         createdAt: tCancel,
       });
@@ -2466,26 +3733,53 @@ async function main() {
   // ---------------------------------------------------------------------------
   const draftDefs = [
     {
-      customerKey: 'cust1', productId: 'printed-shirt' as const, colourId: 'navy', materialId: 'cotton',
-      answers: { template: 'printed-45-koi-yujin', has_text: 'yes', text_content: 'KHANG TEAM' }, daysAgo: 0, hour: 13, hidden: false,
+      customerKey: 'cust1',
+      productId: 'printed-shirt' as const,
+      colourId: 'navy',
+      materialId: 'cotton',
+      answers: { template: 'printed-45-koi-yujin', has_text: 'yes', text_content: 'KHANG TEAM' },
+      daysAgo: 0,
+      hour: 13,
+      hidden: false,
     },
     {
-      customerKey: 'cust2', productId: 'printed-shirt' as const, colourId: 'white', materialId: 'cvc',
-      answers: { template: 'printed-19-ngong-ngu-da' }, daysAgo: 2, hour: 21, hidden: false,
+      customerKey: 'cust2',
+      productId: 'printed-shirt' as const,
+      colourId: 'white',
+      materialId: 'cvc',
+      answers: { template: 'printed-19-ngong-ngu-da' },
+      daysAgo: 2,
+      hour: 21,
+      hidden: false,
     },
     {
-      customerKey: 'cust5', productId: 'football-shirt' as const, materialId: 'cool-knit',
-      answers: { template: 'football-11-white-navy', team_name: 'TECHVINA B' }, daysAgo: 5, hour: 16, hidden: false,
+      customerKey: 'cust5',
+      productId: 'football-shirt' as const,
+      materialId: 'cool-knit',
+      answers: { template: 'football-11-white-navy', team_name: 'TECHVINA B' },
+      daysAgo: 5,
+      hour: 16,
+      hidden: false,
     },
     {
-      customerKey: 'cust1', productId: 'printed-shirt' as const, colourId: 'yellow', materialId: 'cotton',
-      answers: { template: 'printed-17-het-tien' }, daysAgo: 18, hour: 22, hidden: true,
+      customerKey: 'cust1',
+      productId: 'printed-shirt' as const,
+      colourId: 'yellow',
+      materialId: 'cotton',
+      answers: { template: 'printed-17-het-tien' },
+      daysAgo: 18,
+      hour: 22,
+      hidden: true,
     },
   ];
   for (const dr of draftDefs) {
     const cust = U[dr.customerKey];
     const t0 = vnTime(dr.daysAgo, dr.hour, 10);
-    const spec = buildSpecSnapshot({ productId: dr.productId, colourId: dr.colourId, materialId: dr.materialId });
+    const spec = buildSpecSnapshot({
+      productId: dr.productId,
+      colourId: dr.colourId,
+      materialId: dr.materialId,
+    });
     await prisma.designSession.create({
       data: {
         customerId: cust.id,
@@ -2504,14 +3798,23 @@ async function main() {
   const quietDays = [26, 24, 22, 18, 14, 4];
   for (const dAgo of quietDays) {
     const cust = U.cust6;
-    const template = TEMPLATE_MAP.get(dAgo % 2 === 0 ? 'printed-37-neko-sushi' : 'printed-42-kitsune-wave')!;
+    const template = TEMPLATE_MAP.get(
+      dAgo % 2 === 0 ? 'printed-37-neko-sushi' : 'printed-42-kitsune-wave',
+    )!;
     const t0 = vnTime(dAgo, 19, 30);
-    const spec = buildSpecSnapshot({ productId: 'printed-shirt', colourId: 'white', materialId: 'cotton' });
+    const spec = buildSpecSnapshot({
+      productId: 'printed-shirt',
+      colourId: 'white',
+      materialId: 'cotton',
+    });
     const sess = await prisma.designSession.create({
       data: {
         customerId: cust.id,
         specSnapshot: spec as unknown as Prisma.InputJsonObject,
-        answers: { template: template.id, ...(template.defaults as Record<string, unknown>) } as Prisma.InputJsonObject,
+        answers: {
+          template: template.id,
+          ...(template.defaults as Record<string, unknown>),
+        } as Prisma.InputJsonObject,
         status: DesignSessionStatus.ANSWERED,
         createdAt: t0,
         updatedAt: addMins(t0, 12),
@@ -2520,16 +3823,36 @@ async function main() {
     });
     totalSessions++;
     const buf = await templateImage(template.id);
-    const fileId = await uploadFile(cust.id, buf, 'image/webp', FilePurpose.AI_IMAGE, addMins(t0, 3));
+    const fileId = await uploadFile(
+      cust.id,
+      buf,
+      'image/webp',
+      FilePurpose.AI_IMAGE,
+      addMins(t0, 3),
+    );
     const ver = await prisma.designVersion.create({
-      data: { sessionId: sess.id, fileId, source: DesignVersionSource.AI, prompt: template.promptHint, createdAt: addMins(t0, 3) },
+      data: {
+        sessionId: sess.id,
+        fileId,
+        source: DesignVersionSource.AI,
+        prompt: template.promptHint,
+        createdAt: addMins(t0, 3),
+      },
     });
     await prisma.aiJob.create({
       data: {
-        sessionId: sess.id, customerId: cust.id, kind: AiJobKind.CREATE, status: AiJobStatus.DONE,
-        prompt: template.promptHint, versionId: ver.id, model: 'gemini-3.1-flash-lite-image',
-        costUsd: new Prisma.Decimal('0.0390'), durationMs: 8900, attempts: 1,
-        createdAt: addMins(t0, 3), finishedAt: addMins(t0, 4),
+        sessionId: sess.id,
+        customerId: cust.id,
+        kind: AiJobKind.CREATE,
+        status: AiJobStatus.DONE,
+        prompt: template.promptHint,
+        versionId: ver.id,
+        model: 'gemini-3.1-flash-lite-image',
+        costUsd: new Prisma.Decimal('0.0390'),
+        durationMs: 8900,
+        attempts: 1,
+        createdAt: addMins(t0, 3),
+        finishedAt: addMins(t0, 4),
       },
     });
     totalAiJobs++;
@@ -2546,7 +3869,8 @@ async function main() {
       subject: 'Hỏi về chất liệu Cotton 100% và Cotton pha CVC cho áo lớp',
       body: 'Chào shop, lớp mình có 38 bạn hay mặc đi dã ngoại ngoài trời, nên chọn Cotton 100% hay CVC để ít nhăn và thấm mồ hôi tốt hơn ạ?',
       status: TicketStatus.RESOLVED,
-      response: 'Chào Hiền, Cotton 100% thấm hút mồ hôi rất tốt và mát khi hoạt động ngoài trời, còn CVC ít nhăn và giữ form tốt hơn khi giặt máy. Với áo lớp đi dã ngoại, shop gợi ý Cotton 100% màu trắng hoặc sáng sẽ cực kỳ thoải mái nhé!',
+      response:
+        'Chào Hiền, Cotton 100% thấm hút mồ hôi rất tốt và mát khi hoạt động ngoài trời, còn CVC ít nhăn và giữ form tốt hơn khi giặt máy. Với áo lớp đi dã ngoại, shop gợi ý Cotton 100% màu trắng hoặc sáng sẽ cực kỳ thoải mái nhé!',
       adminKey: 'admin2',
       createdAt: vnTime(29, 8, 50),
       updatedAt: vnTime(29, 9, 25),
@@ -2556,7 +3880,8 @@ async function main() {
       subject: 'Đặt thêm 1 áo Libero khác màu có bị tính giá lẻ không?',
       body: 'Đội bóng chuyền nữ tụi mình đặt 14 bộ, trong đó có 1 áo Libero màu xanh navy khác với 13 áo trắng. Shop có gộp chung tổng số lượng để tính giá không ạ?',
       status: TicketStatus.RESOLVED,
-      response: 'Chào Thảo, áo Libero vẫn được gộp chung vào tổng số lượng đơn hàng của đội và không phụ thu thêm phí đổi màu nền đâu ạ. Thảo chỉ cần ghi chú rõ số áo và màu Libero ở bước câu hỏi nhé!',
+      response:
+        'Chào Thảo, áo Libero vẫn được gộp chung vào tổng số lượng đơn hàng của đội và không phụ thu thêm phí đổi màu nền đâu ạ. Thảo chỉ cần ghi chú rõ số áo và màu Libero ở bước câu hỏi nhé!',
       adminKey: 'admin1',
       createdAt: vnTime(25, 13, 10),
       updatedAt: vnTime(25, 13, 45),
@@ -2566,7 +3891,8 @@ async function main() {
       subject: 'Yêu cầu xuất hóa đơn / biên lai cho công ty TechVina',
       body: 'Bên mình đặt 52 áo đồng phục team building, shop hỗ trợ gửi bản PDF biên lai xác nhận thanh toán cọc và tất toán để mình làm chứng từ kế toán nhé.',
       status: TicketStatus.RESOLVED,
-      response: 'Chào anh Mạnh, FaxTech đã gửi biên lai xác nhận thanh toán kèm bảng kê chi tiết số lượng qua email ducmanh.hr@techvina.vn rồi ạ. Khi giao hàng xưởng sẽ kẹp thêm bản cứng có dấu mộc nhé!',
+      response:
+        'Chào anh Mạnh, FaxTech đã gửi biên lai xác nhận thanh toán kèm bảng kê chi tiết số lượng qua email ducmanh.hr@techvina.vn rồi ạ. Khi giao hàng xưởng sẽ kẹp thêm bản cứng có dấu mộc nhé!',
       adminKey: 'admin1',
       createdAt: vnTime(22, 10, 0),
       updatedAt: vnTime(22, 11, 15),
@@ -2576,7 +3902,8 @@ async function main() {
       subject: 'Hỏi tiến độ giao đơn áo đá bóng FC Phố Núi',
       body: 'Shop ơi cho mình hỏi đơn 16 bộ FC Phố Núi đã gửi hàng chưa ạ? Chủ nhật tuần này đội mình đá trận khai mạc rồi.',
       status: TicketStatus.RESOLVED,
-      response: 'Chào anh Khang, xưởng đã hoàn thiện và bàn giao GHTK sáng nay (mã vận đơn GHTK89210412), dự kiến chiều mai shipper sẽ giao tận sân bóng Bình Thạnh cho anh ạ!',
+      response:
+        'Chào anh Khang, xưởng đã hoàn thiện và bàn giao GHTK sáng nay (mã vận đơn GHTK89210412), dự kiến chiều mai shipper sẽ giao tận sân bóng Bình Thạnh cho anh ạ!',
       adminKey: 'admin2',
       createdAt: vnTime(24, 15, 0),
       updatedAt: vnTime(24, 15, 30),
@@ -2586,7 +3913,8 @@ async function main() {
       subject: 'Kiểm tra giúp mã giảm giá DOIBONG5 khi đặt 28 bộ',
       body: 'Đội mình từng dùng mã DOIBONG5 ở đơn trước rồi, đợt này đặt thêm 28 bộ thì có dùng được mã BLACKFRIDAY15 không shop?',
       status: TicketStatus.RESOLVED,
-      response: 'Chào anh Tuấn Anh, mỗi tài khoản dùng tối đa 1 lần cho mỗi mã giảm giá, nên anh hoàn toàn áp dụng được mã BLACKFRIDAY15 (giảm 15% cho đơn từ 3 triệu) cho đơn mới này ạ!',
+      response:
+        'Chào anh Tuấn Anh, mỗi tài khoản dùng tối đa 1 lần cho mỗi mã giảm giá, nên anh hoàn toàn áp dụng được mã BLACKFRIDAY15 (giảm 15% cho đơn từ 3 triệu) cho đơn mới này ạ!',
       adminKey: 'admin2',
       createdAt: vnTime(12, 14, 10),
       updatedAt: vnTime(12, 14, 35),
