@@ -3,12 +3,11 @@ import { defineConfig } from '@playwright/test';
 export const API_PORT = 4100;
 export const WEB_PORT = 3100;
 
-// Its own API and web, so a running dev server keeps its bot and queue to itself:
-// the bot is off, and images come from the fake provider.
+// Its own API and web, so a running dev server keeps its queue to itself,
+// and images come from the fake provider.
 const api = {
   API_PORT: String(API_PORT),
   WEB_ORIGIN: `http://localhost:${WEB_PORT}`,
-  TELEGRAM_ENABLED: 'false',
   IMAGE_PROVIDER: 'fake',
   QUEUE_PREFIX: 'e2e',
 };

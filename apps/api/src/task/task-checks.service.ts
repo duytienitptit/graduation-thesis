@@ -59,17 +59,15 @@ export class TaskChecksService {
     await this.silenceAlerts(scope);
   }
 
-  /** Tells the customer once when nobody took the task within 2 working hours of the first message. */
+  /** Tells the customer once when nobody took the task within 2 working hours in the queue. */
   async noTakerNotices(scope: Prisma.TaskWhereInput = {}) {
     const now = this.clock.now();
     const tasks = await this.prisma.task.findMany({
       where: { ...scope, status: 'WAITING', noTakerNoticeAt: null },
-      include: { notices: { orderBy: { sentAt: 'asc' }, take: 1 } },
     });
 
     for (const task of tasks) {
-      const first = task.notices[0];
-      if (!first || workingMsBetween(first.sentAt, now) < NO_TAKER_AFTER_WORKING_MS) continue;
+      if (workingMsBetween(task.queuedAt, now) < NO_TAKER_AFTER_WORKING_MS) continue;
 
       const { count } = await this.prisma.task.updateMany({
         where: { id: task.id, status: 'WAITING', noTakerNoticeAt: null },

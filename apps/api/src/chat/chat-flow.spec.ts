@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { AddressInfo } from 'node:net';
@@ -9,28 +9,9 @@ import { Clock } from '../common/clock.js';
 import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeAdapter } from '../realtime/realtime.adapter.js';
-import { NoticeDesigner, TaskNoticeSender } from '../task/task-notice-sender.js';
 import { TASK_EVENT, TasksService } from '../task/tasks.service.js';
-import { CHAT_NOTICE_GAP_MS, MESSAGE_EVENT } from './chat.service.js';
+import { MESSAGE_EVENT } from './chat.service.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
-
-class RecordingSender extends TaskNoticeSender {
-  chatNotices: string[] = [];
-
-  canReach(designer: NoticeDesigner) {
-    return designer.id === 'nobody';
-  }
-
-  async send() {
-    return null;
-  }
-
-  async markTaken() {}
-
-  async messageWaiting(_designer: NoticeDesigner, task: { id: string }) {
-    this.chatNotices.push(task.id);
-  }
-}
 
 const SPECS = {
   product: { id: 'printed-shirt', name: 'Áo in', shirtType: 'PRINTED' },
@@ -49,7 +30,6 @@ describe('chat and completion', () => {
   let tasks: TasksService;
   let files: FilesPort;
   let url: string;
-  const sender = new RecordingSender();
   let now = new Date('2026-11-09T03:00:00Z');
   const userIds: string[] = [];
 
@@ -168,8 +148,6 @@ describe('chat and completion', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(TaskNoticeSender)
-      .useValue(sender)
       .overrideProvider(Clock)
       .useValue({ now: () => now })
       .compile();
@@ -182,10 +160,6 @@ describe('chat and completion', () => {
     files = app.get(FilesPort);
   });
 
-  beforeEach(() => {
-    sender.chatNotices = [];
-  });
-
   afterAll(async () => {
     // The queue worker may still be finishing a view.
     await waitFor(async () => {
@@ -196,7 +170,6 @@ describe('chat and completion', () => {
     });
     const customer = { customerId: { in: userIds } };
     await prisma.taskMessage.deleteMany({ where: { task: customer } });
-    await prisma.taskNotice.deleteMany({ where: { task: customer } });
     await prisma.task.deleteMany({ where: customer });
     await prisma.lockedProduct.deleteMany({ where: { session: customer } });
     await prisma.aiJob.deleteMany({ where: customer });
@@ -301,22 +274,6 @@ describe('chat and completion', () => {
       expect(people[2].received).toEqual([]);
       people.forEach(({ socket }) => socket.disconnect());
     });
-
-    it('tells the designer at most once per 10 minutes, and never about their own message', async () => {
-      const room = await takenTask();
-      const path = `/tasks/${room.taskId}/messages`;
-
-      await post(room.designer, path, { text: 'Chào' }).expect(201);
-      expect(sender.chatNotices).toEqual([]);
-
-      await post(room.customer, path, { text: '1' }).expect(201);
-      await post(room.customer, path, { text: '2' }).expect(201);
-      expect(sender.chatNotices).toEqual([room.taskId]);
-
-      now = new Date(now.getTime() + CHAT_NOTICE_GAP_MS);
-      await post(room.customer, path, { text: '3' }).expect(201);
-      expect(sender.chatNotices).toEqual([room.taskId, room.taskId]);
-    });
   });
 
   describe('samples and Agree', () => {
@@ -359,7 +316,6 @@ describe('chat and completion', () => {
 
       const task = await prisma.task.findUniqueOrThrow({ where: { id: room.taskId } });
       expect(task.agreedVersionId).toBe(versionId);
-      expect(sender.chatNotices).toContain(room.taskId);
     });
 
     it('agrees to an older sample too', async () => {

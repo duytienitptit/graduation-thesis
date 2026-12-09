@@ -3,7 +3,6 @@ import {
   ConflictException,
   ForbiddenException,
   Injectable,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Clock } from '../common/clock.js';
@@ -12,11 +11,9 @@ import { ALLOWED_MIME_TYPES, FilesPort } from '../integrations/files/files.port.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { TaskAccessService } from '../task/task-access.service.js';
-import { TaskNoticeSender } from '../task/task-notice-sender.js';
 import { TasksService } from '../task/tasks.service.js';
 
 export const MESSAGE_EVENT = 'task.message';
-export const CHAT_NOTICE_GAP_MS = 10 * 60 * 1000;
 
 const MESSAGE_INCLUDE = {
   sender: { select: { name: true, role: true } },
@@ -35,14 +32,11 @@ export interface FinalInput {
 /** The working part of a task: messages, samples, "Agree" and the final. */
 @Injectable()
 export class ChatService {
-  private readonly logger = new Logger(ChatService.name);
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: TaskAccessService,
     private readonly files: FilesPort,
     private readonly realtime: RealtimeGateway,
-    private readonly sender: TaskNoticeSender,
     private readonly tasks: TasksService,
     private readonly clock: Clock,
   ) {}
@@ -79,8 +73,7 @@ export class ChatService {
     });
 
     const presented = await this.publish(task, message);
-    if (side === 'CUSTOMER') await this.tellDesigner(task);
-    else await this.clearSilence(task.id);
+    if (side !== 'CUSTOMER') await this.clearSilence(task.id);
     return presented;
   }
 
@@ -154,7 +147,6 @@ export class ChatService {
     if (!count) throw new ConflictException('This task has ended');
 
     this.tasks.announce(task);
-    await this.tellDesigner(task);
   }
 
   /**
@@ -253,29 +245,6 @@ export class ChatService {
     this.realtime.emitToUser(task.customerId, MESSAGE_EVENT, presented);
     if (task.designer) this.realtime.emitToUser(task.designer.userId, MESSAGE_EVENT, presented);
     return presented;
-  }
-
-  /** The update is the claim to send, so two quick messages cannot both notify. */
-  private async tellDesigner(task: ChatTask) {
-    if (!task.designer) return;
-
-    const now = this.clock.now();
-    const { count } = await this.prisma.task.updateMany({
-      where: {
-        id: task.id,
-        OR: [
-          { lastChatNoticeAt: null },
-          { lastChatNoticeAt: { lte: new Date(now.getTime() - CHAT_NOTICE_GAP_MS) } },
-        ],
-      },
-      data: { lastChatNoticeAt: now },
-    });
-    if (!count) return;
-
-    // The message is already stored, so a Telegram problem must not fail the request.
-    await this.sender
-      .messageWaiting(task.designer, task)
-      .catch((error: unknown) => this.logger.warn(`Chat notice failed: ${String(error)}`));
   }
 }
 

@@ -16,7 +16,6 @@ import { AuthUser } from '../integrations/auth/auth.port.js';
 import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TaskAccessService } from '../task/task-access.service.js';
-import { TaskDispatchService } from '../task/task-dispatch.service.js';
 import { lockSession, OPEN_TASK_STATUSES, TasksService } from '../task/tasks.service.js';
 import { Answers, uploadedFileIds } from './answers.js';
 import { DesignSessionService, SpecSnapshot } from './design-session.service.js';
@@ -38,7 +37,6 @@ export class DesignViewsService {
     private readonly files: FilesPort,
     private readonly access: TaskAccessService,
     private readonly tasks: TasksService,
-    private readonly dispatcher: TaskDispatchService,
     private readonly clock: Clock,
   ) {}
 
@@ -137,7 +135,6 @@ export class DesignViewsService {
     }
 
     this.tasks.announce(task);
-    await this.dispatcher.dispatch();
   }
 
   /** Starts a view that has no image yet, including after a failure or the daily limit. */

@@ -16,7 +16,6 @@ import { PrismaModule } from './prisma/prisma.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 import { SupportModule } from './support/support.module.js';
 import { TaskModule } from './task/task.module.js';
-import { TelegramModule } from './telegram/telegram.module.js';
 
 @Module({
   imports: [
@@ -30,7 +29,6 @@ import { TelegramModule } from './telegram/telegram.module.js';
     FilesModule,
     RealtimeModule,
     TaskModule,
-    TelegramModule,
     ChatModule,
     DesignModule,
     OrderModule,

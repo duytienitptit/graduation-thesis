@@ -11,17 +11,11 @@ export class DesignersService {
     return profile;
   }
 
-  findByChat(telegramChatId: string) {
-    return this.prisma.designerProfile.findUnique({ where: { telegramChatId } });
-  }
-
   /** What a designer sees about themselves, without the raw chat id. */
   async summary(userId: string) {
     const profile = await this.getByUser(userId);
     return {
       state: profile.state,
-      telegramLinked: profile.telegramChatId !== null,
-      telegramUsername: profile.telegramUsername,
     };
   }
 

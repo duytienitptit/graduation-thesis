@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -6,7 +6,6 @@ import { AppModule } from '../app.module.js';
 import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
-import { TaskDispatchService } from './task-dispatch.service.js';
 
 type State = 'FREE' | 'BUSY' | 'PAUSED';
 
@@ -15,7 +14,6 @@ describe('designers for admins', () => {
   let prisma: PrismaService;
   let admin: string;
   let customer: { id: string; token: string };
-  const dispatch = jest.fn(async () => undefined);
   const userIds: string[] = [];
 
   const server = () => app.getHttpServer();
@@ -23,7 +21,7 @@ describe('designers for admins', () => {
   const setState = (userId: string, state: string) =>
     request(server()).patch(`/admin/designers/${userId}/state`).set(...as(admin)).send({ state });
 
-  async function user(role: Role, designer?: { state: State; chat?: string }, active = true) {
+  async function user(role: Role, designer?: { state: State }, active = true) {
     const email = `${crypto.randomUUID()}@designers-admin.test`;
     const created = await prisma.user.create({
       data: {
@@ -33,7 +31,7 @@ describe('designers for admins', () => {
         role,
         active,
         ...(designer
-          ? { designer: { create: { state: designer.state, telegramChatId: designer.chat } } }
+          ? { designer: { create: { state: designer.state } } }
           : {}),
       },
       include: { designer: true },
@@ -74,10 +72,7 @@ describe('designers for admins', () => {
   }
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(TaskDispatchService)
-      .useValue({ dispatch })
-      .compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
     prisma = app.get(PrismaService);
@@ -103,8 +98,8 @@ describe('designers for admins', () => {
     await request(server()).get('/admin/designers').expect(401);
   });
 
-  it('lists designers with their state, Telegram link, current task and finished work', async () => {
-    const busy = await user(Role.DESIGNER, { state: 'BUSY', chat: crypto.randomUUID() });
+  it('lists designers with their state, current task and finished work', async () => {
+    const busy = await user(Role.DESIGNER, { state: 'BUSY' });
     const task = await heldTask(busy.designerId!);
     await heldTask(busy.designerId!, 'DONE');
     await heldTask(busy.designerId!, 'DONE');
@@ -113,24 +108,18 @@ describe('designers for admins', () => {
     expect(list.find((row: { userId: string }) => row.userId === busy.id)).toMatchObject({
       state: 'BUSY',
       active: true,
-      telegramLinked: true,
       doneCount: 2,
       closedCount: 0,
       currentTasks: [{ id: task.id, requirement: 'Làm logo to hơn' }],
     });
-    expect(list.every((row: object) => !('telegramChatId' in row))).toBe(true);
   });
 
-  it('pauses a free designer and frees them again, sending waiting tasks at once', async () => {
+  it('pauses a free designer and frees them again', async () => {
     const designer = await user(Role.DESIGNER, { state: 'FREE' });
-    dispatch.mockClear();
-
     const paused = await setState(designer.id, 'PAUSED').expect(200);
     expect(paused.body).toMatchObject({ userId: designer.id, state: 'PAUSED' });
-    expect(dispatch).not.toHaveBeenCalled();
 
     await setState(designer.id, 'FREE').expect(200);
-    expect(dispatch).toHaveBeenCalledTimes(1);
     const logs = await prisma.auditLog.findMany({
       where: { entityId: designer.id, action: 'DESIGNER_STATE' },
       orderBy: { createdAt: 'asc' },

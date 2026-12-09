@@ -324,8 +324,6 @@ export const createTask = (id: string, versionId: string, requirement: string) =
 
 export interface DesignerSummary {
   state: 'FREE' | 'BUSY' | 'PAUSED';
-  telegramLinked: boolean;
-  telegramUsername: string | null;
 }
 
 export const getDesignerMe = () => api<DesignerSummary>('/designers/me');
@@ -358,7 +356,7 @@ export const getDesignerTasks = () =>
     '/designers/me/tasks',
   );
 
-/** Same rule as the Telegram button: the task is still waiting and the designer is Free. */
+/** The task is still waiting and the designer is Free; the first press wins. */
 export const takeTask = (id: string) =>
   api<{ ok: true; taskId: string }>(`/tasks/${id}/take`, { method: 'POST' });
 
@@ -418,9 +416,6 @@ export const sendFinal = (
 ) => api<TaskMessage>(`/tasks/${id}/final`, { method: 'POST', body: JSON.stringify(final) });
 
 export const finishTask = (id: string) => api<void>(`/tasks/${id}/done`, { method: 'POST' });
-
-export const createTelegramLink = () =>
-  api<{ url: string; expiresAt: string }>('/designers/me/telegram-link', { method: 'POST' });
 
 export const chooseMainImage = (id: string, versionId: string) =>
   api<unknown>(`/design/sessions/${id}/main-image`, {

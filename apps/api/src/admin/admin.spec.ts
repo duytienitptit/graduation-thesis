@@ -39,7 +39,7 @@ describe('admin', () => {
   const send = (method: 'post' | 'patch', who: Person, path: string, body: object) =>
     request(server())[method](path).set(...as(who)).send(body);
 
-  async function person(role: Role, designer?: { state: 'FREE' | 'BUSY' | 'PAUSED'; chat?: string }) {
+  async function person(role: Role, designer?: { state: 'FREE' | 'BUSY' | 'PAUSED' }) {
     const email = `${crypto.randomUUID()}@admin.test`;
     const user = await prisma.user.create({
       data: {
@@ -48,7 +48,7 @@ describe('admin', () => {
         name: `Người ${role}`,
         role,
         ...(designer
-          ? { designer: { create: { state: designer.state, telegramChatId: designer.chat } } }
+          ? { designer: { create: { state: designer.state } } }
           : {}),
       },
     });
@@ -112,7 +112,7 @@ describe('admin', () => {
         name: 'Designer Mới',
         role: 'DESIGNER',
         active: true,
-        designer: { state: 'FREE', telegramLinked: false },
+        designer: { state: 'FREE' },
       });
       await request(server())
         .post('/auth/login')
@@ -201,14 +201,10 @@ describe('admin', () => {
       expect(res.body.code).toBe('designer-has-task');
     });
 
-    it('gives a new designer a profile and can unlink Telegram', async () => {
+    it('gives a new designer a profile', async () => {
       const someone = await person(Role.CUSTOMER);
       const made = await update(someone.id, { role: 'DESIGNER' }).expect(200);
-      expect(made.body.designer).toMatchObject({ state: 'FREE' });
-
-      const linked = await person(Role.DESIGNER, { state: 'FREE', chat: crypto.randomUUID() });
-      const res = await update(linked.id, { role: 'DESIGNER', unlinkTelegram: true }).expect(200);
-      expect(res.body.designer).toMatchObject({ telegramLinked: false, state: 'FREE' });
+      expect(made.body.designer).toEqual({ state: 'FREE' });
     });
 
     it('keeps at least one active admin', async () => {
@@ -232,7 +228,7 @@ describe('admin', () => {
       const users = (await get(admin, '/admin/users').expect(200)).body;
       expect(users.find((user: { id: string }) => user.id === designer.id)).toMatchObject({
         role: 'DESIGNER',
-        designer: { state: 'PAUSED', telegramLinked: false },
+        designer: { state: 'PAUSED' },
       });
       expect(users[0]).not.toHaveProperty('passwordHash');
     });

@@ -4,12 +4,24 @@ import type { SpecSnapshot } from '../design/design-session.service.js';
 import { QUESTION_SETS } from '../design/question-sets.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
 import { FilesPort } from '../integrations/files/files.port.js';
-import { viewLabel } from '../telegram/task-summary.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DesignersService } from './designers.service.js';
 import { TaskAccessService } from './task-access.service.js';
 
 /** What the designer area and the chat show about a task. */
+const VIEW_LABELS: Record<string, string> = {
+  BACK: 'mặt sau',
+  CLOSE_UP: 'ảnh cận logo hoặc hình in',
+  EXTRA: 'góc thêm',
+};
+
+/** The view a view task is about, in the words the customer saw. */
+export function viewLabel(view: { type: string; description: string | null }) {
+  return view.type === 'EXTRA' && view.description
+    ? view.description
+    : (VIEW_LABELS[view.type] ?? view.type);
+}
+
 @Injectable()
 export class TaskDetailsService {
   constructor(
@@ -46,8 +58,7 @@ export class TaskDetailsService {
   }
 
   /**
-   * Every task nobody has taken yet, oldest first, for taking on the web as well as on
-   * Telegram. Shown to every designer, also out of hours and while busy or paused; the
+   * Every task nobody has taken yet, oldest first, for taking on the web. Shown to every designer, also out of hours and while busy or paused; the
    * take itself checks that the designer is Free.
    */
   private async waiting() {

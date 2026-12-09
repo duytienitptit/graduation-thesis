@@ -7,8 +7,6 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { TaskStatus } from '../generated/prisma/enums.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { TaskDispatchService } from './task-dispatch.service.js';
-import { TaskNoticeSender } from './task-notice-sender.js';
 import { lockSession, TasksService } from './tasks.service.js';
 
 const LIST_INCLUDE = {
@@ -26,8 +24,6 @@ export class TasksAdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tasks: TasksService,
-    private readonly dispatcher: TaskDispatchService,
-    private readonly sender: TaskNoticeSender,
     private readonly clock: Clock,
   ) {}
 
@@ -73,7 +69,6 @@ export class TasksAdminService {
           backFileId: null,
           silenceAlertAt: null,
           noTakerNoticeAt: null,
-          lastChatNoticeAt: null,
           queuedAt: now,
         },
       });
@@ -84,8 +79,6 @@ export class TasksAdminService {
         where: { id: current.designerId!, state: 'BUSY' },
         data: { state: 'FREE' },
       });
-      // Old Telegram messages were already marked taken; new ones go out from today.
-      await tx.taskNotice.deleteMany({ where: { taskId } });
       await tx.taskMessage.create({
         data: {
           taskId,
@@ -105,7 +98,6 @@ export class TasksAdminService {
 
     // Both the customer and the designer who lost the task reload it.
     this.tasks.announce(task);
-    await this.dispatcher.dispatch();
     return this.get(taskId);
   }
 
@@ -133,13 +125,7 @@ export class TasksAdminService {
       return current;
     });
 
-    const notices = await this.prisma.taskNotice.findMany({
-      where: { taskId },
-      select: { id: true },
-    });
-    await this.sender.markTaken(task, notices, 'cancelled');
     this.tasks.announce(task);
-    if (task.designerId) await this.dispatcher.dispatch();
     return this.get(taskId);
   }
 

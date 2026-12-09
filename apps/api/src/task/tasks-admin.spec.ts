@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -6,8 +6,6 @@ import { AppModule } from '../app.module.js';
 import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
-import { TaskDispatchService } from './task-dispatch.service.js';
-import { TaskNoticeSender } from './task-notice-sender.js';
 
 type Person = { id: string; token: string; designerId?: string };
 
@@ -18,8 +16,6 @@ describe('tasks for admins', () => {
   let prisma: PrismaService;
   let admin: Person;
   let customer: Person;
-  const dispatch = jest.fn(async () => undefined);
-  const markTaken = jest.fn(async (..._args: unknown[]) => undefined);
   const userIds: string[] = [];
 
   const server = () => app.getHttpServer();
@@ -49,7 +45,7 @@ describe('tasks for admins', () => {
     return { id: user.id, designerId: user.designer?.id, token: (await loginAs(app, email)).token };
   }
 
-  /** A task made directly, with a chat and a Telegram notice; the task flow has its own tests. */
+  /** A task made directly, with a chat; the task flow has its own tests. */
   async function task(options: {
     designer?: Person;
     alerts?: { noTaker?: boolean; silence?: boolean };
@@ -107,20 +103,12 @@ describe('tasks for admins', () => {
       await prisma.taskMessage.create({
         data: { taskId: created.id, senderId: designer.id, kind: 'TEXT', text: 'Mình nhận nhé' },
       });
-      await prisma.taskNotice.create({
-        data: { taskId: created.id, designerId: designer.designerId!, dayKey: 'test-day' },
-      });
     }
     return created;
   }
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(TaskDispatchService)
-      .useValue({ dispatch })
-      .overrideProvider(TaskNoticeSender)
-      .useValue({ canReach: () => false, send: async () => null, markTaken, messageWaiting: async () => {} })
-      .compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
     prisma = app.get(PrismaService);
@@ -128,15 +116,9 @@ describe('tasks for admins', () => {
     customer = await person(Role.CUSTOMER);
   });
 
-  beforeEach(() => {
-    dispatch.mockClear();
-    markTaken.mockClear();
-  });
-
   afterAll(async () => {
     const mine = { customerId: { in: userIds } };
     await prisma.taskMessage.deleteMany({ where: { task: mine } });
-    await prisma.taskNotice.deleteMany({ where: { task: mine } });
     await prisma.task.deleteMany({ where: mine });
     await prisma.designVersion.deleteMany({ where: { session: mine } });
     await prisma.designSession.deleteMany({ where: mine });
@@ -203,14 +185,12 @@ describe('tasks for admins', () => {
       expect(await prisma.designerProfile.findUnique({ where: { id: designer.designerId } })).toMatchObject({
         state: 'FREE',
       });
-      expect(await prisma.taskNotice.count({ where: { taskId: held.id } })).toBe(0);
 
       const chat = await prisma.taskMessage.findMany({ where: { taskId: held.id }, orderBy: { createdAt: 'asc' } });
       expect(chat.map((m) => m.text)).toEqual([
         'Mình nhận nhé',
         'Quản trị đã trả yêu cầu về hàng chờ để tìm designer khác. Lý do: Designer im lặng 24 giờ',
       ]);
-      expect(dispatch).toHaveBeenCalledTimes(1);
       expect(await prisma.auditLog.count({ where: { entityId: held.id, action: 'TASK_REQUEUED' } })).toBe(1);
 
       // The old designer no longer sees it; the customer's 48 hours start again.
@@ -248,19 +228,12 @@ describe('tasks for admins', () => {
       expect(seen.cancelReason).toBe('Khách đổi ý qua điện thoại');
       expect((await prisma.designSession.findUnique({ where: { id: held.sessionId } }))!.status).toBe('ANSWERED');
       expect((await prisma.designerProfile.findUnique({ where: { id: designer.designerId } }))!.state).toBe('FREE');
-      expect(markTaken).toHaveBeenCalledWith(
-        expect.objectContaining({ id: held.id }),
-        [expect.objectContaining({ id: expect.any(String) })],
-        'cancelled',
-      );
-      expect(dispatch).toHaveBeenCalledTimes(1);
       expect(await prisma.auditLog.count({ where: { entityId: held.id, action: 'TASK_CANCELLED' } })).toBe(1);
     });
 
     it('cancels a waiting task too, but not one that has ended', async () => {
       const waiting = await task({});
       await post(admin, `/admin/tasks/${waiting.id}/cancel`, { reason: 'Trùng yêu cầu' }).expect(200);
-      expect(dispatch).not.toHaveBeenCalled();
       const ended = await post(admin, `/admin/tasks/${waiting.id}/cancel`, { reason: 'Lần nữa' }).expect(409);
       expect(ended.body.code).toBe('not-open');
     });

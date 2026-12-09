@@ -31,7 +31,7 @@ Validation: web TypeScript check passed. Browser verification covered stage filt
 
 With the local API and data services running, run `pnpm --filter api exec tsx prisma/seed-workshop-demo.ts` from the repository root. It creates 10 clearly labelled sample orders (4 printed, 3 football, 3 volleyball; 267 shirts) under the seeded customer and confirms/hands them off through the order API using the seeded admin. All start at HANDED_OFF and appear as Chờ tiếp nhận in the workshop. Existing demo orders and workshop progress are preserved on re-runs; no additional batch is created. The sample accounts use SEED_PASSWORD, or the local development default.
 
-The demo uses existing local template images, repeated as the three required views for each order. Its notes identify those as test illustrations, not production artwork. No AI generation, Telegram dispatch or real phone call runs. To check the saved records without changing them, run the same command with `--check`.
+The demo uses existing local template images, repeated as the three required views for each order. Its notes identify those as test illustrations, not production artwork. No AI generation or real phone call runs. To check the saved records without changing them, run the same command with `--check`.
 
 
 ## Manager workshop monitoring

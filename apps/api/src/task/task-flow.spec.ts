@@ -10,49 +10,19 @@ import { AppModule } from '../app.module.js';
 import { Clock } from '../common/clock.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeAdapter } from '../realtime/realtime.adapter.js';
-import { DailyDispatchProcessor, DISPATCH_QUEUE } from './daily-dispatch.js';
-import { TaskDispatchService } from './task-dispatch.service.js';
-import { NoticeDesigner, NoticeTask, TaskNoticeSender } from './task-notice-sender.js';
-import { TASK_EVENT, TasksService } from './tasks.service.js';
+import { TASK_CHECKS_JOB, TASK_CHECKS_QUEUE } from './task-checks-schedule.js';
+import { TASK_EVENT, TASK_QUEUE_EVENT, TasksService } from './tasks.service.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
 
-class RecordingSender extends TaskNoticeSender {
-  sent: { taskId: string; designerId: string }[] = [];
-  taken: { taskId: string; count: number }[] = [];
-  failFor = new Set<string>();
-  /** Only this file's designers, so development designers get no fake notices. */
-  reachable = new Set<string>();
-
-  canReach(designer: NoticeDesigner) {
-    return this.reachable.has(designer.id);
-  }
-
-  async send(designer: NoticeDesigner, task: NoticeTask) {
-    if (this.failFor.has(designer.id)) throw new Error('Telegram down');
-    this.sent.push({ taskId: task.id, designerId: designer.id });
-    return `message-${this.sent.length}`;
-  }
-
-  async markTaken(task: NoticeTask, notices: { id: string }[]) {
-    this.taken.push({ taskId: task.id, count: notices.length });
-  }
-
-  async messageWaiting() {}
-}
-
-// 10:00, 18:00 and 08:00 in Vietnam.
+// 10:00 and 18:00 in Vietnam.
 const IN_HOURS = new Date('2026-11-09T03:00:00Z');
 const EVENING = new Date('2026-11-09T11:00:00Z');
-const NEXT_MORNING_EARLY = new Date('2026-11-10T01:00:00Z');
-const NEXT_MORNING_NINE = new Date('2026-11-10T02:00:00Z');
 
-describe('tasks and dispatch', () => {
+describe('tasks', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let tasks: TasksService;
-  let dispatcher: TaskDispatchService;
   let url: string;
-  const sender = new RecordingSender();
   let now = IN_HOURS;
   const userIds: string[] = [];
   const taskIds = new Set<string>();
@@ -78,7 +48,6 @@ describe('tasks and dispatch', () => {
       include: { designer: true },
     });
     userIds.push(user.id);
-    sender.reachable.add(user.designer!.id);
     return { ...user.designer!, email };
   }
 
@@ -120,12 +89,6 @@ describe('tasks and dispatch', () => {
     return { customer, session, task: res.body as { id: string; status: string } };
   }
 
-  // Development data may hold real waiting tasks, so only this file's tasks are compared.
-  const sentTo = (designerId: string) =>
-    sender.sent.filter(
-      (notice) => notice.designerId === designerId && taskIds.has(notice.taskId),
-    );
-
   /** Keeps other tests' free designers out of the way. */
   async function pauseEveryone() {
     await prisma.designerProfile.updateMany({
@@ -136,8 +99,6 @@ describe('tasks and dispatch', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(TaskNoticeSender)
-      .useValue(sender)
       .overrideProvider(Clock)
       .useValue({ now: () => now })
       .compile();
@@ -147,14 +108,10 @@ describe('tasks and dispatch', () => {
     url = `http://localhost:${(server().address() as AddressInfo).port}`;
     prisma = app.get(PrismaService);
     tasks = app.get(TasksService);
-    dispatcher = app.get(TaskDispatchService);
   });
 
   afterEach(async () => {
     now = IN_HOURS;
-    sender.sent = [];
-    sender.taken = [];
-    sender.failFor.clear();
     await pauseEveryone();
     await prisma.task.updateMany({
       where: { customer: { email: { endsWith: '@tasks.test' } }, status: 'WAITING' },
@@ -164,9 +121,6 @@ describe('tasks and dispatch', () => {
 
   afterAll(async () => {
     const customer = { customerId: { in: userIds } };
-    await prisma.taskNotice.deleteMany({
-      where: { OR: [{ task: customer }, { designer: { userId: { in: userIds } } }] },
-    });
     await prisma.task.deleteMany({ where: customer });
     await prisma.designVersion.deleteMany({ where: { session: customer } });
     await prisma.designSession.deleteMany({ where: customer });
@@ -257,91 +211,26 @@ describe('tasks and dispatch', () => {
     });
   });
 
-  describe('dispatch', () => {
-    it('sends to every free designer and nobody else, during hours', async () => {
-      const free = await newDesigner();
-      const alsoFree = await newDesigner();
-      const busy = await newDesigner('BUSY');
-      const paused = await newDesigner('PAUSED');
-      const { task } = await newTask();
-      expect(sentTo(free.id)).toEqual([{ taskId: task.id, designerId: free.id }]);
-      expect(sentTo(alsoFree.id)).toHaveLength(1);
-      expect(sentTo(busy.id)).toEqual([]);
-      expect(sentTo(paused.id)).toEqual([]);
-    });
-
-    it('keeps an out-of-hours task waiting, then sends it at 9:00', async () => {
+  describe('telling designers', () => {
+    it('tells every designer live that the waiting list changed', async () => {
       const designer = await newDesigner();
-      now = EVENING;
-      const { task } = await newTask();
-      expect(sentTo(designer.id)).toEqual([]);
-
-      now = NEXT_MORNING_EARLY;
-      await dispatcher.dispatch();
-      expect(sentTo(designer.id)).toEqual([]);
-
-      now = NEXT_MORNING_NINE;
-      await app.get(DailyDispatchProcessor).process();
-      expect(sentTo(designer.id)).toEqual([{ taskId: task.id, designerId: designer.id }]);
+      const socket = io(url, { auth: { token: await login(designer.email) }, transports: ['websocket'] });
+      try {
+        await new Promise<void>((resolve) => socket.once('connect', () => resolve()));
+        const event = new Promise((resolve) => socket.once(TASK_QUEUE_EVENT, resolve));
+        await newTask();
+        await expect(event).resolves.toEqual({});
+      } finally {
+        socket.disconnect();
+      }
     });
 
-    it('registers the 9:00 run in Vietnam time', async () => {
-      const queue = app.get<Queue>(getQueueToken(DISPATCH_QUEUE));
-      const schedulers = await queue.getJobSchedulers();
-      expect(schedulers).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            key: 'daily-dispatch',
-            pattern: '0 9 * * *',
-            tz: 'Asia/Ho_Chi_Minh',
-          }),
-        ]),
-      );
-    });
-
-    it('sends oldest first', async () => {
-      now = EVENING;
-      const older = await newTask();
-      now = new Date(EVENING.getTime() + 60_000);
-      const newer = await newTask();
-      const designer = await newDesigner();
-      now = IN_HOURS;
-      await dispatcher.dispatch();
-      expect(sentTo(designer.id).map((notice) => notice.taskId)).toEqual([
-        older.task.id,
-        newer.task.id,
-      ]);
-    });
-
-    it('sends each task once a day, even when dispatch runs in parallel', async () => {
-      const designer = await newDesigner();
-      await newTask();
-      await Promise.all([dispatcher.dispatch(), dispatcher.dispatch(), dispatcher.dispatch()]);
-      expect(sentTo(designer.id)).toHaveLength(1);
-    });
-
-    it('gives all waiting tasks to a designer who becomes free', async () => {
-      const designer = await newDesigner('BUSY');
-      const first = await newTask();
-      // The clock is fixed, so without this the two tasks tie and their order is random.
-      now = new Date(IN_HOURS.getTime() + 60_000);
-      const second = await newTask();
-      expect(sentTo(designer.id)).toEqual([]);
-      await tasks.setFree(designer.id);
-      expect(sentTo(designer.id).map((notice) => notice.taskId)).toEqual([
-        first.task.id,
-        second.task.id,
-      ]);
-    });
-
-    it('tries a failed notice again on the next dispatch', async () => {
-      const designer = await newDesigner();
-      sender.failFor.add(designer.id);
-      await newTask();
-      expect(sentTo(designer.id)).toEqual([]);
-      sender.failFor.clear();
-      await dispatcher.dispatch();
-      expect(sentTo(designer.id)).toHaveLength(1);
+    it('runs the task checks every 10 minutes and no longer the 9:00 Telegram run', async () => {
+      const queue = app.get<Queue>(getQueueToken(TASK_CHECKS_QUEUE));
+      const keys = (await queue.getJobSchedulers()).map((scheduler) => scheduler.key);
+      expect(keys).not.toContain('daily-dispatch');
+      // Tests switch the 10-minute checks off (jest.setup.cjs), so only its name is checked here.
+      expect(TASK_CHECKS_JOB).toBe('task-checks');
     });
   });
 
@@ -363,8 +252,6 @@ describe('tasks and dispatch', () => {
       expect(await tasks.claim(other.id, task.id)).toEqual({ ok: false, reason: 'already-taken' });
       const loser = await prisma.designerProfile.findUniqueOrThrow({ where: { id: other.id } });
       expect(loser.state).toBe('FREE');
-      expect(sender.taken[0].taskId).toBe(task.id);
-      expect(sender.taken[0].count).toBeGreaterThan(0);
     });
 
     it('refuses a designer who is busy or paused', async () => {
@@ -407,7 +294,7 @@ describe('tasks and dispatch', () => {
       expect(assigned).toBe(1);
     });
 
-    it('works after 17:00, because hours only limit sending', async () => {
+    it('works after 17:00', async () => {
       const designer = await newDesigner();
       const { task } = await newTask();
       now = EVENING;
@@ -428,17 +315,17 @@ describe('tasks and dispatch', () => {
       }
     });
 
-    it('offers a development route for designers only', async () => {
+    it('takes a task on the web, for designers only', async () => {
       const designer = await newDesigner();
       const { customer, task } = await newTask();
       const token = await login(designer.email);
       await request(server())
-        .post(`/tasks/${task.id}/dev-claim`)
+        .post(`/tasks/${task.id}/take`)
         .set(...bearer(customer.token))
         .expect(403);
-      await request(server()).post(`/tasks/${task.id}/dev-claim`).set(...bearer(token)).expect(200);
+      await request(server()).post(`/tasks/${task.id}/take`).set(...bearer(token)).expect(200);
       const again = await request(server())
-        .post(`/tasks/${task.id}/dev-claim`)
+        .post(`/tasks/${task.id}/take`)
         .set(...bearer(token))
         .expect(409);
       expect(again.body.code).toBe('designer-busy');

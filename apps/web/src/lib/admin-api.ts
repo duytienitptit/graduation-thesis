@@ -179,8 +179,6 @@ export interface AdminDesigner {
   email: string;
   active: boolean;
   state: DesignerState;
-  telegramLinked: boolean;
-  telegramUsername: string | null;
   currentTasks: { id: string; requirement: string }[];
   doneCount: number;
   closedCount: number;
@@ -236,7 +234,7 @@ export interface AdminUser {
   role: Role;
   active: boolean;
   createdAt: string;
-  designer: { state: DesignerState; telegramLinked: boolean; telegramUsername: string | null } | null;
+  designer: { state: DesignerState } | null;
 }
 
 export const listUsers = (n: number) => api<AdminUser[]>(`/admin/users?${page(n)}`);
@@ -244,7 +242,7 @@ export const createUser = (body: { name: string; email: string; password: string
   send<AdminUser>('/admin/users', 'POST', body);
 export const updateUser = (
   id: string,
-  body: { name: string; role: Role; active: boolean; unlinkTelegram?: boolean },
+  body: { name: string; role: Role; active: boolean },
 ) => send<AdminUser>(`/admin/users/${id}`, 'PATCH', body);
 
 /* Products. */

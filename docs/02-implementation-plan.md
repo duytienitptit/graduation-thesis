@@ -557,3 +557,70 @@ Steps:
 
 Phase 15 is done.
 
+## Phase 16. Remove Telegram (2026-12-09)
+
+The owner decided on 2026-12-07 to drop Telegram, and on 2026-12-09 asked to remove it from the code. Choices taken together on 2026-12-09:
+
+1. Remove the whole task-notice system, not only the bot: it existed only to send Telegram messages. Designers take tasks on the web, where the waiting list is already live.
+2. Then add browser notices for designers (approved on 2026-12-07 and put on hold), to stand in for the Telegram messages.
+
+Steps:
+
+- ✅ 16.1 Remove Telegram from the API, web, data and config.
+  - API: `src/telegram/` (bot, account linking, notice worker, task summary), `TaskNoticeSender` and `QueuedTelegramSender`, `TaskDispatchService` and the 9:00 daily dispatch, the chat notice to the designer, `POST /designers/me/telegram-link`, `POST /tasks/:id/dev-claim` with `DevOnlyGuard`, `unlinkTelegram` on `PATCH /admin/users/:id`, the `telegramLinked` and `telegramUsername` fields, and the `grammy` package. `viewLabel` moved to `task-details.service.ts`.
+  - The task checks keep their queue (`task-checks-schedule.ts`, still named `task-dispatch` in Redis) and remove the old `daily-dispatch` scheduler at start. "Nobody took it" now counts 2 working hours from `queuedAt`, since there is no first Telegram message any more.
+  - Migration `20261209090000_remove_telegram` drops `DesignerProfile.telegramChatId` and `telegramUsername`, `Task.lastChatNoticeAt`, and the tables `TaskNotice` and `TelegramLinkCode`.
+  - Web: the Telegram section of `/designer`, the Telegram column and unlink box in the admin pages, and the log text. Playwright takes tasks with `POST /tasks/:id/take`.
+  - `TELEGRAM_ENABLED` and `TELEGRAM_BOT_TOKEN` are gone from `.env.example`, `.env`, `jest.setup.cjs` and `playwright.config.ts`. Docs 00, 01, 03, 04, 07, 08, README, PRODUCT.md and CLAUDE.md updated.
+- ✅ 16.2 Browser notices for designers.
+  - `components/designer-notices.tsx`, mounted by `app/designer/layout.tsx` on every designer page: the tab title shows the waiting count, as "(2) …". While the tab is hidden and permission is given, a new waiting task makes the notice "Task mới: <product>" and a customer's chat message makes "<name> vừa nhắn tin"; clicking opens the designer area or the task.
+  - `/designer` has a "Thông báo" section with "Bật thông báo", and says when the browser blocks notices or has none. Notices need a designer page open in some tab; there is no push service.
+  - Tests: API tests drop the Telegram and dispatch tests and add a live `design.queue` test and a scheduler test: 584 pass (624 before). New Playwright test `e2e/designer-notices.spec.ts` records notices through a stand-in `Notification`: 7 pass.
+
+Phase 16 is done.
+
+## Phase 17. UI review fixes (2026-12-09)
+
+The owner reviewed the whole UI on 2026-12-09 (`docs/13-ui-ux-review.md`). Choices taken together on 2026-12-09:
+
+1. Deposit page when payment is unavailable: show the shop's hotline and Zalo (0976 897 134) and a button to `/support` with the design code filled in. No order is made without a deposit.
+2. A customer may cancel a designer request at any time while it is `WAITING`. The 48-hour wait goes, in the API, its tests and `docs/01`.
+3. The API gains a picture on the design list, a way to remove a draft, and a download route for the workshop's view images (MinIO is another origin, so `<a download>` does not download).
+4. Forgotten password: only a line with the hotline, since there is no reset service. Login and sign-up get a show/hide password button.
+5. `/admin/workshop` stays its own page; only its manual "Làm mới" and "Tìm kiếm" buttons go.
+6. Changes to the review, from Claude's check of the code: the step-2 "Tiếp tục" button stays enabled at 0 shirts, since it already says "Hãy nhập số lượng áo."; the Logo rule about quotes stays as a hint under the field, not in the placeholder; the shorter step-2 intro keeps "Tên sẽ được in sau lưng"; the designer's "Mặt sau" note gets shorter but keeps its reason.
+
+7. Templates move into the database (owner's choice A of 2026-12-09), so managers add, edit and hide them from a new `/admin/templates` page. The 149 templates in `templates.data.ts` are seeded once, and the seed never overwrites a template that exists. Their images stay in `apps/api/assets/templates/`; images a manager uploads go to MinIO as WebP.
+
+Open: whether the gallery gets a search by name and a filter by occasion (step 17.17).
+
+Every step keeps the Vietnamese labels and `data-testid`s that `e2e/` reads, or updates the tests with them, and ends with the API tests and Playwright passing.
+
+Steps, wave 1 (order flow and quick cleanup):
+
+- ⬜ 17.1 Deposit page: the contact fallback (hotline, Zalo link, "Gửi câu hỏi" to `/support` with the design code), one shared contact constant also used by the footer, and the three repeated "đặt cọc 30%" texts cut to one (`dat-coc/page.tsx`, `order-panel.tsx` titled "Thông tin nhận hàng", `deposit-panel.tsx`).
+- ⬜ 17.2 Step 2 price line by state: "Nhập số lượng để xem giá tạm tính", "Chọn đủ size các dòng để tính tổng tiền", "Đang tính giá…", then the price. The shorter intro.
+- ⬜ 17.3 Cancel a waiting designer request at any time (API rule and response, `task-waiting.tsx`, tests, `docs/01`).
+- ⬜ 17.4 Studio details: scroll to top when `?buoc` changes, the toast clear of the studio's bottom bar, the edit placeholder by shirt type, "Tốn 1 lượt", one name for the third view on every screen.
+- ⬜ 17.5 Remove extra blocks and text: the `/support` empty state for customers, the 36px top bar (kept on `/` only, or gone), a one-row footer, the numbered circles, repeated "Logo" and grey process box in `/studio`, the two studio intro lines, "Áo của tôi" on `/orders`, one `AiTextNote` per view grid.
+
+Wave 2 (mobile, designer, the customer's designs):
+
+- ⬜ 17.6 Team table on phones: a two-line card per person under `sm`, placeholders for name and number, a sticky header on desktop, and a warning when pasted rows have more than 3 columns.
+- ⬜ 17.7 Designer pages: the customer's brief before the chat in the DOM on `/designer/tasks/[id]`, the old classes moved to `DESIGN.md` tokens on it and on `/designer`, a fallback for broken reference images, the shorter "Mặt sau" note.
+- ⬜ 17.8 `/designs`: the list API returns a picture (front view or latest image) and the last change time; the page shows it, drops "Size  · SL 0" and the catalog colour of team kits, and filters by "Đang làm" and "Đã chốt".
+- ⬜ 17.9 Remove a draft. The owner picks at this step between hiding it (a new column) and deleting it; only an unlocked draft with no order and no open task can go.
+- ⬜ 17.10 Login and sign-up: the modal title follows the mode, a show/hide password button on every password field, and "Quên mật khẩu? Gọi 0976 897 134".
+
+Wave 3 (home, gallery, operations):
+
+- ⬜ 17.11 Home and gallery: a line on the free real designer and the lowest price, without the 3 text buttons; the gallery hint works on touch screens.
+- ⬜ 17.12 Workshop: a download route for each view image with `Content-Disposition`, "Tải ảnh" on each view, the name and number list as a CSV file, and the product line and recipient on each `/workshop` row.
+- ⬜ 17.13 Admin and support: KPI cards that are not links look different, tables usable on phones, `<optgroup>` in the order status filter, the discount code form tidied, no colour settings for team kits (the API keeps at least one colour, which team drafts use for pricing), shorter page texts, no manual refresh or search buttons, staff examples on `/support`.
+
+Wave 4 (templates in the database):
+
+- ⬜ 17.14 Template table and seed. A Prisma model with the fields of `DesignTemplate` (id, shirt type, name, occasions, style, default answers, prompt hint) plus an image source (bundled file or MinIO key), active, sort order and times. The seed adds the 149 templates; the gallery, `findTemplate`, `templatesFor` and session creation read the database. The exact fields go to the owner before the migration. API tests and Playwright unchanged in behaviour.
+- ⬜ 17.15 Admin template API, `ADMIN` only: list with hidden ones, add with an image (WebP, size limit; the owner picks at this step between converting in the API and in the browser), edit, hide and show. Images are served through the existing `GET /design/templates/:id/image`. Tests for each route and for a hidden template leaving the gallery while drafts made from it keep working.
+- ⬜ 17.16 `/admin/templates` page and sidebar item: a grid by shirt type with search, and a form for name, shirt type, occasions, style, image and "Mô tả cho AI", with the other default answers taken from the shirt type's usual values. A Playwright test adds a template and sees it in `/gallery`.
+- ⬜ 17.17 Open: gallery search by name and filter by occasion.

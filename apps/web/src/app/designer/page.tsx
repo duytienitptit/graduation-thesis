@@ -4,12 +4,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
+import { NoticeSettings } from '@/components/designer-notices';
 import { ErrorNote } from '@/components/error-note';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import {
   ApiError,
   apiUrl,
-  createTelegramLink,
   DesignerSummary,
   DesignerTaskRow,
   getDesignerMe,
@@ -119,8 +119,6 @@ export default function DesignerPage() {
   const [taking, setTaking] = useState<string | null>(null);
   const [me, setMe] = useState<DesignerSummary | null>(null);
   const [tasks, setTasks] = useState<Awaited<ReturnType<typeof getDesignerTasks>> | null>(null);
-  const [linkUrl, setLinkUrl] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -135,9 +133,9 @@ export default function DesignerPage() {
   useEffect(() => {
     if (user?.role !== 'DESIGNER') return;
     load();
-    // Linking finishes in Telegram, so check again on return to this tab.
+    // Coming back to the tab shows what changed meanwhile.
     window.addEventListener('focus', load);
-    // A task taken on Telegram shows up here without a reload.
+    // A task given back or cancelled by a manager shows up here without a reload.
     const socket = io(apiUrl, { withCredentials: true });
     socket.on('design.task', load);
     // A new task waits, or someone took one: the waiting list changes for everyone.
@@ -163,23 +161,6 @@ export default function DesignerPage() {
     }
   }
 
-  async function createLink() {
-    setBusy(true);
-    setError(null);
-    try {
-      setLinkUrl((await createTelegramLink()).url);
-    } catch (e) {
-      const failure = e as ApiError;
-      setError(
-        failure.status === 503
-          ? 'Bot Telegram chưa chạy. Hãy báo quản lí.'
-          : failure.message,
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <div className="mx-auto max-w-4xl">
 
@@ -200,7 +181,7 @@ export default function DesignerPage() {
                 <TaskRow task={tasks.current} />
               ) : (
                 <p className="mt-2 text-muted-foreground">
-                  Bạn chưa có task nào. Nhận task đang chờ ở dưới, hoặc bấm Nhận trên Telegram.
+                  Bạn chưa có task nào. Nhận một task đang chờ ở dưới.
                 </p>
               )}
             </section>
@@ -236,39 +217,7 @@ export default function DesignerPage() {
               )}
             </section>
 
-            <section className="mt-8 border-t border-mist pt-6">
-              <h2 className="font-semibold">Telegram</h2>
-              {me.telegramLinked ? (
-                <p className="mt-2 text-muted-foreground" data-testid="telegram-state">
-                  Đã liên kết{me.telegramUsername ? ` với @${me.telegramUsername}` : ''}. Bạn sẽ được
-                  báo task mới trên Telegram và có thể nhận ngay ở đó.
-                </p>
-              ) : (
-                <p className="mt-2 text-muted-foreground" data-testid="telegram-state">
-                  Liên kết Telegram để được báo ngay khi có task mới.
-                </p>
-              )}
-
-              {linkUrl ? (
-                <>
-                  <a
-                    href={linkUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={`${buttonVariants({ size: 'lg' })} mt-4`}
-                  >
-                    Mở Telegram
-                  </a>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    Link dùng một lần, hết hạn sau 15 phút. Mở xong bấm Start trong Telegram.
-                  </p>
-                </>
-              ) : (
-                <Button size="lg" className="mt-4" disabled={busy} onClick={() => void createLink()}>
-                  {me.telegramLinked ? 'Liên kết lại' : 'Liên kết Telegram'}
-                </Button>
-              )}
-            </section>
+            <NoticeSettings />
 
             {!!tasks?.past.length && (
               <section className="mt-8 border-t border-mist pt-6" data-testid="past-tasks">

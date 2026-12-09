@@ -9,32 +9,10 @@ import { Clock } from '../common/clock.js';
 import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeAdapter } from '../realtime/realtime.adapter.js';
-import { DailyDispatchProcessor, TASK_CHECKS_JOB } from './daily-dispatch.js';
+import { TASK_CHECKS_JOB, TaskChecksProcessor } from './task-checks-schedule.js';
 import { TaskChecksService, TASK_ALERT_EVENT, waitingForDesignerSince } from './task-checks.service.js';
-import { NoticeDesigner, NoticeEndReason, NoticeTask, TaskNoticeSender } from './task-notice-sender.js';
 import { TASK_EVENT, TasksService } from './tasks.service.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
-
-class RecordingSender extends TaskNoticeSender {
-  reachable = new Set<string>();
-  sent: { taskId: string; designerId: string }[] = [];
-  ended: { taskId: string; count: number; reason: NoticeEndReason }[] = [];
-
-  canReach(designer: NoticeDesigner) {
-    return this.reachable.has(designer.id);
-  }
-
-  async send(designer: NoticeDesigner, task: NoticeTask) {
-    this.sent.push({ taskId: task.id, designerId: designer.id });
-    return null;
-  }
-
-  async markTaken(task: NoticeTask, notices: { id: string }[], reason: NoticeEndReason = 'taken') {
-    this.ended.push({ taskId: task.id, count: notices.length, reason });
-  }
-
-  async messageWaiting() {}
-}
 
 const SPECS = {
   product: { id: 'printed-shirt', name: 'Áo in', shirtType: 'PRINTED' },
@@ -56,7 +34,6 @@ describe('task exceptions', () => {
   let checks: TaskChecksService;
   let files: FilesPort;
   let url: string;
-  const sender = new RecordingSender();
   let now = MONDAY_TEN;
   const userIds: string[] = [];
   const designerIds: string[] = [];
@@ -81,10 +58,7 @@ describe('task exceptions', () => {
       include: { designer: true },
     });
     userIds.push(user.id);
-    if (user.designer) {
-      designerIds.push(user.designer.id);
-      sender.reachable.add(user.designer.id);
-    }
+    if (user.designer) designerIds.push(user.designer.id);
     return { id: user.id, token: await login(email), designerId: user.designer?.id };
   }
 
@@ -159,8 +133,6 @@ describe('task exceptions', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(TaskNoticeSender)
-      .useValue(sender)
       .overrideProvider(Clock)
       .useValue({ now: () => now })
       .compile();
@@ -176,9 +148,7 @@ describe('task exceptions', () => {
 
   beforeEach(async () => {
     now = MONDAY_TEN;
-    sender.sent = [];
-    sender.ended = [];
-    // A free designer from an earlier test would take part in later dispatches.
+    // A free designer from an earlier test would count as free in later tests.
     await prisma.designerProfile.updateMany({
       where: { id: { in: designerIds }, state: 'FREE' },
       data: { state: 'PAUSED' },
@@ -188,9 +158,6 @@ describe('task exceptions', () => {
   afterAll(async () => {
     const customer = mine();
     await prisma.taskMessage.deleteMany({ where: { task: customer } });
-    await prisma.taskNotice.deleteMany({
-      where: { OR: [{ task: customer }, { designerId: { in: designerIds } }] },
-    });
     await prisma.task.deleteMany({ where: customer });
     await prisma.lockedProduct.deleteMany({ where: { session: customer } });
     await prisma.aiJob.deleteMany({ where: customer });
@@ -208,20 +175,8 @@ describe('task exceptions', () => {
   });
 
   describe('nobody takes the task', () => {
-    async function offeredTask() {
-      await newUser('DESIGNER').then((designer) =>
-        prisma.designerProfile.update({
-          where: { id: designer.designerId },
-          data: { state: 'FREE' },
-        }),
-      );
+    it('tells the customer once, after 2 working hours in the queue', async () => {
       const room = await waitingTask();
-      expect(await prisma.taskNotice.count({ where: { taskId: room.taskId } })).toBeGreaterThan(0);
-      return room;
-    }
-
-    it('tells the customer once, after 2 working hours from the first Telegram message', async () => {
-      const room = await offeredTask();
       const socket = io(url, { auth: { token: room.customer.token }, transports: ['websocket'] });
       const events: { taskId: string }[] = [];
       socket.on(TASK_EVENT, (event) => events.push(event));
@@ -253,7 +208,7 @@ describe('task exceptions', () => {
 
     it('counts only working hours, across the night', async () => {
       now = at(MONDAY_TEN, 6 * HOUR); // 16:00
-      const room = await offeredTask();
+      const room = await waitingTask();
 
       now = new Date('2026-11-10T02:30:00Z'); // 09:30 the next day: 1.5 working hours
       await run();
@@ -264,19 +219,23 @@ describe('task exceptions', () => {
       expect((await task(room.taskId)).noTakerNoticeAt).toEqual(now);
     });
 
-    it('waits for a first message: a task created out of hours has none until 9:00', async () => {
+    it('starts counting a task created out of hours at 9:00', async () => {
       now = new Date('2026-11-09T13:00:00Z'); // 20:00
       const room = await waitingTask();
-      now = new Date('2026-11-10T01:00:00Z'); // 08:00 next day
+      now = new Date('2026-11-10T03:30:00Z'); // 10:30 next day: 1.5 working hours
       await run();
       expect((await task(room.taskId)).noTakerNoticeAt).toBeNull();
+
+      now = new Date('2026-11-10T04:00:00Z'); // 11:00: 2 working hours
+      await run();
+      expect((await task(room.taskId)).noTakerNoticeAt).toEqual(now);
     });
 
     it('runs from the scheduled job too', async () => {
-      const room = await offeredTask();
+      const room = await waitingTask();
       now = at(MONDAY_TEN, 3 * HOUR);
       // The scheduled job checks every task, so it uses the test's own clock here.
-      await app.get(DailyDispatchProcessor).process({ name: TASK_CHECKS_JOB } as never);
+      await app.get(TaskChecksProcessor).process({ name: TASK_CHECKS_JOB } as never);
       expect((await task(room.taskId)).noTakerNoticeAt).toEqual(now);
     });
   });
@@ -296,9 +255,6 @@ describe('task exceptions', () => {
       const cancelled = await task(room.taskId);
       expect(cancelled).toMatchObject({ status: 'CANCELLED', cancelledAt: now });
       expect(cancelled.session.status).toBe('ANSWERED');
-      expect(sender.ended).toContainEqual(
-        expect.objectContaining({ taskId: room.taskId, reason: 'cancelled' }),
-      );
     });
 
     it('cannot cancel a task a designer took', async () => {
@@ -440,14 +396,11 @@ describe('task exceptions', () => {
       expect(list.body.past[0]).toMatchObject({ id: room.taskId, status: 'CLOSED' });
     });
 
-    it('gives the freed designer the waiting tasks', async () => {
+    it('frees the designer, who can take a waiting task at once', async () => {
       const room = await takenTask();
       const waiting = await waitingTask();
       await post(room.designer, `/tasks/${room.taskId}/close`, { reason: 'Khách im lặng' }).expect(204);
-      expect(sender.sent).toContainEqual({
-        taskId: waiting.taskId,
-        designerId: room.designer.designerId,
-      });
+      await post(room.designer, `/tasks/${waiting.taskId}/take`).expect(200);
     });
   });
 

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Current state
 
-Phases 0 to 9 of `docs/02-implementation-plan.md` are done, with the real two-account Telegram check deferred to the owner. Phase 10's backend is done: login, products and prices, orders, admin and support from the team's `FaxTech-1/` app now run in `apps/api`. Phase 11 (template gallery and step-by-step questions) is done. Phase 12 (the customer's own text on the shirt: editor, saving, text kept through AI edits, text spec for the workshop) is done. Phase 13 (the owner's studio feedback of 2026-12-08: text redraw, text on front and back views, deposit page, steps in the URL) is done. Phase 14 (2026-12-08) removed the customer's own text editor and its data again: the AI draws all text, with a note that it can be wrong and a "Vẽ lại chữ" AI edit. Phase 15 (2026-12-08) is done: team kits have no colour step, "Tạo lại" a view takes an optional note, and the team list asks the shirt count first and lets names and numbers stay empty after one confirmation. The whole web UI was redesigned on 2026-12-01 with Antigravity and the Impeccable skill (section "UI redesign" of the plan). `FaxTech-1/` was deleted on 2026-11-30. The repo is a pnpm workspace (`apps/api` and `apps/web`).
+Phases 0 to 9 of `docs/02-implementation-plan.md` are done. Phase 10's backend is done: login, products and prices, orders, admin and support from the team's `FaxTech-1/` app now run in `apps/api`. Phase 11 (template gallery and step-by-step questions) is done. Phase 12 (the customer's own text on the shirt: editor, saving, text kept through AI edits, text spec for the workshop) is done. Phase 13 (the owner's studio feedback of 2026-12-08: text redraw, text on front and back views, deposit page, steps in the URL) is done. Phase 14 (2026-12-08) removed the customer's own text editor and its data again: the AI draws all text, with a note that it can be wrong and a "Vẽ lại chữ" AI edit. Phase 15 (2026-12-08) is done: team kits have no colour step, "Tạo lại" a view takes an optional note, and the team list asks the shirt count first and lets names and numbers stay empty after one confirmation. Phase 16 (2026-12-09) removed Telegram: designers take tasks on the web, with the waiting count in the tab title and browser notices. The whole web UI was redesigned on 2026-12-01 with Antigravity and the Impeccable skill (section "UI redesign" of the plan). `FaxTech-1/` was deleted on 2026-11-30. The repo is a pnpm workspace (`apps/api` and `apps/web`).
 
 - **UI work:** read `apps/web/PRODUCT.md` and `apps/web/DESIGN.md` first, and follow the Impeccable skill (`.claude/skills/impeccable`). Its scripts run from `apps/web`. Keep the Vietnamese labels and `data-testid`s that `e2e/` reads.
 - **Images:** picture-card and demo images are in `apps/web/public/`; template images are in `apps/api/assets/templates/`. They are WebP; convert any new PNG with `cwebp` before adding it.
@@ -17,21 +17,20 @@ Phases 0 to 9 of `docs/02-implementation-plan.md` are done, with the real two-ac
 - If `prisma migrate dev` refuses in a non-interactive shell, write the SQL with `prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` and apply it with `prisma migrate deploy`.
 - A killed test run can leave a stray Jest worker and seeded designers set to Busy. Check for both if tests turn flaky.
 - `pnpm test` runs the API tests, which need the services up. `pnpm build` builds.
-- `pnpm test:e2e` runs the Playwright test on its own API (4100) and web (3100), with the bot off, so it can run beside `pnpm dev`. It needs the services up and `pnpm exec playwright install chromium` once.
+- `pnpm test:e2e` runs the Playwright test on its own API (4100) and web (3100), so it can run beside `pnpm dev`. It needs the services up and `pnpm exec playwright install chromium` once.
 - The API is ES modules: relative imports end in `.js`.
 - Every API route needs login unless marked `@Public()`. Limit by role with `@Roles()`, and read the user with `@CurrentUser()`. Roles are `CUSTOMER`, `DESIGNER`, `ADMIN`, `PRODUCTION`.
 - Login is email and password; the browser keeps the session in an httpOnly `session` cookie, and the API also accepts `Authorization: Bearer`. Seeded accounts use `SEED_PASSWORD` (`Demo@123456` outside production). In tests, `loginAs` from `apps/api/src/testing/login.ts` gives a session, and test accounts get `passwordHash: NO_PASSWORD`.
 - Push to a user with `RealtimeGateway.emitToUser`, or to everyone with a role with `emitToRole`. Socket.IO connections log in with the cookie (`withCredentials`) or the token in `auth.token`.
 - Tests use their own queue prefix (`apps/api/jest.setup.cjs`), so a running dev worker never takes their jobs. They also set `TASK_CHECKS_ENABLED=false` and call `TaskChecksService.run` with a scope of their own tasks, because the 10-minute check would otherwise touch every task in the shared database with a fixed clock.
 - `IMAGE_PROVIDER=fake` is the default and costs nothing; `nano-banana` calls Google and costs money.
-- `TELEGRAM_ENABLED=true` runs the bot by long polling. One running copy per token.
 - Copy `.env.example` to `.env`. Keys go only in `.env`, which is git-ignored.
 
 ## Project
 
-Graduation thesis by a 3-person team: a website for ordering custom-printed shirts, designed with AI or with a real designer reached through Telegram. There is no online payment; a manager phones the customer to confirm each order.
+Graduation thesis by a 3-person team: a website for ordering custom-printed shirts, designed with AI or with a real designer who takes the job on the site. There is no online payment; a manager phones the customer to confirm each order.
 
-Planned stack: Next.js, NestJS, PostgreSQL with Prisma, Redis with BullMQ, Socket.IO, Telegram Bot API, R2 or S3. All three people share one backend and one database.
+Planned stack: Next.js, NestJS, PostgreSQL with Prisma, Redis with BullMQ, Socket.IO, R2 or S3. All three people share one backend and one database.
 
 ## Docs
 
@@ -46,7 +45,7 @@ Planned stack: Next.js, NestJS, PostgreSQL with Prisma, Redis with BullMQ, Socke
 
 ## Ownership
 
-The owner of this checkout does Person 3's work plus AI image creation: the question set, image generation and editing, the required views, locking the product, and the designer branch (tasks, queue, Telegram, chat).
+The owner of this checkout does Person 3's work plus AI image creation: the question set, image generation and editing, the required views, locking the product, and the designer branch (tasks, queue, chat).
 
 - Person 1: login, permissions, products, pricing, orders, dashboard shell.
 - Person 2: shared file service and AI statistics.

@@ -38,7 +38,7 @@ Read them in full before proposing anything:
   1. Browse the catalog or the template gallery.
   2. Pick specs (colour, material, size, quantity) with a live price.
   3. Answer a short step-by-step question set with picture cards.
-  4. Design with **AI** (generate, then edit) or hire a **real designer**, who is found through Telegram and chats on the site.
+  4. Design with **AI** (generate, then edit) or hire a **real designer**, who takes the task in the designer area and chats on the site.
   5. Approve **3 required views** (front, back, logo or print close-up), then **lock the product** (`Chốt sản phẩm`).
   6. Send an order request with a required phone number. **There is no online payment.** A manager phones the customer to confirm, then hands the order to the print workshop.
 - **Other users:**
@@ -75,7 +75,7 @@ Read them in full before proposing anything:
    - link: `Mở tệp PDF`;
    - image alt texts: `Ảnh AI khách gửi`, `Ảnh mẫu`, `Bản cuối`, `Mặt trước`.
    You may improve other copy, but list each change in your phase report, and never change facts (prices, statuses, rules such as the 48-hour cancel).
-3. **Keep every `data-testid`** on an element with the same meaning: `chat-file`, `chat-sample`, `close-task`, `current-task`, `final-hint`, `final-image`, `order-form`, `order-sent`, `order-status`, `past-tasks`, `save-state`, `task-chat`, `task-ended`, `task-panel`, `task-requirement`, `task-waiting`, `telegram-state`, `usage`, `waiting-tasks`, `message-<KIND>`, `view-<TYPE>`, `view-task-<TYPE>`.
+3. **Keep every `data-testid`** on an element with the same meaning: `chat-file`, `chat-sample`, `close-task`, `current-task`, `final-hint`, `final-image`, `order-form`, `order-sent`, `order-status`, `past-tasks`, `save-state`, `task-chat`, `task-ended`, `task-panel`, `task-requirement`, `task-waiting`, `notice-state`, `usage`, `waiting-tasks`, `message-<KIND>`, `view-<TYPE>`, `view-task-<TYPE>`.
 4. **Keep routes, links and the role-based navigation** in `components/app-shell.tsx`. Its labels and links:
    - customer: `Tạo sản phẩm`, `Thư viện mẫu`, `Thiết kế của tôi`, `Đơn hàng của tôi`, `Hỗ trợ`;
    - designer: `Không gian thiết kế`, `Hỗ trợ`;
@@ -121,7 +121,7 @@ Mode: **P** = persuade (marketing, full expression). **O** = operate (task UI, p
 
 | Route / component | Mode | Purpose and states |
 |---|---|---|
-| `/designer` | O | Free or busy status (`Rảnh` / `Bận`), Telegram link state, waiting tasks (`Nhận task`), current task, past tasks. Updates live. |
+| `/designer` | O | Free or busy status (`Rảnh` / `Bận`), browser notice setting, waiting tasks (`Nhận task`), current task, past tasks. Updates live. |
 | `/designer/tasks/[id]`, `task-finish.tsx` | O | The customer's requirement and AI image, chat, sending samples, the final with the back description, `Hoàn thành` with its confirm step. |
 
 **Admin**

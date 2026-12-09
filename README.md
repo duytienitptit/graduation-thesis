@@ -1,10 +1,10 @@
 # FaxTech – custom-printed shirts with AI and real designers
 
-A website for ordering custom-printed shirts. Customers design a shirt with AI image generation or ask a real designer, who gets the job through Telegram. A manager phones each customer to confirm the order (there is no online payment), then hands it to the print workshop.
+A website for ordering custom-printed shirts. Customers design a shirt with AI image generation or ask a real designer, who takes the job in the designer area of the site. A manager phones each customer to confirm the order (there is no online payment), then hands it to the print workshop.
 
 Graduation thesis project. The code is a pnpm workspace:
 
-- `apps/api`: NestJS API with Prisma (PostgreSQL), BullMQ (Redis), Socket.IO and a Telegram bot
+- `apps/api`: NestJS API with Prisma (PostgreSQL), BullMQ (Redis) and Socket.IO
 - `apps/web`: Next.js web app
 - `e2e`: Playwright end-to-end tests
 - `docs`: design documents
@@ -53,7 +53,7 @@ All sample accounts use the password `Demo@123456`.
 
 The sample data also adds 3 products: printed shirt, football shirt and volleyball shirt.
 
-## Optional: real AI images and the Telegram bot
+## Optional: real AI images
 
 By default `IMAGE_PROVIDER=fake`. It makes coloured placeholder images and costs nothing. To use real AI images, edit `.env`:
 
@@ -63,15 +63,6 @@ GEMINI_API_KEY=<your Google AI Studio key, with billing on>
 ```
 
 Each image costs money (about 0.067 USD).
-
-To run the Telegram bot, create a bot with @BotFather and set:
-
-```
-TELEGRAM_ENABLED=true
-TELEGRAM_BOT_TOKEN=<token>
-```
-
-Only one running copy can use a bot token at a time, so each person needs their own bot.
 
 Restart `pnpm dev` after changing `.env`.
 

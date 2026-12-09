@@ -2,6 +2,8 @@
 
 > Viết ngày 2026-11-10 cho cả nhóm. Mã nguồn: https://github.com/duytienitptit/graduation-thesis
 > Các sơ đồ dùng Mermaid, GitHub tự vẽ khi mở file này. Bản kỹ thuật đầy đủ (API, interface, quy tắc) ở [03-team-integration.md](03-team-integration.md).
+>
+> **Cập nhật 09/12/2026:** đã bỏ Telegram. Designer xem task đang chờ ngay trên khu vực designer, nhận task trên web (ai bấm trước được trước) và nhận thông báo của trình duyệt khi có task mới hoặc khách nhắn tin. Các phần nói về Telegram bên dưới chỉ còn là lịch sử.
 
 ## 1. Ai làm phần nào
 

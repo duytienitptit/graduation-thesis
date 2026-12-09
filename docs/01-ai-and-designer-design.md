@@ -3,6 +3,7 @@
 > Written: 2026-11-06 · Status: **approved by the project owner on 2026-11-06**
 > Read with [00-project-overview.md](00-project-overview.md) and the assignment diagram [diagrams/02-team-assignment.mmd](diagrams/02-team-assignment.mmd). The picture overview is [diagrams/00-project-flow-overview.png](diagrams/00-project-flow-overview.png).
 > Where this document differs from the overview, **this document wins** (see section 11).
+> **Update, 2026-12-09:** Telegram was removed (phase 16 of the plan): no bot, no account linking, no daily dispatch and no Telegram notices. Designers see waiting tasks live in the designer area, take them there (the first press still wins) and get browser notices for new tasks and customer messages while the page is open in another tab. The Telegram parts below are history.
 > Items marked **[Claude's proposal]** began as Claude's calls and were approved with this document. Section 13 lists what is still open. The build order is in [02-implementation-plan.md](02-implementation-plan.md).
 > The product UI is in Vietnamese. Labels are translated here: "Agree" is `Đồng ý`, "Done" is `Hoàn thành`, "Take task" is `Nhận task`, Free is `Rảnh`, Busy is `Bận`.
 

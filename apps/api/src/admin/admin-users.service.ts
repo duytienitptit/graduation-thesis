@@ -96,12 +96,6 @@ export class AdminUsersService {
           create: { userId: id },
         });
       }
-      if (body.unlinkTelegram && current.designer) {
-        await tx.designerProfile.update({
-          where: { id: current.designer.id },
-          data: { telegramChatId: null, telegramUsername: null },
-        });
-      }
 
       const updated = await tx.user.update({
         where: { id },
@@ -127,8 +121,6 @@ function view(user: UserWithDesigner) {
     createdAt: user.createdAt,
     designer: user.designer && {
       state: user.designer.state,
-      telegramLinked: !!user.designer.telegramChatId,
-      telegramUsername: user.designer.telegramUsername,
     },
   };
 }

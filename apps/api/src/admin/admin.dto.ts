@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, Length } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsString, Length } from 'class-validator';
 import { emailCase, trimmed } from '../common/transforms.js';
 import type { Role } from '../generated/prisma/enums.js';
 
@@ -35,8 +35,4 @@ export class UpdateUserDto {
 
   @IsBoolean()
   active!: boolean;
-
-  @IsOptional()
-  @IsBoolean()
-  unlinkTelegram?: boolean;
 }

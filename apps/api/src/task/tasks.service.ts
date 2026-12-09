@@ -13,8 +13,6 @@ import { AuthUser } from '../integrations/auth/auth.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { TaskAccessService } from './task-access.service.js';
-import { TaskDispatchService } from './task-dispatch.service.js';
-import { TaskNoticeSender } from './task-notice-sender.js';
 
 export const TASK_EVENT = 'design.task';
 /** Sent to every designer when the waiting list may have changed; the page reloads it. */
@@ -44,8 +42,6 @@ class ClaimRefused extends Error {
 export class TasksService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly dispatcher: TaskDispatchService,
-    private readonly sender: TaskNoticeSender,
     private readonly realtime: RealtimeGateway,
     private readonly access: TaskAccessService,
     private readonly clock: Clock,
@@ -88,7 +84,6 @@ export class TasksService {
     });
 
     this.queueChanged();
-    await this.dispatcher.dispatch();
     return task;
   }
 
@@ -138,7 +133,6 @@ export class TasksService {
     });
 
     this.queueChanged();
-    await this.dispatcher.dispatch();
     return task;
   }
 
@@ -162,11 +156,6 @@ export class TasksService {
       await this.reopenSession(tx, task);
     });
 
-    const notices = await this.prisma.taskNotice.findMany({
-      where: { taskId },
-      select: { id: true },
-    });
-    await this.sender.markTaken(task, notices, 'cancelled');
     this.announce(task);
   }
 
@@ -192,7 +181,6 @@ export class TasksService {
     });
 
     this.announce(task);
-    await this.dispatcher.dispatch();
   }
 
   /**
@@ -211,11 +199,10 @@ export class TasksService {
   }
 
   /**
-   * The first press wins, on Telegram or on the web. Both conditional updates run in one
-   * transaction, so the check and the assignment cannot be separated by another press.
-   * `fromWeb` also ends the taker's own Telegram message, whose button was not pressed.
+   * The first press wins. Both conditional updates run in one transaction, so the check
+   * and the assignment cannot be separated by another press.
    */
-  async claim(designerId: string, taskId: string, fromWeb = false): Promise<ClaimResult> {
+  async claim(designerId: string, taskId: string): Promise<ClaimResult> {
     let task;
     try {
       task = await this.prisma.$transaction(async (tx) => {
@@ -242,11 +229,6 @@ export class TasksService {
       throw error;
     }
 
-    const others = await this.prisma.taskNotice.findMany({
-      where: { taskId, ...(fromWeb ? {} : { designerId: { not: designerId } }) },
-      select: { id: true },
-    });
-    await this.sender.markTaken(task, others);
     this.announce(task);
     return { ok: true, taskId };
   }
@@ -267,15 +249,6 @@ export class TasksService {
 
   queueChanged() {
     this.realtime.emitToRole(Role.DESIGNER, TASK_QUEUE_EVENT, {});
-  }
-
-  /** A designer who becomes free receives every waiting task. */
-  async setFree(designerId: string) {
-    await this.prisma.designerProfile.update({
-      where: { id: designerId },
-      data: { state: 'FREE' },
-    });
-    await this.dispatcher.dispatch();
   }
 
   /** The customer's latest whole-shirt task. View tasks belong to their views. */

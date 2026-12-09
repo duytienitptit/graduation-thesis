@@ -48,8 +48,7 @@ describe('designers', () => {
       .get('/designers/me')
       .set('Authorization', `Bearer ${token}`)
       .expect(200);
-    expect(res.body).toMatchObject({ state: 'FREE', telegramLinked: false });
-    expect(res.body).not.toHaveProperty('telegramChatId');
+    expect(res.body).toEqual({ state: 'FREE' });
   });
 
   it('is for designers only', async () => {

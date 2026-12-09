@@ -226,7 +226,7 @@ async function claimLatest(
   tokens: { customer: string; designer: string },
   taskId: string,
 ) {
-  const claimed = await request.post(`${API}/tasks/${taskId}/dev-claim`, {
+  const claimed = await request.post(`${API}/tasks/${taskId}/take`, {
     headers: auth(tokens.designer),
   });
   expect(claimed.ok()).toBe(true);

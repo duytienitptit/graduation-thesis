@@ -3,7 +3,6 @@ import { audit } from '../common/audit.js';
 import { Role } from '../generated/prisma/enums.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { TaskDispatchService } from './task-dispatch.service.js';
 
 const DESIGNER_FIELDS = {
   user: { select: { id: true, name: true, email: true, active: true } },
@@ -18,7 +17,6 @@ const DESIGNER_FIELDS = {
 export class DesignersAdminService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly dispatcher: TaskDispatchService,
   ) {}
 
   async list() {
@@ -73,8 +71,6 @@ export class DesignersAdminService {
         include: DESIGNER_FIELDS,
       });
     });
-    // A designer back at work hears about waiting tasks now, not at the next check.
-    if (state === 'FREE') await this.dispatcher.dispatch();
     return view(profile);
   }
 }
@@ -82,8 +78,6 @@ export class DesignersAdminService {
 type ProfileWithFields = {
   id: string;
   state: string;
-  telegramChatId: string | null;
-  telegramUsername: string | null;
   user: { id: string; name: string; email: string; active: boolean };
   tasks: {
     id: string;
@@ -100,8 +94,6 @@ function view(profile: ProfileWithFields) {
     email: profile.user.email,
     active: profile.user.active,
     state: profile.state,
-    telegramLinked: !!profile.telegramChatId,
-    telegramUsername: profile.telegramUsername,
     // Normally at most one; more means old data that broke the one-task rule.
     currentTasks: profile.tasks,
   };

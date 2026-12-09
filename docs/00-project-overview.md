@@ -6,6 +6,8 @@
 >
 > **Update, 2026-11-06:** [01-ai-and-designer-design.md](01-ai-and-designer-design.md) overrides this document where they differ. In particular, AI image creation moved from Person 2 to Person 3, and the customer now locks a product with 3 required views instead of one image. Sections 5 and 6 below still show the original assignment.
 >
+> **Update, 2026-12-09:** Telegram was removed (phase 16 of the plan). Designers see waiting tasks live in the designer area, take them on the web and get browser notices; there is no bot.
+>
 > The product UI is in Vietnamese. Button and status names are translated here, for example "Take task" is `Nhận task`, Free is `Rảnh`, Busy is `Bận`.
 
 ---

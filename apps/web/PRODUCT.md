@@ -9,7 +9,7 @@ web
 ## Users
 
 - **Primary: groups ordering matching shirts.** Classes, sports teams and clubs (often students) who need a batch of shirts, usually without a ready design. One person orders for the group. Shirt types today: printed shirts (`Áo in hình`), football kits (`Đá bóng`), volleyball kits (`Bóng chuyền`).
-- **Designers.** Real designers who take tasks through Telegram, then chat with the customer and send samples on the web.
+- **Designers.** Real designers who take tasks in the designer area, then chat with the customer and send samples on the web.
 - **Staff.** Admins (managers) who manage accounts, products and prices, phone customers to confirm orders and watch tasks; production (workshop) staff who receive locked orders and print files.
 
 ## Product Purpose
@@ -20,12 +20,12 @@ Success: a group leader goes from idea to a confirmed order with a design they a
 
 ## Positioning
 
-The customer chooses, each time, between designing with AI and hiring a real designer, inside one flow: a free designer is found automatically through Telegram, and the customer chats with them and approves samples on the site. Nothing is printed until the customer has locked the 3 views and a manager has confirmed the order by phone.
+The customer chooses, each time, between designing with AI and hiring a real designer, inside one flow: designers see the task live in their designer area and the first one to take it gets it, and the customer chats with them and approves samples on the site. Nothing is printed until the customer has locked the 3 views and a manager has confirmed the order by phone.
 
 ## Operating Context
 
 - Customer flow: choose a product and options, see the estimated price, design (AI generate and edit, or designer task with chat and samples), lock the product with 3 views, order with a required phone number, follow the order status.
-- Designer flow: Telegram notice, take the task (first to press wins), chat and send samples, send the final version.
+- Designer flow: browser notice and live waiting list, take the task (first to press wins), chat and send samples, send the final version.
 - Staff flow: admin screens for orders, users, products, tasks, designers, support tickets and logs; workshop screens for receiving handed-off orders, starting production, completing production and recording shipment. Managers have a dedicated workshop monitor with global stage counts, search and event history. Orders carry recipient name, phone and delivery address for the workshop. Production steps are sequential and kept in the order history; customers and admins receive live status updates.
 - A customer can cancel within 48 hours.
 - Discount flow: managers create custom percentage/fixed codes with limits and copy them for customers. Customers apply a code before generating a QR; the deposit is 30% of the discounted total. Issued payment requests retain their price.

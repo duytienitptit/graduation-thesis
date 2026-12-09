@@ -6,7 +6,6 @@ import request, { Response } from 'supertest';
 import { AppModule } from './app.module.js';
 import { Role } from './generated/prisma/enums.js';
 import { PrismaService } from './prisma/prisma.service.js';
-import { TaskNoticeSender } from './task/task-notice-sender.js';
 import { loginAs, NO_PASSWORD } from './testing/login.js';
 
 /**
@@ -40,16 +39,7 @@ describe('the whole path', () => {
   }
 
   beforeAll(async () => {
-    // Nothing reaches Telegram, and development designers are not offered these tasks.
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(TaskNoticeSender)
-      .useValue({
-        canReach: () => false,
-        send: async () => null,
-        markTaken: async () => {},
-        messageWaiting: async () => {},
-      })
-      .compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
     prisma = app.get(PrismaService);
@@ -59,7 +49,6 @@ describe('the whole path', () => {
     const customer = { customer: { email: { in: emails } } };
     const session = { session: customer };
     await prisma.taskMessage.deleteMany({ where: { task: customer } });
-    await prisma.taskNotice.deleteMany({ where: { task: customer } });
     await prisma.task.deleteMany({ where: customer });
     await prisma.auditLog.deleteMany({
       where: { OR: [{ actor: { email: mine } }, { entityId: { in: taskIds } }] },
@@ -238,7 +227,7 @@ describe('the whole path', () => {
 
     // A designer takes it and goes silent; the admin returns it to the queue.
     const silent = await designer();
-    await request(server()).post(`/tasks/${task.id}/dev-claim`).set(...silent.auth).expect(200);
+    await request(server()).post(`/tasks/${task.id}/take`).set(...silent.auth).expect(200);
     const admin = bearer((await loginAs(app, 'quanli@example.test')).token);
     const taken = (await request(server()).get('/admin/tasks?status=ASSIGNED').set(...admin).expect(200)).body;
     expect(taken.map((t: { id: string }) => t.id)).toContain(task.id);
@@ -253,7 +242,7 @@ describe('the whole path', () => {
 
     // A second designer takes it, and the chat still shows why it came back.
     const next = await designer();
-    await request(server()).post(`/tasks/${task.id}/dev-claim`).set(...next.auth).expect(200);
+    await request(server()).post(`/tasks/${task.id}/take`).set(...next.auth).expect(200);
     const chat = (await request(server()).get(`/tasks/${task.id}/messages`).set(...next.auth).expect(200)).body;
     expect(chat.at(-1).text).toContain('Designer im lặng 24 giờ');
 

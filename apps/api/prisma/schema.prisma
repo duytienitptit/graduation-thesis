@@ -341,15 +341,10 @@ model DesignerProfile {
   userId    String        @unique
   user      User          @relation(fields: [userId], references: [id])
   state     DesignerState @default(FREE)
-  /// Set once the designer links Telegram; notices go to this chat.
-  telegramChatId   String?  @unique
-  telegramUsername String?
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
   tasks     Task[]
-  notices   TaskNotice[]
-  linkCodes TelegramLinkCode[]
 
   @@index([state])
 }
@@ -394,8 +389,6 @@ model Task {
   backFileId         String?
   backFile           FileObject?      @relation(fields: [backFileId], references: [id])
   doneAt             DateTime?
-  /// Limits Telegram notices about customer messages.
-  lastChatNoticeAt   DateTime?
   /// Set for a task about one view at the views step; its final replaces that view's image.
   targetViewId       String?
   targetView         ProductView?     @relation(fields: [targetViewId], references: [id])
@@ -409,7 +402,6 @@ model Task {
   /// Set when an admin cancels; the customer sees it.
   cancelReason       String?
 
-  notices  TaskNotice[]
   messages TaskMessage[]
 
   @@index([status, createdAt])
@@ -440,32 +432,6 @@ model TaskMessage {
   createdAt DateTime        @default(now())
 
   @@index([taskId, createdAt])
-}
-
-// One message to one designer about one task, at most once per Vietnam day.
-model TaskNotice {
-  id         String          @id @default(uuid())
-  taskId     String
-  task       Task            @relation(fields: [taskId], references: [id])
-  designerId String
-  designer   DesignerProfile @relation(fields: [designerId], references: [id])
-  dayKey     String
-  externalId String?
-  sentAt     DateTime        @default(now())
-
-  @@unique([taskId, designerId, dayKey])
-}
-
-// A one-time code in a t.me link, proving which web account owns a Telegram chat.
-model TelegramLinkCode {
-  code       String          @id
-  designerId String
-  designer   DesignerProfile @relation(fields: [designerId], references: [id])
-  expiresAt  DateTime
-  usedAt     DateTime?
-  createdAt  DateTime        @default(now())
-
-  @@index([designerId])
 }
 
 // What admins changed: accounts, products and support answers. Orders keep their own history.

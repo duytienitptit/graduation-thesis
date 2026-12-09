@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -7,17 +7,14 @@ import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
-import { TaskDispatchService } from './task-dispatch.service.js';
-import { TaskNoticeSender } from './task-notice-sender.js';
 
 type Person = { id: string; token: string; designerId?: string };
 
-/** Taking a waiting task on the web, beside the Telegram button (owner's choice, 2026-11-28). */
+/** Taking a waiting task on the web (owner's choice, 2026-11-28). */
 describe('taking a task on the web', () => {
   let app: INestApplication;
   let prisma: PrismaService;
   let customer: Person;
-  const markTaken = jest.fn(async (..._args: unknown[]) => undefined);
   const userIds: string[] = [];
 
   const server = () => app.getHttpServer();
@@ -44,7 +41,7 @@ describe('taking a task on the web', () => {
   }
 
   /** A waiting task made directly; the customer's side has its own tests. */
-  async function waitingTask(notifiedDesigners: Person[] = []) {
+  async function waitingTask() {
     const session = await prisma.designSession.create({
       data: {
         customerId: customer.id,
@@ -79,35 +76,20 @@ describe('taking a task on the web', () => {
         referenceVersionId: version.id,
       },
     });
-    for (const designer of notifiedDesigners) {
-      await prisma.taskNotice.create({
-        data: { taskId: task.id, designerId: designer.designerId!, dayKey: 'test-day' },
-      });
-    }
     return task;
   }
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(TaskDispatchService)
-      .useValue({ dispatch: async () => undefined })
-      .overrideProvider(TaskNoticeSender)
-      .useValue({ canReach: () => false, send: async () => null, markTaken, messageWaiting: async () => {} })
-      .compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
     prisma = app.get(PrismaService);
     customer = await person(Role.CUSTOMER);
   });
 
-  beforeEach(() => {
-    markTaken.mockClear();
-  });
-
   afterAll(async () => {
     const mine = { customerId: { in: userIds } };
     await prisma.taskMessage.deleteMany({ where: { task: mine } });
-    await prisma.taskNotice.deleteMany({ where: { task: mine } });
     await prisma.task.deleteMany({ where: mine });
     await prisma.designVersion.deleteMany({ where: { session: mine } });
     await prisma.designSession.deleteMany({ where: mine });
@@ -136,10 +118,10 @@ describe('taking a task on the web', () => {
     });
   });
 
-  it('gives the task to the first designer and ends every Telegram message for it', async () => {
+  it('gives the task to the first designer and tells every designer', async () => {
     const taker = await person(Role.DESIGNER, 'FREE');
     const other = await person(Role.DESIGNER, 'FREE');
-    const task = await waitingTask([taker, other]);
+    const task = await waitingTask();
     const emit = jest.spyOn(app.get(RealtimeGateway), 'emitToRole');
 
     await take(taker, task.id).expect(200);
@@ -150,9 +132,6 @@ describe('taking a task on the web', () => {
     expect((await prisma.designerProfile.findUniqueOrThrow({ where: { id: taker.designerId } })).state).toBe(
       'BUSY',
     );
-    // The taker's own message loses its button too, since it was not pressed.
-    const [, notices] = markTaken.mock.calls[0] as [unknown, { id: string }[]];
-    expect(notices).toHaveLength(2);
     expect(emit).toHaveBeenCalledWith(Role.DESIGNER, 'design.queue', {});
     emit.mockRestore();
 

@@ -46,7 +46,6 @@ function Users() {
                     {u.designer && (
                       <small className="block text-muted-foreground">
                         {DESIGNER_STATE_LABELS[u.designer.state]}
-                        {u.designer.telegramLinked ? ` · Telegram @${u.designer.telegramUsername ?? ''}` : ''}
                       </small>
                     )}
                   </td>
@@ -84,14 +83,13 @@ function UserForm({ user, close, done }: { user: AdminUser | null; close: () => 
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<Role>(user?.role ?? 'CUSTOMER');
   const [active, setActive] = useState(user?.active ?? true);
-  const [unlink, setUnlink] = useState(false);
   const { busy, error, run } = useAction();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     const ok = await run(() =>
       user
-        ? updateUser(user.id, { name, role, active, ...(unlink ? { unlinkTelegram: true } : {}) })
+        ? updateUser(user.id, { name, role, active })
         : createUser({ name, email, password, role }),
     );
     if (ok) done();
@@ -135,18 +133,10 @@ function UserForm({ user, close, done }: { user: AdminUser | null; close: () => 
           </select>
         </label>
         {user && (
-          <>
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="!w-auto" checked={active} onChange={(e) => setActive(e.target.checked)} />
-              Cho phép hoạt động
-            </label>
-            {user.designer?.telegramLinked && (
-              <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" className="!w-auto" checked={unlink} onChange={(e) => setUnlink(e.target.checked)} />
-                Gỡ liên kết Telegram
-              </label>
-            )}
-          </>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" className="!w-auto" checked={active} onChange={(e) => setActive(e.target.checked)} />
+            Cho phép hoạt động
+          </label>
         )}
         {error && <ErrorNote>{error}</ErrorNote>}
         <div>

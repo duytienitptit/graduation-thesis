@@ -31,7 +31,6 @@ function Designers() {
               <tr>
                 <th>Designer</th>
                 <th>Trạng thái</th>
-                <th>Telegram</th>
                 <th>Đang giữ</th>
                 <th>Xong / Đã đóng</th>
                 <th />
@@ -50,7 +49,6 @@ function Designers() {
                       {DESIGNER_STATE_LABELS[d.state]}
                     </Badge>
                   </td>
-                  <td>{d.telegramLinked ? `@${d.telegramUsername ?? 'đã liên kết'}` : 'Chưa liên kết'}</td>
                   <td>
                     {d.currentTasks.length
                       ? d.currentTasks.map((t) => (

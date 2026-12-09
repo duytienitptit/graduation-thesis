@@ -7,13 +7,11 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
-  UseGuards,
 } from '@nestjs/common';
 import { IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { Role } from '../generated/prisma/enums.js';
 import { CurrentUser, Roles } from '../integrations/auth/auth.decorators.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
-import { DevOnlyGuard } from '../integrations/auth/auth.guards.js';
 import { DesignersService } from './designers.service.js';
 import { TaskDetailsService } from './task-details.service.js';
 import { TasksService } from './tasks.service.js';
@@ -94,26 +92,11 @@ export class TasksController {
     return this.tasks.create(user, id, body.versionId, body.requirement);
   }
 
-  /**
-   * Takes a waiting task from the designer area, under the same rule as the Telegram button
-   * (owner's choice, 2026-11-28): the task is still waiting and the designer is Free.
-   */
+  /** Takes a waiting task from the designer area: the task is still waiting and the designer is Free. */
   @Roles(Role.DESIGNER)
   @Post('tasks/:id/take')
   @HttpCode(200)
   async take(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    const designer = await this.designers.getByUser(user.id);
-    const result = await this.tasks.claim(designer.id, id, true);
-    if (!result.ok) throw new ConflictException({ code: result.reason });
-    return result;
-  }
-
-  /** Stands in for the Telegram button in browser tests, so it never runs in production. */
-  @Roles(Role.DESIGNER)
-  @UseGuards(DevOnlyGuard)
-  @Post('tasks/:id/dev-claim')
-  @HttpCode(200)
-  async devClaim(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     const designer = await this.designers.getByUser(user.id);
     const result = await this.tasks.claim(designer.id, id);
     if (!result.ok) throw new ConflictException({ code: result.reason });

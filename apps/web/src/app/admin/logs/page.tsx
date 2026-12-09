@@ -42,7 +42,6 @@ function detail(action: string, raw: unknown): string {
         text(d.name),
         ROLE_NAMES[text(d.role)] ?? text(d.role),
         d.active === false ? 'đã khóa' : 'hoạt động',
-        d.unlinkTelegram ? 'gỡ Telegram' : '',
       ]
         .filter(Boolean)
         .join(' · ');

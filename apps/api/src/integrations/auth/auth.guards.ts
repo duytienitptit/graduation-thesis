@@ -5,7 +5,6 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
-  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -90,17 +89,6 @@ export class LoginRateLimitGuard implements CanActivate {
     if (window.count > TRIES_PER_MINUTE) {
       throw new HttpException({ code: 'too-many-tries' }, HttpStatus.TOO_MANY_REQUESTS);
     }
-    return true;
-  }
-}
-
-/** Routes that stand in for something a browser test cannot do must never exist in production. */
-@Injectable()
-export class DevOnlyGuard implements CanActivate {
-  constructor(private readonly config: ConfigService) {}
-
-  canActivate() {
-    if (this.config.get('NODE_ENV') === 'production') throw new NotFoundException();
     return true;
   }
 }

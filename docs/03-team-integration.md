@@ -6,12 +6,12 @@
 
 ## 1. Scope and status
 
-This part takes a customer from a need to a **locked product with at least 3 images** (front, back, logo close-up), through AI or with a real designer reached by Telegram. Phases 0 to 8 are done:
+This part takes a customer from a need to a **locked product with at least 3 images** (front, back, logo close-up), through AI or with a real designer who takes the task on the web. Phases 0 to 8 are done:
 
 - Question set for 3 shirt types (`PRINTED`, `FOOTBALL`, `VOLLEYBALL`), saved answers, reference uploads. Since phase 11 a customer can start from a template gallery; each section of a set is one step on the web, and question kinds are `choice` (options may carry an `image`), `text`, `longText`, `upload`, `colours` (swatches, up to `maxPicks`) and `template` (see `05-question-set-redesign.md`).
 - AI image creation and editing (Google Nano Banana 2, `gemini-3.1-flash-image`) through a BullMQ queue, with a limit of 20 images per account per Vietnam day.
 - Views from the main image; approve or regenerate each view; lock the product.
-- Designer branch: task, Telegram notice to free designers, atomic claim, web chat, samples, "Agree", final with required back content, "Done", then the views step.
+- Designer branch: task, live waiting list and browser notices for designers, atomic claim, web chat, samples, "Agree", final with required back content, "Done", then the views step.
 - Exceptions: a customer notice after 2 working hours untaken, customer cancel after 48 hours untaken, a manager alert after 24 hours of designer silence, the designer closing a task with a reason, a task for one view.
 - 270 API tests (Jest, real PostgreSQL, Redis and MinIO) and 3 Playwright tests.
 
@@ -30,7 +30,7 @@ pnpm dev
 
 - `pnpm dev` copies `.env.example` to `.env` if missing, starts PostgreSQL (5433), Redis (6379) and MinIO (9000, console 9001), applies migrations, seeds users, and runs the API on 4000 and the web app on 3000.
 - `IMAGE_PROVIDER=fake` is the default and costs nothing. `IMAGE_PROVIDER=nano-banana` with `GEMINI_API_KEY` calls Google, about $0.067 per image.
-- The Telegram bot is off by default. `TELEGRAM_ENABLED=true` with `TELEGRAM_BOT_TOKEN` runs it by long polling; only one running copy per token.
+- Telegram was removed on 2026-12-09 (phase 16): no bot, no account linking, no daily dispatch. Designers take tasks on the web.
 - Seeded logins, all with the password in `SEED_PASSWORD` (`Demo@123456` by default outside production): `khach@example.test` (customer), `designer@example.test`, `designer2@example.test` (designers), `quanli@example.test` (admin), `xuong@example.test` (production).
 - `pnpm test` runs the API tests; `pnpm test:e2e` runs Playwright on its own API (4100) and web (3100) after `pnpm exec playwright install chromium` once. Both need the Docker services up.
 - Keys go only in `.env`, which is git-ignored.
@@ -41,9 +41,8 @@ pnpm dev
 apps/api            NestJS 12, ES modules (relative imports end in .js), Prisma 7, BullMQ, Socket.IO
   src/design        sessions, question sets, prompts, images, views, locking, "Done" (task-completion.controller.ts)
   src/ai            ImageProvider (fake, nano-banana), image queue and worker
-  src/task          tasks, designers, dispatch, 9:00 and 10-minute schedulers, access checks, task checks
+  src/task          tasks, designers, the 10-minute task checks scheduler, access checks, task checks
   src/chat          messages, samples, "Agree", final
-  src/telegram      bot, account linking, notice worker
   src/realtime      shared Socket.IO gateway (RealtimeGateway.emitToUser)
   src/integrations  stand-ins for Persons 1 and 2: auth, catalog, files
   prisma/           schema.prisma and migrations
@@ -72,7 +71,6 @@ abstract class AuthPort {
 - `OriginGuard` refuses changes (not GET) from origins other than `WEB_ORIGIN`, and outside production its loopback twin, so `localhost` and `127.0.0.1` can hold two logins side by side. Socket.IO refuses other origins too.
 - A switched-off account (`User.active = false`) cannot log in, and its sessions stop working.
 - `@Roles(Role.X)` limits by role; `@CurrentUser()` reads the user (`auth.decorators.ts`).
-- `POST /tasks/:id/dev-claim` (used by Playwright instead of the Telegram button) is refused when `NODE_ENV=production`.
 - This part reads only `id`, `email`, `name` and `role` from `User`, and relates to it from `DesignSession`, `AiJob`, `Task`, `TaskMessage`, `DesignerProfile` and `FileObject`.
 
 ### 4.2 Person 1: product catalog
@@ -171,12 +169,12 @@ Connected 2026-11-27 (plan step 10.4), ported from `FaxTech-1/backend/src/orders
 Connected 2026-11-27 (plan step 10.5), ported from `FaxTech-1/backend/src/api.controller.ts`; code in `apps/api/src/admin/`, `apps/api/src/support/` and `integrations/catalog/catalog-admin.controller.ts`. Every `/admin` route is for `ADMIN` only. Lists take `?page=`, 50 a page, newest first.
 
 - `GET /admin/stats`: `users`, `designers`, `freeDesigners`, `designSessions`, `aiJobs`, `failedAiJobs`, `waitingTasks`, `activeTasks`, `slowTasks` (waiting tasks nobody took within 2 working hours, plus assigned tasks with a designer-silence alert), `orders`, `confirmedOrders`, `revenue` (the current total of confirmed, handed-off and received orders, VND).
-- `GET /admin/users`, `POST /admin/users` (`{ name, email, password, role }`; a designer gets a profile), `PATCH /admin/users/:id` (`{ name, role, active, unlinkTelegram? }`). Every change ends the account's sessions and closes its Socket.IO connections. A designer who is switched off or moved to another role becomes `PAUSED`, and is refused while holding a task (`designer-has-task`, 409). At least one active admin must remain (`last-admin`, 409).
+- `GET /admin/users`, `POST /admin/users` (`{ name, email, password, role }`; a designer gets a profile), `PATCH /admin/users/:id` (`{ name, role, active }`). Every change ends the account's sessions and closes its Socket.IO connections. A designer who is switched off or moved to another role becomes `PAUSED`, and is refused while holding a task (`designer-has-task`, 409). At least one active admin must remain (`last-admin`, 409).
 - `GET /admin/products` (switched-off ones too), `POST /admin/products`, `PATCH /admin/products/:id` with the whole product: name, shirt type, description, base price, colours (with `#rrggbb`), materials and sizes (1 to 40 each, ids of letters, digits and dashes, unique per group, else `duplicate-option`), up to 20 discounts (at most 90%), active. There is no delete; switch a product off.
 - `GET /admin/ai-jobs`: every image request with its status, error, model, cost in USD, duration and attempts.
-- `GET /admin/logs`: the audit log (`AuditLog`) of admins' changes: `USER_CREATED`, `USER_UPDATED`, `PRODUCT_CREATED`, `PRODUCT_UPDATED`, `TICKET_ANSWERED`, each written in the same transaction as the change. Orders keep their own history in `OrderEvent`; there is no separate log of AI and Telegram calls, since `AiJob` holds AI errors.
+- `GET /admin/logs`: the audit log (`AuditLog`) of admins' changes: `USER_CREATED`, `USER_UPDATED`, `PRODUCT_CREATED`, `PRODUCT_UPDATED`, `TICKET_ANSWERED`, each written in the same transaction as the change. Orders keep their own history in `OrderEvent`; there is no separate log of AI calls, since `AiJob` holds AI errors.
 - Support: `POST /tickets` (any logged-in user; `subject` 3 to 150 characters, `body` 5 to 5000), `GET /tickets` (admins all, with the sender; others their own), `PATCH /tickets/:id` (admin; `{ status: OPEN | RESOLVED, response }`).
-- Designers (phase 9): `GET /admin/designers` lists each designer with `state`, `active`, `telegramLinked`, `currentTasks`, `doneCount` and `closedCount`. `PATCH /admin/designers/:userId/state` with `{ state: FREE | PAUSED }`; refused while the designer holds a task (`designer-has-task`) or, for `FREE`, when the account is switched off (`account-off`).
+- Designers (phase 9): `GET /admin/designers` lists each designer with `state`, `active`, `currentTasks`, `doneCount` and `closedCount`. `PATCH /admin/designers/:userId/state` with `{ state: FREE | PAUSED }`; refused while the designer holds a task (`designer-has-task`) or, for `FREE`, when the account is switched off (`account-off`).
 - Tasks (phase 9): `GET /admin/tasks` with `?status=`, `?slow=true` (nobody took it within 2 working hours, or the designer went silent) and `?page=`. `POST /admin/tasks/:id/requeue` with `{ reason }` returns a taken task to the queue (same task, chat kept, "Agree", final and back content cleared, designer Free, the customer's 48 hours start again from `queuedAt`; `not-assigned` otherwise). `POST /admin/tasks/:id/cancel` with `{ reason }` cancels a waiting or taken task like a customer cancel, with `cancelReason` shown to the customer (`not-open` once ended).
 
 ### 4.6 Person 1: dashboard figures
@@ -223,8 +221,8 @@ Tasks and chat:
 - `POST /tasks/:id/messages`: the task's customer or designer
 - `POST /tasks/:id/samples`, `/final`, `/done`, `/close` (designer)
 - `POST /tasks/:id/agree`, `/cancel` (customer)
-- `GET /designers/me`, `GET /designers/me/tasks` (current, `waiting` and past tasks), `POST /designers/me/telegram-link` (designer)
-- `POST /tasks/:id/take` (designer): takes a waiting task from the web, under the Telegram button's rule; 409 `already-taken` or `designer-busy`. Every designer gets the Socket.IO event `design.queue` when the waiting list may have changed.
+- `GET /designers/me`, `GET /designers/me/tasks` (current, `waiting` and past tasks) (designer)
+- `POST /tasks/:id/take` (designer): takes a waiting task: the task is still waiting and the designer is Free, and the first press wins; 409 `already-taken` or `designer-busy`. Every designer gets the Socket.IO event `design.queue` when the waiting list may have changed, and the task's designer gets `task.message` for each chat message. The designer pages turn these into the waiting count in the tab title and browser notices while the tab is hidden.
 
 Files stand-in: `POST /files/upload-url`, `POST /files/:id/complete`, `GET /files/:id/download-url`. Catalog (public): `GET /catalog/products`, `GET /catalog/products/:id`, `POST /catalog/quote`.
 
@@ -248,7 +246,7 @@ Errors with a `code` in the body: `daily-limit` (429), `not-agreed`, `not-ready`
 There is no shared project yet. A proposal for the team:
 
 1. Choose one repository. This one can be the base, since it has the workspace, Docker services and tests; Persons 1 and 2 add their modules under `apps/api/src`.
-2. Merge the Prisma schemas. Keep this part's tables: `DesignSession`, `DesignVersion`, `AiJob`, `ProductView`, `LockedProduct`, `DesignerProfile`, `Task`, `TaskMessage`, `TaskNotice`, `TelegramLinkCode`. Replace `User` and `FileObject` with the real tables, keeping the column names or updating the relations.
+2. Merge the Prisma schemas. Keep this part's tables: `DesignSession`, `DesignVersion`, `AiJob`, `ProductView`, `LockedProduct`, `DesignerProfile`, `Task`, `TaskMessage`. Replace `User` and `FileObject` with the real tables, keeping the column names or updating the relations.
 3. Replace one stand-in at a time by providing `AuthPort`, `CatalogPort` or `FilesPort`. Run `pnpm test` and `pnpm test:e2e` after each.
 4. Settle section 9 before writing integration code.
 
@@ -266,8 +264,7 @@ There is no shared project yet. A proposal for the team:
 
 ## 10. Not verified for real
 
-- Telegram with two real linked accounts: first press wins, the second is refused, messages change to "already taken". Covered by a test with real handlers and PostgreSQL and a fake Telegram.
-- Real Telegram messages: the link after a claim, the notice for a customer message, the "cancelled" edit.
+- Browser notices in a real browser with permission given by hand: the Playwright test records them through a stand-in `Notification`.
 - A real back image made from a designer's content with Nano Banana 2.
 
 
