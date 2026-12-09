@@ -52,7 +52,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
     credentials: 'include',
-    headers: init.body ? { 'Content-Type': 'application/json' } : {},
+    // A form (FormData) sets its own multipart type with the boundary.
+    headers: typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {},
   }).catch(() => {
     throw new ApiError('Không kết nối được máy chủ. Hãy kiểm tra API đã chạy chưa rồi thử lại.');
   });
@@ -114,6 +115,13 @@ const VND = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND',
 
 export const money = (value: number) => VND.format(value);
 
+/**
+ * True when a team kit takes its colours from the design, so the catalog colour is only for
+ * pricing. Orders from before the flag carry the draft's colour name "Theo thiết kế".
+ */
+export const colourFromDesign = (spec: { colourFromDesign?: boolean; colour: { name: string } }) =>
+  !!spec.colourFromDesign || spec.colour.name === 'Theo thiết kế';
+
 export type Answers = Record<string, string | string[]>;
 
 export type SessionStatus = 'ANSWERING' | 'ANSWERED' | 'VIEWS' | 'LOCKED' | 'DESIGNER';
@@ -123,6 +131,10 @@ export interface DesignSession {
   status: SessionStatus;
   answers: Answers;
   createdAt: string;
+  /** Only in the list: the front view, else the newest image, else null. */
+  imageUrl?: string | null;
+  /** Only in the list: the later of the session's own change and its newest image. */
+  changedAt?: string;
   specSnapshot: {
     product: Option & { shirtType: string };
     colour: Option & { hex: string };
@@ -156,7 +168,7 @@ export type Question = BaseQuestion &
     | { type: 'upload'; maxFiles: number }
     | { type: 'colours'; options: { value: string; label: string; hex: string }[]; maxPicks: number }
     /** The gallery template, or `none` for "Tự thiết kế từ đầu". */
-    | { type: 'template'; allowed: string[] }
+    | { type: 'template' }
   );
 
 export interface QuestionSet {
@@ -168,6 +180,9 @@ export const listProducts = () => api<Product[]>('/catalog/products');
 export const listSessions = () => api<DesignSession[]>('/design/sessions');
 
 export const getSession = (id: string) => api<DesignSession>(`/design/sessions/${id}`);
+
+/** "Xóa bản nháp": hides a draft that is not locked and has no task waiting or in progress. */
+export const hideSession = (id: string) => api<void>(`/design/sessions/${id}`, { method: 'DELETE' });
 
 export const getQuestions = (productId: string) =>
   api<QuestionSet>(`/design/products/${productId}/questions`);
@@ -197,6 +212,8 @@ export interface DesignTemplate {
   id: string;
   shirtType: string;
   name: string;
+  /** The card's second line, such as "Meme hài · Minh họa giữa ngực"; may be empty. */
+  detail: string;
   occasions: Occasion[];
   style: string;
   defaults: Answers;
@@ -254,7 +271,6 @@ export interface DesignTask {
   designerName: string | null;
   waitReason: 'out-of-hours' | 'no-free-designer' | null;
   noTakerNotice: boolean;
-  cancellableAt: string;
   closeReason: string | null;
 }
 
@@ -571,6 +587,8 @@ export interface Order {
     colour: Option & { hex: string };
     material: Option;
     members?: Member[];
+    /** A team kit whose colours come from the design. */
+    colourFromDesign?: boolean;
     size: string;
     quantity: number;
     quote: Quote | null;
@@ -588,6 +606,7 @@ export interface OrderDetail extends Order {
   events: { id: string; action: OrderEventAction; createdAt: string }[];
   design: {
     sessionId: string;
+    answers: Record<string, string | string[]>;
     views: { type: string; description: string | null; imageUrl: string }[];
   };
 }

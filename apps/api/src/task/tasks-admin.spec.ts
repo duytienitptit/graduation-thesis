@@ -193,10 +193,9 @@ describe('tasks for admins', () => {
       ]);
       expect(await prisma.auditLog.count({ where: { entityId: held.id, action: 'TASK_REQUEUED' } })).toBe(1);
 
-      // The old designer no longer sees it; the customer's 48 hours start again.
+      // The old designer no longer sees it; waiting again, the customer may cancel it.
       await request(server()).get(`/tasks/${held.id}`).set(...as(designer)).expect(403);
-      const early = await post(customer, `/tasks/${held.id}/cancel`).expect(409);
-      expect(early.body.code).toBe('too-early');
+      await post(customer, `/tasks/${held.id}/cancel`).expect(204);
     });
 
     it('leaves a paused designer paused, and refuses a task that is not taken', async () => {

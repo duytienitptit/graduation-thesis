@@ -81,6 +81,8 @@ export interface DeskOrderDetail extends DeskOrder {
     views: {
       type: string;
       description: string | null;
+      /** For the "Tải ảnh" route, `GET /orders/:id/views/:fileId/file`. */
+      fileId: string;
       imageUrl: string;
     }[];
   };
@@ -322,3 +324,54 @@ export const createTicket = (subject: string, body: string) =>
   send<Ticket>('/tickets', 'POST', { subject, body });
 export const answerTicket = (id: string, status: 'OPEN' | 'RESOLVED', response: string) =>
   send<Ticket>(`/tickets/${id}`, 'PATCH', { status, response });
+
+/** A gallery template as a manager sees it (`/admin/templates`), hidden ones included. */
+export interface AdminTemplate {
+  id: string;
+  shirtType: 'PRINTED' | 'FOOTBALL' | 'VOLLEYBALL';
+  name: string;
+  detail: string;
+  occasions: string[];
+  style: string;
+  defaults: Record<string, unknown>;
+  promptHint: string;
+  image: string | null;
+  active: boolean;
+  sortOrder: number;
+  uploadedImage: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TemplateFields {
+  name: string;
+  detail: string;
+  occasions: string[];
+  style: string;
+  promptHint: string;
+}
+
+export const listAdminTemplates = () => api<AdminTemplate[]>('/admin/templates');
+
+/** The API converts the picture to WebP; the other answers come from the shirt type's usual values. */
+export function createTemplate(shirtType: AdminTemplate['shirtType'], fields: TemplateFields, image: File) {
+  const form = new FormData();
+  form.set('shirtType', shirtType);
+  form.set('name', fields.name);
+  form.set('detail', fields.detail);
+  form.set('occasions', JSON.stringify(fields.occasions));
+  form.set('style', fields.style);
+  form.set('promptHint', fields.promptHint);
+  form.set('image', image);
+  return api<AdminTemplate>('/admin/templates', { method: 'POST', body: form });
+}
+
+/** Any fields, or `{ active }` alone to hide or show the template. */
+export const updateTemplate = (id: string, changes: Partial<TemplateFields> & { active?: boolean }) =>
+  send<AdminTemplate>(`/admin/templates/${id}`, 'PATCH', changes);
+
+export function replaceTemplateImage(id: string, image: File) {
+  const form = new FormData();
+  form.set('image', image);
+  return api<AdminTemplate>(`/admin/templates/${id}/image`, { method: 'PUT', body: form });
+}

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { answerList, Answers, uploadedFileIds } from '../design/answers.js';
+import { TemplatesService } from '../design/templates.service.js';
 import type { SpecSnapshot } from '../design/design-session.service.js';
 import { QUESTION_SETS } from '../design/question-sets.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
@@ -29,6 +30,7 @@ export class TaskDetailsService {
     private readonly designers: DesignersService,
     private readonly access: TaskAccessService,
     private readonly files: FilesPort,
+    private readonly templates: TemplatesService,
   ) {}
 
   async listForDesigner(user: AuthUser) {
@@ -135,7 +137,7 @@ export class TaskDetailsService {
         quantity: specs.quantity,
       },
       referenceImageUrl: await link(task.referenceVersion.fileId),
-      answers: answerList(set, answers),
+      answers: answerList(set, answers, (await this.templates.find(String(answers.template ?? '')))?.name),
       uploads: await Promise.all(uploadedFileIds(set, answers).map(link)),
       agreedVersionId: task.agreedVersionId,
       agreedAt: task.agreedAt,

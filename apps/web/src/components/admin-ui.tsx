@@ -39,6 +39,10 @@ const ERRORS: Record<string, string> = {
   'account-off': 'Tài khoản đang bị khóa, hãy mở lại tài khoản trước.',
   'bad-range': 'Khoảng ngày không hợp lệ.',
   'range-too-long': 'Khoảng ngày tối đa một năm.',
+  'invalid-image': 'Tệp không phải ảnh PNG, JPG hoặc WebP. Hãy chọn ảnh khác.',
+  'image-required': 'Mẫu cần một ảnh.',
+  'invalid-defaults': 'Câu trả lời mặc định của mẫu không hợp với loại áo.',
+  'nothing-to-change': 'Không có gì thay đổi.',
 };
 
 export const explain = (e: unknown) => {

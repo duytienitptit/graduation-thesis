@@ -4,7 +4,9 @@ import { FormEvent, useState } from 'react';
 import { ErrorNote } from '@/components/error-note';
 import { Button } from '@/components/ui/button';
 import { FieldLabel, Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { ApiError, login, register, User } from '@/lib/api';
+import { SHOP_PHONE_LABEL, SHOP_PHONE_URL } from '@/lib/contact';
 
 function message(error: ApiError, signingUp: boolean) {
   if (error.code === 'wrong-login') return 'Email hoặc mật khẩu không đúng.';
@@ -18,8 +20,17 @@ function message(error: ApiError, signingUp: boolean) {
   return error.message;
 }
 
-/** Login, or sign-up as a customer, used by the login page and the login dialog. */
-export function AuthForm({ onDone }: { onDone: (user: User) => void }) {
+/**
+ * Login, or sign-up as a customer, used by the login page and the login dialog. `onModeChange`
+ * lets the page or dialog title follow the mode.
+ */
+export function AuthForm({
+  onDone,
+  onModeChange,
+}: {
+  onDone: (user: User) => void;
+  onModeChange?: (signingUp: boolean) => void;
+}) {
   const [signingUp, setSigningUp] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -78,11 +89,13 @@ export function AuthForm({ onDone }: { onDone: (user: User) => void }) {
           />
         </FieldLabel>
 
-        <FieldLabel className="font-medium">
-          <span>Mật khẩu</span>
-          <Input
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="auth-password" className="text-sm font-medium text-foreground">
+            Mật khẩu
+          </label>
+          <PasswordInput
+            id="auth-password"
             name="password"
-            type="password"
             autoComplete={signingUp ? 'new-password' : 'current-password'}
             placeholder={signingUp ? 'Tối thiểu 10 kí tự' : '••••••••••'}
             required
@@ -90,10 +103,18 @@ export function AuthForm({ onDone }: { onDone: (user: User) => void }) {
             maxLength={128}
             className="h-12 rounded-md"
           />
-          {signingUp && (
-            <span className="text-xs font-normal text-muted-foreground">Tối thiểu 10 kí tự.</span>
+          {signingUp ? (
+            <span className="text-xs text-muted-foreground">Tối thiểu 10 kí tự.</span>
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              Quên mật khẩu? Gọi{' '}
+              <a href={SHOP_PHONE_URL} className="font-medium text-foreground underline underline-offset-4 tabular-nums">
+                {SHOP_PHONE_LABEL}
+              </a>{' '}
+              để được đặt lại.
+            </span>
           )}
-        </FieldLabel>
+        </div>
 
         {error && <ErrorNote className="mt-1">{error}</ErrorNote>}
 
@@ -108,6 +129,7 @@ export function AuthForm({ onDone }: { onDone: (user: User) => void }) {
           className="inline-flex min-h-11 items-center text-sm font-medium text-foreground underline underline-offset-4 transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           onClick={() => {
             setSigningUp(!signingUp);
+            onModeChange?.(!signingUp);
             setError(null);
           }}
         >

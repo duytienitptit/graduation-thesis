@@ -1,5 +1,5 @@
 import { Question, QuestionSet } from './question-set.types.js';
-import { findTemplate, NO_TEMPLATE } from './templates.js';
+import { NO_TEMPLATE } from './templates.js';
 
 export const MAX_TEXT_LENGTH = 300;
 export const MAX_LONG_TEXT_LENGTH = 2000;
@@ -39,11 +39,12 @@ function checkValue(question: Question, value: unknown): AnswerError['code'] | n
       return value.length > question.maxPicks ? 'too-many-picks' : null;
     }
     case 'template':
-      return typeof value === 'string' && question.allowed.includes(value) ? null : 'invalid';
+      // Only the form here; the session service checks that the template exists.
+      return typeof value === 'string' && /^[A-Za-z0-9-]{1,100}$/.test(value) ? null : 'invalid';
   }
 }
 
-function answerText(question: Question, value: AnswerValue) {
+function answerText(question: Question, value: AnswerValue, templateName?: string) {
   if (question.type === 'upload') return `${(value as string[]).length} ảnh tải lên`;
   if (question.type === 'colours') {
     return (value as string[])
@@ -51,7 +52,7 @@ function answerText(question: Question, value: AnswerValue) {
       .join(', ');
   }
   if (question.type === 'template') {
-    return value === NO_TEMPLATE ? 'Tự thiết kế từ đầu' : (findTemplate(String(value))?.name ?? String(value));
+    return value === NO_TEMPLATE ? 'Tự thiết kế từ đầu' : (templateName ?? String(value));
   }
   if (question.type === 'choice') {
     return question.options.find((option) => option.value === value)?.label ?? String(value);
@@ -59,14 +60,14 @@ function answerText(question: Question, value: AnswerValue) {
   return String(value);
 }
 
-/** The answers in the words the customer saw. */
-export function answerList(set: QuestionSet, answers: Answers) {
+/** The answers in the words the customer saw. The caller looks up the template's name. */
+export function answerList(set: QuestionSet, answers: Answers, templateName?: string) {
   return questionsOf(set)
     .filter((question) => answers[question.id] !== undefined)
     .map((question) => ({
       id: question.id,
       label: question.label,
-      text: answerText(question, answers[question.id]),
+      text: answerText(question, answers[question.id], templateName),
     }));
 }
 

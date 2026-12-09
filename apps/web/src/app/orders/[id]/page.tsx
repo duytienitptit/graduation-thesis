@@ -1,5 +1,6 @@
 'use client';
 
+import { ColourName, colourSuffix } from '@/components/colour-name';
 import { MemberList } from '@/components/kit-roster';
 
 import { ArrowLeft } from 'lucide-react';
@@ -23,12 +24,8 @@ import {
   OrderDetail,
 } from '@/lib/api';
 import { useUser } from '@/lib/use-user';
+import { hasLogo, viewLabel } from '@/lib/views';
 
-const VIEW_LABELS: Record<string, string> = {
-  FRONT: 'Mặt trước',
-  BACK: 'Mặt sau',
-  CLOSE_UP: 'Cận cảnh',
-};
 
 /** One order: where it stands, what was ordered, the locked images and what happened. */
 export default function OrderPage() {
@@ -76,7 +73,7 @@ export default function OrderPage() {
         <>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
-              {order.snapshot.product.name}, {order.snapshot.colour.name.toLowerCase()}
+              {order.snapshot.product.name}{colourSuffix(order.snapshot)}
             </h1>
             <Link
               href={`/design/${order.design.sessionId}`}
@@ -112,13 +109,8 @@ export default function OrderPage() {
             </h2>
             <dl className="grid gap-2.5 text-sm sm:grid-cols-[11rem_1fr]">
               <dt className="text-muted-foreground">Màu vải</dt>
-              <dd className="inline-flex items-center gap-2 font-medium text-foreground">
-                <span
-                  aria-hidden="true"
-                  className="size-3.5 rounded-full border border-black/15"
-                  style={{ background: order.snapshot.colour.hex }}
-                />
-                {order.snapshot.colour.name}
+              <dd className="font-medium text-foreground">
+                <ColourName spec={order.snapshot} />
               </dd>
               <dt className="text-muted-foreground">Chất liệu</dt>
               <dd className="text-foreground">{order.snapshot.material.name}</dd>
@@ -165,7 +157,7 @@ export default function OrderPage() {
               </h2>
               <ul className="grid gap-4 sm:grid-cols-3">
                 {order.design.views.map((view, i) => {
-                  const label = VIEW_LABELS[view.type] ?? view.description ?? 'Góc thêm';
+                  const label = viewLabel(view, hasLogo(order.design.answers));
                   return (
                     <li key={i}>
                       <div className="aspect-square overflow-hidden rounded-sm bg-surface-stone p-1">

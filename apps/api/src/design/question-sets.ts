@@ -7,7 +7,7 @@ import {
   QuestionSection,
   QuestionSet,
 } from './question-set.types.js';
-import { NO_TEMPLATE, templatesFor } from './templates.js';
+import { NO_TEMPLATE } from './templates.js';
 
 // The shopping-style set (docs/05-question-set-redesign.md, approved 2026-11-30). Each section
 // is one step of the question page. Material, shirt colour, size and quantity come from the
@@ -48,12 +48,11 @@ export const ACCENT_COLOURS: ColourChoice[] = [
   { value: 'grey', label: 'Xám', hex: '#9ca3af' },
 ];
 
-const template = (shirtType: ShirtType): Question => ({
+const template = (): Question => ({
   id: 'template',
   type: 'template',
   label: 'Mẫu áo',
   required: true,
-  allowed: [...templatesFor(shirtType).map((t) => t.id), NO_TEMPLATE],
 });
 
 // Asked only on "Tự thiết kế từ đầu"; a template already carries them.
@@ -209,7 +208,7 @@ const patternQuestions: Question[] = [
 
 const PRINTED: QuestionSet = {
   sections: [
-    { title: 'Mẫu áo', questions: [template('PRINTED')] },
+    { title: 'Mẫu áo', questions: [template()] },
     {
       title: 'Nội dung in',
       questions: [
@@ -288,7 +287,7 @@ const PRINTED: QuestionSet = {
 
 const FOOTBALL: QuestionSet = {
   sections: [
-    { title: 'Mẫu áo', questions: [template('FOOTBALL')] },
+    { title: 'Mẫu áo', questions: [template()] },
     {
       title: 'Nội dung in',
       questions: [
@@ -320,7 +319,7 @@ const FOOTBALL: QuestionSet = {
 
 const VOLLEYBALL: QuestionSet = {
   sections: [
-    { title: 'Mẫu áo', questions: [template('VOLLEYBALL')] },
+    { title: 'Mẫu áo', questions: [template()] },
     {
       title: 'Nội dung in',
       questions: [occasion, style, teamName, ...sampleNameAndNumber, ...shirtText],

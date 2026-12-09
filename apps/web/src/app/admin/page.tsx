@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowUpRight } from 'lucide-react';
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { Loading, PageTitle, useLoad } from '@/components/admin-ui';
@@ -11,19 +12,21 @@ import { money } from '@/lib/api';
 function Stat({ label, value, sub, href }: { label: string; value: string | number; sub?: string; href?: string }) {
   const body = (
     <>
-      <div>
+      <div className="flex items-center justify-between gap-2">
         <span>{label}</span>
+        {href && <ArrowUpRight aria-hidden="true" className="size-4 text-muted-foreground transition-colors group-hover:text-foreground" />}
       </div>
       <strong>{value}</strong>
       {sub && <small>{sub}</small>}
     </>
   );
+  // Linked cards are bordered and show an arrow; figures without a page sit flat on a tint.
   return href ? (
-    <Link href={href} className="stat-card block hover:border-primary">
+    <Link href={href} className="stat-card group block hover:border-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
       {body}
     </Link>
   ) : (
-    <div className="stat-card">{body}</div>
+    <div className="stat-card !border-transparent bg-surface-subtle">{body}</div>
   );
 }
 
@@ -44,7 +47,7 @@ function Overview() {
 
   return (
     <div className="mx-auto max-w-6xl">
-      <PageTitle title="Tổng quan" text="Số liệu toàn hệ thống. Bấm vào thẻ để đến trang xử lí." />
+      <PageTitle title="Tổng quan" text="Thẻ có mũi tên mở trang xử lí." />
       <Loading error={error} data={s} />
       {s && (
         <div className="stats-grid">

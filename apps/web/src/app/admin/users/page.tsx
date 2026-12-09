@@ -6,6 +6,7 @@ import { Modal } from '@/components/common';
 import { ErrorNote } from '@/components/error-note';
 import { RoleGate } from '@/components/role-gate';
 import { Button } from '@/components/ui/button';
+import { PasswordInput } from '@/components/ui/password-input';
 import { AdminUser, createUser, DESIGNER_STATE_LABELS, listUsers, updateUser } from '@/lib/admin-api';
 import { Role, ROLE_LABELS } from '@/lib/api';
 
@@ -108,10 +109,12 @@ function UserForm({ user, close, done }: { user: AdminUser | null; close: () => 
               <span className="font-semibold">Email</span>
               <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </label>
-            <label className="grid gap-1.5">
-              <span className="font-semibold">Mật khẩu ban đầu (ít nhất 10 kí tự)</span>
-              <input
-                type="password"
+            <div className="grid gap-1.5">
+              <label htmlFor="new-user-password" className="font-semibold">
+                Mật khẩu ban đầu (ít nhất 10 kí tự)
+              </label>
+              <PasswordInput
+                id="new-user-password"
                 required
                 minLength={10}
                 maxLength={128}
@@ -119,7 +122,7 @@ function UserForm({ user, close, done }: { user: AdminUser | null; close: () => 
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
-            </label>
+            </div>
           </>
         )}
         <label className="grid gap-1.5">

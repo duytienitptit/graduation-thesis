@@ -311,7 +311,8 @@ test('a designer closes a task with a reason, and the customer can go on with AI
   await customer.getByLabel('Bạn cần designer giúp gì?').fill('Đổi màu nền');
   await customer.getByRole('button', { name: 'Gửi cho designer' }).click();
   await expect(customer.getByTestId('task-waiting')).toBeVisible();
-  await expect(customer.getByText('bạn có thể hủy yêu cầu')).toBeVisible();
+  // The customer may cancel at once, until a designer takes it.
+  await expect(customer.getByTestId('task-waiting').getByRole('button', { name: 'Hủy yêu cầu' })).toBeVisible();
 
   const { task } = await workspaceOf(request, tokens.customer, sessionId);
   await claimLatest(request, tokens, task.id);

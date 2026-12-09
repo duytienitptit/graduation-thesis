@@ -49,24 +49,15 @@ import {
   type StudioValues,
 } from '@/lib/studio-answers';
 import { cn } from '@/lib/utils';
+import { useBottomBar } from '@/lib/use-bottom-bar';
 import { StepBar } from './step-bar';
 
 const MAX_FILE = 10 * 1024 * 1024;
 
-function Section({ n, title, hint, done, children }: { n: number; title: string; hint?: string; done?: boolean; children: ReactNode }) {
+function Section({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <section aria-label={title} className="rounded-md border border-border bg-card p-4 sm:p-5">
-      <header className="flex items-center gap-2.5">
-        <span
-          className={cn(
-            'grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums',
-            done ? 'bg-foreground text-background' : 'bg-surface-subtle text-muted-foreground',
-          )}
-        >
-          {done ? <Check className="size-3.5" aria-hidden="true" /> : n}
-        </span>
-        <h2 className="text-base font-semibold tracking-tight text-foreground">{title}</h2>
-      </header>
+      <h2 className="text-base font-semibold tracking-tight text-foreground">{title}</h2>
       {hint && <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{hint}</p>}
       <div className="mt-4 space-y-4">{children}</div>
     </section>
@@ -260,6 +251,7 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
   const [triedSubmit, setTriedSubmit] = useState(false);
   // Only a draft the customer changed is worth keeping in the browser.
   const touched = useRef(false);
+  const bottomBar = useBottomBar<HTMLDivElement>();
   const edit = (next: StudioValues | ((current: StudioValues | null) => StudioValues | null)) => {
     touched.current = true;
     setValues(next);
@@ -425,7 +417,6 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
   }
 
   const primaryLabel = busy === 'generate' ? 'Đang tạo…' : user ? 'Tạo mẫu đầu tiên' : 'Đăng nhập để tạo mẫu';
-  let n = 0;
 
   return (
     <div className="mx-auto max-w-6xl pb-32">
@@ -433,7 +424,6 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl sm:text-3xl">Thiết kế {services[service].toLowerCase()}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Chọn từng mục bên dưới. Size và số lượng bạn chọn ở bước sau.</p>
         </div>
         {!session && (
           <Chips label="Loại áo" value={service} onChange={changeService}
@@ -456,8 +446,7 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
         <div className="space-y-4">
           {!team ? (
             <>
-              <Section n={++n} title="Hình in" done={!!(values.templateId || values.art || values.description.trim())}
-                hint="Chọn một mẫu có sẵn, tải hình của bạn lên hoặc mô tả hình bạn muốn.">
+              <Section title="Hình in">
                 {ofService.length > 0 && (
                   <TemplateGrid title="Mẫu áo in hình" templates={ofService} selected={values.templateId}
                     onSelect={t => edit(applyTemplate(values, values.templateId === t.id ? undefined : t))} />
@@ -479,13 +468,13 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
                   </div>
                 )}
               </Section>
-              <Section n={++n} title="Vị trí in" done>
+              <Section title="Vị trí in">
                 <Chips label="Vị trí in" options={PLACEMENTS} value={values.placement} onChange={v => set({ placement: v })} />
               </Section>
-              <Section n={++n} title="Màu áo" done={!!values.colourId}>
+              <Section title="Màu áo">
                 {product && <ColourGrid product={product} value={values.colourId} onChange={id => set({ colourId: id })} />}
               </Section>
-              <Section n={++n} title="Chữ và mặt sau" done>
+              <Section title="Chữ và mặt sau">
                 <FieldLabel>
                   <span>Chữ in kèm hình (không bắt buộc)</span>
                   <Input maxLength={300} value={values.text} onChange={e => set({ text: e.target.value })} placeholder="Ví dụ: 12A1 - Mãi bên nhau" />
@@ -505,7 +494,7 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
             </>
           ) : (
             <>
-              <Section n={++n} title="Mẫu áo" done={values.pattern === 'template' ? !!values.templateId : values.pattern === 'custom-description' ? !!values.patternText.trim() : !!values.reference}>
+              <Section title="Mẫu áo">
                 <Chips label="Cách chọn mẫu" value={values.pattern} onChange={v => set({ pattern: v })}
                   options={[
                     { value: 'template', label: 'Chọn mẫu có sẵn' },
@@ -528,21 +517,18 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
                     onPick={file => set({ reference: { name: file.name, file } })} onClear={() => set({ reference: undefined })} />
                 )}
               </Section>
-              <Section n={++n} title="Logo" done>
-                <div className="space-y-1.5">
-                  <p className="text-sm font-semibold">Logo</p>
-                  <Chips label="Logo" value={values.logo} onChange={v => set({ logo: v })}
-                    options={[
-                      { value: 'none', label: 'Không dùng logo' },
-                      { value: 'generate', label: 'Nhờ AI tạo logo' },
-                      { value: 'upload', label: 'Tải logo có sẵn' },
-                    ]} />
-                </div>
+              <Section title="Logo">
+                <Chips label="Logo" value={values.logo} onChange={v => set({ logo: v })}
+                  options={[
+                    { value: 'none', label: 'Không dùng logo' },
+                    { value: 'generate', label: 'Nhờ AI tạo logo' },
+                    { value: 'upload', label: 'Tải logo có sẵn' },
+                  ]} />
                 {values.logo === 'generate' && (
                   <FieldLabel>
                     <span>Logo có hình gì, màu gì?</span>
                     <Input maxLength={300} value={values.logoBrief} onChange={e => set({ logoBrief: e.target.value })} placeholder="Ví dụ: đầu sói xám, viền vàng" />
-                    <span className="text-xs text-muted-foreground">Logo chỉ có hình. Muốn có chữ trong logo, hãy ghi chữ đó trong ngoặc kép, ví dụ: đầu sói, chữ &quot;SÓI XÁM&quot;.</span>
+                    <span className="text-xs text-muted-foreground">Muốn có chữ trong logo, ghi chữ đó trong ngoặc kép, ví dụ: chữ &quot;SÓI XÁM&quot;.</span>
                   </FieldLabel>
                 )}
                 {values.logo === 'upload' && (
@@ -556,7 +542,7 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
                   </div>
                 )}
               </Section>
-              <Section n={++n} title="Tên và số sau lưng" done={missingItems(values).every(m => !/Tên mẫu|Số áo|dòng/.test(m))}
+              <Section title="Tên và số sau lưng"
                 hint="Đây là tên và số để xem thử trên mẫu. Tên và số của từng người bạn nhập ở bước sau.">
                 <Chips label="In sau lưng" options={BACK_CHOICES} value={values.back} onChange={v => set({ back: v })} />
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -593,7 +579,7 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
               </Section>
             </>
           )}
-          <Section n={++n} title="Ghi chú" done={!!values.notes.trim()}>
+          <Section title="Ghi chú">
             <Textarea aria-label="Ghi chú cho thiết kế" rows={3} maxLength={2000} value={values.notes} onChange={e => set({ notes: e.target.value })}
               placeholder={team ? 'Ví dụ: viền cổ màu trắng, chữ ngực nhỏ hơn' : 'Ví dụ: hình to hơn, tông màu ấm'} />
           </Section>
@@ -626,13 +612,10 @@ export function DesignSetup({ service: initialService, templateId: initialTempla
             )}
             <p className="mt-2 text-xs text-muted-foreground">Giá cuối theo size và số lượng ở bước 2. Đặt cọc 30% khi gửi đơn.</p>
           </div>
-          <div className="rounded-md bg-surface-subtle p-4 text-xs leading-relaxed text-muted-foreground">
-            Sau khi tạo mẫu, bạn xem và duyệt 3 góc: mặt trước, mặt sau và {team ? 'cận logo' : 'cận hình in'}. Mỗi góc có thể tạo lại hoặc nhờ designer sửa.
-          </div>
         </aside>
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur">
+      <div ref={bottomBar} className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="min-w-0 flex-1 text-xs">
             {error ? (

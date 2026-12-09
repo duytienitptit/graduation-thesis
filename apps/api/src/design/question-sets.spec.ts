@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../app.module.js';
 import { Question, QuestionSet } from './question-set.types.js';
-import { TEMPLATES } from './templates.data.js';
+import { NO_TEMPLATE } from './templates.js';
 import { QUESTION_SETS } from './question-sets.js';
 import { loginAs } from '../testing/login.js';
 
@@ -35,19 +35,14 @@ describe.each(Object.entries(QUESTION_SETS))('%s question set', (shirtType, set)
         if (parent?.type === 'choice') {
           expect(parent.options.map((option) => option.value)).toContain(rule.equals);
         }
-        if (parent?.type === 'template') expect(parent.allowed).toContain(rule.equals);
+        if (parent?.type === 'template') expect(rule.equals).toBe(NO_TEMPLATE);
       }
       seen.push(question);
     }
   });
 
-  it('starts with the template, and offers every template of its type plus none', () => {
-    const first = set.sections[0].questions[0];
-    expect(first.type).toBe('template');
-    if (first.type === 'template') {
-      expect(first.allowed).toContain('none');
-      expect(first.allowed).toEqual([...TEMPLATES.filter(t => t.shirtType === shirtType).map(t => t.id), 'none']);
-    }
+  it('starts with the template question', () => {
+    expect(set.sections[0].questions[0].type).toBe('template');
   });
 
   it('points each picture at /design-options/<question>/<value>.webp', () => {

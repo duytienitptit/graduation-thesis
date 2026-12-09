@@ -14,6 +14,7 @@ import type { Order, OrderEvent } from '../generated/prisma/client.js';
 import { OrderStatus, Role } from '../generated/prisma/enums.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
 import { CatalogPort } from '../integrations/catalog/catalog.port.js';
+import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { CreateOrderDto, OrderAction, OrderActionDto, WorkshopOrdersQuery, WORKSHOP_STATUSES } from './order.dto.js';
@@ -53,6 +54,7 @@ export class OrdersService {
     private readonly views: DesignViewsService,
     private readonly realtime: RealtimeGateway,
     private readonly clock: Clock,
+    private readonly files: FilesPort,
   ) {}
 
   async create(customer: AuthUser, body: CreateOrderDto) {
@@ -192,6 +194,23 @@ export class OrdersService {
       events: this.history(user, order.events),
       design: await this.views.handover(order.lockedProductId),
     };
+  }
+
+  /**
+   * One approved view image of the order, for "Tải ảnh". The file name says the order and the
+   * view, such as `DH-0012-mat-truoc.png`, so the workshop can save it without renaming.
+   */
+  async viewFile(user: AuthUser, id: string, fileId: string) {
+    const order = await this.prisma.order.findUnique({ where: { id } });
+    if (!order || !this.canSee(user, order)) throw new NotFoundException();
+    const view = await this.prisma.productView.findFirst({
+      where: { status: 'APPROVED', version: { fileId }, session: { locked: { id: order.lockedProductId } } },
+    });
+    if (!view) throw new NotFoundException();
+    const image = await this.files.readImage(fileId);
+    const ext = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' }[image.mimeType] ?? 'bin';
+    const name = { FRONT: 'mat-truoc', BACK: 'mat-sau', CLOSE_UP: 'can-canh', EXTRA: `goc-them-${view.position + 1}` }[view.type];
+    return { ...image, fileName: `${order.code}-${name}.${ext}` };
   }
 
   /** Admins confirm and hand off; production receives, manufactures and ships in order. */

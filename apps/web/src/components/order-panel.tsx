@@ -94,7 +94,7 @@ export function PriceLine({ quote,coupon }: { quote: Quote | null; coupon?: Appl
 }
 
 /** Payment confirmation creates the order on the server, even if the customer closes the page. */
-export function OrderPanel({ lockedProductId }: { lockedProductId: string }) {
+export function OrderPanel({ lockedProductId, designId }: { lockedProductId: string; designId: string }) {
   const { user } = useApp();
   const [order, setOrder] = useState<Order | null | undefined>(undefined);
   const [phone, setPhone] = useState('');
@@ -228,11 +228,8 @@ export function OrderPanel({ lockedProductId }: { lockedProductId: string }) {
       data-testid="order-form"
     >
       <h2 className="text-xl font-medium tracking-tight text-foreground sm:text-2xl">
-        Đặt cọc và xác nhận đơn hàng
+        Thông tin nhận hàng
       </h2>
-      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-        Nhập thông tin nhận hàng và đặt cọc 30%. Khi xác nhận đã nhận đủ cọc, hệ thống tự gửi đơn cho quản lí. Cửa hàng sẽ gọi xác nhận trước khi bàn giao cho xưởng sản xuất.
-      </p>
       {error && <ErrorNote className="mt-4">{error}</ErrorNote>}
       <form onSubmit={event => event.preventDefault()} className="mt-6 grid max-w-2xl gap-4">
         <FieldLabel className="font-medium">
@@ -275,7 +272,7 @@ export function OrderPanel({ lockedProductId }: { lockedProductId: string }) {
           />
         </FieldLabel>
         {checkoutStarted && <p className="text-sm text-muted-foreground">Thông tin nhận hàng đã được lưu cùng yêu cầu cọc. Nếu cần thay đổi, hãy báo cửa hàng khi xác nhận đơn.</p>}
-        <DepositPanel lockedProductId={lockedProductId} beforePay={beforePay} onChange={onDeposit} />
+        <DepositPanel lockedProductId={lockedProductId} designId={designId} beforePay={beforePay} onChange={onDeposit} />
       </form>
     </section>
   );

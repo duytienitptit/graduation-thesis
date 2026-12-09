@@ -1,10 +1,13 @@
 'use client';
 
+import { ColourName, colourSuffix } from '@/components/colour-name';
 import { MemberList } from './kit-roster';
 
+import { Download } from 'lucide-react';
 import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 import { OrderRecipient } from '@/components/order-recipient';
+import { hasLogo, viewLabel } from '@/lib/views';
 import { WorkshopBadge, WorkshopNextStep, WorkshopOrderList, WorkshopSpecifications, WORKSHOP_ACTION_HELP } from '@/components/workshop-desk';
 import { DepositReceipt } from '@/components/deposit-panel';
 import { ProductionProgress } from '@/components/production-progress';
@@ -12,7 +15,7 @@ import { useOrderEvents } from '@/lib/use-order-events';
 import { Badge, Empty, Loading, PageTitle, Pager, time, useAction, useLoad } from '@/components/admin-ui';
 import { Modal } from '@/components/common';
 import { ErrorNote } from '@/components/error-note';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   ACTION_LABELS,
   actionsFor,
@@ -23,6 +26,8 @@ import {
   OrderActionName,
 } from '@/lib/admin-api';
 import {
+  apiUrl,
+  colourFromDesign,
   listProducts,
   orderCode,
   money,
@@ -60,7 +65,6 @@ const EVENT_LABELS: Record<string, string> = {
   SHIP: 'Đã gửi hàng',
 };
 
-const VIEW_LABELS: Record<string, string> = { FRONT: 'Mặt trước', BACK: 'Mặt sau', CLOSE_UP: 'Cận cảnh' };
 
 export function OrderBadge({ status }: { status: OrderStatus }) {
   return <Badge tone={STATUS_TONE[status]}>{ORDER_STATUS_LABELS[status]}</Badge>;
@@ -111,20 +115,38 @@ function StaffOrderDeskList({ role, basePath }: { role: Role; basePath: string }
           aria-label="Lọc theo trạng thái"
         >
           <option value="">Mọi trạng thái</option>
-          {(workshop
-            ? WORKSHOP_STATUSES
-            : (Object.keys(ORDER_STATUS_LABELS) as OrderStatus[])
-          ).map((key) => (
-            <option key={key} value={key}>
-              {ORDER_STATUS_LABELS[key]}
-            </option>
-          ))}
+          {workshop ? (
+            WORKSHOP_STATUSES.map((key) => (
+              <option key={key} value={key}>
+                {ORDER_STATUS_LABELS[key]}
+              </option>
+            ))
+          ) : (
+            <>
+              <optgroup label="Khâu xác nhận đơn">
+                {(Object.keys(ORDER_STATUS_LABELS) as OrderStatus[])
+                  .filter((key) => !WORKSHOP_STATUSES.includes(key))
+                  .map((key) => (
+                    <option key={key} value={key}>
+                      {ORDER_STATUS_LABELS[key]}
+                    </option>
+                  ))}
+              </optgroup>
+              <optgroup label="Khâu sản xuất tại xưởng">
+                {WORKSHOP_STATUSES.map((key) => (
+                  <option key={key} value={key}>
+                    {ORDER_STATUS_LABELS[key]}
+                  </option>
+                ))}
+              </optgroup>
+            </>
+          )}
         </select>
       </div>
       <Loading error={error} data={data} />
       {rows?.length === 0 && <Empty>{workshop && !status && !search ? 'Chưa có đơn được bàn giao. Đơn sẽ xuất hiện khi chăm sóc khách hàng xác nhận và chuyển hồ sơ cho xưởng.' : 'Không có đơn nào phù hợp.'}</Empty>}
       {!!rows?.length && (
-        <div className="table-wrap">
+        <div className="table-wrap table-stack">
           <table>
             <thead>
               <tr>
@@ -139,32 +161,32 @@ function StaffOrderDeskList({ role, basePath }: { role: Role; basePath: string }
             <tbody>
               {rows.map((o) => (
                 <tr key={o.id}>
-                  <td>
+                  <td data-label="Đơn">
                     <Link href={`${basePath}/${o.id}`} className="font-semibold underline">
                       {orderCode(o)}
                     </Link>
                   </td>
-                  <td>
-                    {o.snapshot.product.name}, {o.snapshot.colour.name.toLowerCase()}
+                  <td data-label="Sản phẩm">
+                    {o.snapshot.product.name}{colourSuffix(o.snapshot)}
                     <small className="block text-muted-foreground">
                       Size {o.snapshot.size} × {o.snapshot.quantity}
                     </small>
                   </td>
                   {!workshop && (
-                    <td>
+                    <td data-label="Khách">
                       {o.contactName || o.customer?.name}
                       <small className="block text-muted-foreground">{o.phone}</small>
                       <small className="block whitespace-pre-line text-muted-foreground">{o.deliveryAddress || 'Chưa có địa chỉ nhận hàng'}</small>
                     </td>
                   )}
-                  {!workshop && <td>{o.snapshot.quote ? money(o.snapshot.quote.total) : 'Chưa có giá'}</td>}
-                  <td>
+                  {!workshop && <td data-label="Tổng tiền">{o.snapshot.quote ? money(o.snapshot.quote.total) : 'Chưa có giá'}</td>}
+                  <td data-label="Trạng thái">
                     <OrderBadge status={o.status} />
                     {o.status === 'CALLBACK' && o.nextContactAt && (
                       <small className="block text-muted-foreground">Gọi lại: {time(o.nextContactAt)}</small>
                     )}
                   </td>
-                  <td>{time(o.updatedAt)}</td>
+                  <td data-label="Cập nhật">{time(o.updatedAt)}</td>
                 </tr>
               ))}
             </tbody>
@@ -237,10 +259,7 @@ export function OrderDeskDetail({ id, role, basePath, workshopManagement = false
                   <dt className="text-muted-foreground">Loại áo</dt>
                   <dd>{o.snapshot.product.name}</dd>
                   <dt className="text-muted-foreground">Màu</dt>
-                  <dd className="flex items-center gap-2">
-                    <span className="inline-block size-3.5 rounded-full border" style={{ background: o.snapshot.colour.hex }} />
-                    {o.snapshot.colour.name}
-                  </dd>
+                  <dd><ColourName spec={o.snapshot} /></dd>
                   <dt className="text-muted-foreground">Chất liệu</dt>
                   <dd>{o.snapshot.material.name}</dd>
                   <dt className="text-muted-foreground">Kích cỡ</dt>
@@ -260,15 +279,20 @@ export function OrderDeskDetail({ id, role, basePath, workshopManagement = false
 
               <section>
                 <h2 className="text-lg font-medium">Ảnh đã chốt</h2>
-                <p className="mt-2 text-sm text-muted-foreground">{workshop ? 'Đối chiếu đủ các góc trước khi in. Mở ảnh để xem chi tiết trong thẻ mới.' : 'Bấm vào ảnh để mở bản đầy đủ.'}</p>
+                <p className="mt-2 text-sm text-muted-foreground">{workshop ? 'Đối chiếu đủ các góc trước khi in. Bấm ảnh để xem bản đầy đủ, hoặc tải về để in.' : 'Bấm vào ảnh để mở bản đầy đủ.'}</p>
                 <ul className="mt-3 grid gap-4 sm:grid-cols-3">
                   {o.design.views.map((view, i) => (
                     <li key={i} className="panel !p-3">
-                      <a href={view.imageUrl} target="_blank" rel="noreferrer" aria-label={`Mở ảnh ${VIEW_LABELS[view.type] ?? view.description ?? 'góc thêm'} trong thẻ mới`} className="block rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4">
+                      <a href={view.imageUrl} target="_blank" rel="noreferrer" aria-label={`Mở ảnh ${viewLabel(view, hasLogo(o.design.answers)).toLowerCase()} trong thẻ mới`} className="block rounded-xs focus-visible:outline-2 focus-visible:outline-offset-4">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={view.imageUrl} alt={VIEW_LABELS[view.type] ?? view.description ?? 'Góc thêm'} className={`aspect-square w-full ${workshop || workshopManagement ? 'bg-surface-subtle object-contain' : 'object-cover'}`} />
+                        <img src={view.imageUrl} alt={viewLabel(view, hasLogo(o.design.answers))} className={`aspect-square w-full ${workshop || workshopManagement ? 'bg-surface-subtle object-contain' : 'object-cover'}`} />
                       </a>
-                      <p className="mt-2 text-sm font-medium">{VIEW_LABELS[view.type] ?? view.description ?? 'Góc thêm'}</p>
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <p className="text-sm font-medium">{viewLabel(view, hasLogo(o.design.answers))}</p>
+                        <a href={`${apiUrl}/orders/${o.id}/views/${view.fileId}/file`} aria-label={`Tải ảnh ${viewLabel(view, hasLogo(o.design.answers)).toLowerCase()}`} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+                          <Download aria-hidden /> Tải ảnh
+                        </a>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -431,7 +455,7 @@ function ActionDialog({
       <form onSubmit={submit} className="grid gap-4" aria-busy={busy}>
         {workshopHelp && <div>
           <p className="font-medium">{order.snapshot.product.name} · {orderCode(order)}</p>
-          <p className="mt-1 text-sm text-muted-foreground">{order.snapshot.quantity} áo · Size {order.snapshot.size} · {order.snapshot.colour.name}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{order.snapshot.quantity} áo · Size {order.snapshot.size} · {colourFromDesign(order.snapshot) ? 'Màu theo thiết kế' : order.snapshot.colour.name}</p>
           <p className="mt-3 text-sm">{workshopHelp.result}</p>
         </div>}
         {action === 'CALLBACK' && (

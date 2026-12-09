@@ -6,8 +6,8 @@ import { MemberList } from '@/components/kit-roster';
 import { PriceLine } from '@/components/order-panel';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ApiError, getDeposit, lockProduct, type DesignSession, type Workspace } from '@/lib/api';
+import { hasLogo, viewLabel } from '@/lib/views';
 
-const VIEW_LABELS: Record<string, string> = { FRONT: 'Mặt trước', BACK: 'Mặt sau', CLOSE_UP: 'Ảnh cận' };
 
 /** Step 3: one look at the whole order, then lock the product. The deposit is step 4, its own page. */
 export function ReviewStep({ session, workspace, onBack, onLocked }: {
@@ -52,8 +52,8 @@ export function ReviewStep({ session, workspace, onBack, onLocked }: {
       <ul className="grid grid-cols-3 gap-3 sm:max-w-2xl">
         {views.map(view => (
           <li key={view.id} className="overflow-hidden rounded-md border border-border bg-card">
-            <img src={view.imageUrl!} alt={VIEW_LABELS[view.type] ?? view.description ?? 'Góc thêm'} className="aspect-square w-full bg-surface-stone object-contain" />
-            <p className="px-2 py-1.5 text-xs font-medium">{VIEW_LABELS[view.type] ?? view.description ?? 'Góc thêm'}</p>
+            <img src={view.imageUrl!} alt={viewLabel(view, hasLogo(session.answers))} className="aspect-square w-full bg-surface-stone object-contain" />
+            <p className="px-2 py-1.5 text-xs font-medium">{viewLabel(view, hasLogo(session.answers))}</p>
           </li>
         ))}
       </ul>

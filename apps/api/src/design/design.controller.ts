@@ -1,7 +1,7 @@
-import { createReadStream } from 'node:fs';
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
   HttpCode,
@@ -33,8 +33,7 @@ import { DesignImagesService } from './design-images.service.js';
 import { DesignSessionService } from './design-session.service.js';
 import { DesignViewsService } from './design-views.service.js';
 import { QUESTION_SETS } from './question-sets.js';
-import { hasTemplateImage, templateCard, templateImagePath } from './templates.js';
-import { TEMPLATES } from './templates.data.js';
+import { TemplatesService } from './templates.service.js';
 import { MAX_ROSTER } from './roster.js';
 
 class StartDraftDto {
@@ -113,6 +112,7 @@ export class DesignController {
     private readonly sessions: DesignSessionService,
     private readonly images: DesignImagesService,
     private readonly views: DesignViewsService,
+    private readonly templateStore: TemplatesService,
   ) {}
 
   @Get('products/:productId/questions')
@@ -126,11 +126,7 @@ export class DesignController {
   @Public()
   @Get('templates')
   templates(@Query() filter: TemplateFilterDto) {
-    return TEMPLATES.filter(
-      (t) =>
-        (!filter.shirtType || t.shirtType === filter.shirtType) &&
-        (!filter.occasion || t.occasions.includes(filter.occasion as never)),
-    ).map(templateCard);
+    return this.templateStore.gallery(filter);
   }
 
   /** The web page shows it from another origin, so the resource policy allows that. */
@@ -139,9 +135,11 @@ export class DesignController {
   @Header('Content-Type', 'image/webp')
   @Header('Cache-Control', 'public, max-age=3600')
   @Header('Cross-Origin-Resource-Policy', 'cross-origin')
-  templateImage(@Param('id') id: string) {
-    if (!hasTemplateImage(id)) throw new NotFoundException();
-    return new StreamableFile(createReadStream(templateImagePath(id)));
+  async templateImage(@Param('id') id: string) {
+    // Hidden templates keep their image, since drafts made from them still show it.
+    const template = await this.templateStore.find(id);
+    if (!template || !this.templateStore.hasImage(template)) throw new NotFoundException();
+    return new StreamableFile((await this.templateStore.readImage(template)).data);
   }
 
   /** A studio draft for any shirt type; size and quantity come in step 2. */
@@ -172,6 +170,13 @@ export class DesignController {
   @Get('sessions')
   listSessions(@CurrentUser() user: AuthUser) {
     return this.sessions.listOwn(user);
+  }
+
+  @Roles(Role.CUSTOMER)
+  @Delete('sessions/:id')
+  @HttpCode(204)
+  hideSession(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.sessions.hide(user, id);
   }
 
   @Get('sessions/:id')

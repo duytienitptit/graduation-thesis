@@ -12,7 +12,7 @@ This part takes a customer from a need to a **locked product with at least 3 ima
 - AI image creation and editing (Google Nano Banana 2, `gemini-3.1-flash-image`) through a BullMQ queue, with a limit of 20 images per account per Vietnam day.
 - Views from the main image; approve or regenerate each view; lock the product.
 - Designer branch: task, live waiting list and browser notices for designers, atomic claim, web chat, samples, "Agree", final with required back content, "Done", then the views step.
-- Exceptions: a customer notice after 2 working hours untaken, customer cancel after 48 hours untaken, a manager alert after 24 hours of designer silence, the designer closing a task with a reason, a task for one view.
+- Exceptions: a customer notice after 2 working hours untaken, customer cancel at any time before a designer takes the task, a manager alert after 24 hours of designer silence, the designer closing a task with a reason, a task for one view.
 - 270 API tests (Jest, real PostgreSQL, Redis and MinIO) and 3 Playwright tests.
 
 Not built: phase 9 (manager screens, statistics endpoints for Person 1's dashboard and Person 2's AI statistics) and phase 10 (integration; this document starts it).
@@ -112,7 +112,7 @@ abstract class CatalogPort {
 | `completeUpload(user, fileId)` | Checks the stored bytes (magic number, ≤ 10 MB), deletes bad files, marks `READY` | New: needs agreement |
 | `getDownloadLink(user, fileId)` | Expiring link; owner or manager only | In the original plan |
 | `getLink(fileId)` | Expiring link after the caller checked permission (designer reading a task's files, customer reading designer images) | New: needs agreement |
-| `saveImage(ownerId, image)` | Backend stores an AI result | New: needs agreement |
+| `saveImage(ownerId, image, purpose?)` | Backend stores an AI result (`AI_IMAGE`, the default) or a template picture it converted (`REFERENCE`, since 17.15); it also stores `image/webp` | New: needs agreement |
 | `readImage(fileId)` | Backend reads bytes to send to the image API | New: needs agreement |
 | `ownsReadyFiles(user, fileIds, mimeTypes?)` | All files are `READY`, owned by the user, and of these types (default PNG, JPG) | New: needs agreement |
 
@@ -149,7 +149,7 @@ Every image request is one `AiJob` row: `kind` (`CREATE`, `EDIT`, `VIEW`), `stat
 Connected 2026-11-27 (plan step 10.4), ported from `FaxTech-1/backend/src/orders.service.ts`; code in `apps/api/src/order/`. The customer orders a locked product; locking does not create an order.
 
 - `POST /orders` (customer who owns the locked product): `{ lockedProductId, phone, contactName?, note? }`. One order per locked product (`order-exists`, 409). The phone is 9 to 15 digits, with spaces, dots, dashes, brackets or a leading `+`.
-- The order keeps `originalSnapshot` and `snapshot`: product, colour, material, size, quantity, `quote` and `priceSource`. The price is today's catalog price (`CATALOG`). If the product is switched off or a choice left the catalog, the order still goes in with the price saved when designing began (`SAVED`), or with no price (`NONE`, `quote: null`) for sessions from before prices. An admin's price is `ADMIN`.
+- The order keeps `originalSnapshot` and `snapshot`: product, colour, material, size, quantity, `quote` and `priceSource`; a team kit coloured by its design also has `colourFromDesign: true`, and its `colour` is then only the pricing row. The price is today's catalog price (`CATALOG`). If the product is switched off or a choice left the catalog, the order still goes in with the price saved when designing began (`SAVED`), or with no price (`NONE`, `quote: null`) for sessions from before prices. An admin's price is `ADMIN`.
 - `POST /orders/:id/actions` with `{ action, note (3 to 3000 characters), revision, ... }`. Each step starts only from these statuses, else `wrong-status` (409):
 
 | Action | Who | From | To | Extra |
@@ -163,6 +163,7 @@ Connected 2026-11-27 (plan step 10.4), ported from `FaxTech-1/backend/src/orders
 
 - `revision` must be the order's current one (`stale-revision`, 409), so two admins never overwrite each other. Every step goes into `OrderEvent` with its note and changes.
 - `GET /orders?page=` (50 a page, newest first) and `GET /orders/:id`: customers see their own, admins all, production only orders at the handed-off, received, in-production, produced and shipped stages. The detail adds `events` and `design` (the locked product format above). Production gets printing specs, quantity, handoff note, `revision`, `design`, recipient name/phone/`deliveryAddress`, and handoff/production history. Prices, customer account details and private call notes remain hidden. The customer's history shows actions and times, not the admins' notes.
+- `GET /orders/:id/views/:fileId/file` (admin, production): one of the order's approved view images, read through `FilesPort.readImage`, with `Content-Disposition: attachment; filename="<order code>-<view>.<ext>"` (`mat-truoc`, `mat-sau`, `can-canh`, `goc-them-N`). 404 when the order is not visible to the caller or the file is not one of its approved views. The handover `design.views[]` carries each `fileId`.
 
 ### 4.5b Person 1: admin and support
 
@@ -172,10 +173,11 @@ Connected 2026-11-27 (plan step 10.5), ported from `FaxTech-1/backend/src/api.co
 - `GET /admin/users`, `POST /admin/users` (`{ name, email, password, role }`; a designer gets a profile), `PATCH /admin/users/:id` (`{ name, role, active }`). Every change ends the account's sessions and closes its Socket.IO connections. A designer who is switched off or moved to another role becomes `PAUSED`, and is refused while holding a task (`designer-has-task`, 409). At least one active admin must remain (`last-admin`, 409).
 - `GET /admin/products` (switched-off ones too), `POST /admin/products`, `PATCH /admin/products/:id` with the whole product: name, shirt type, description, base price, colours (with `#rrggbb`), materials and sizes (1 to 40 each, ids of letters, digits and dashes, unique per group, else `duplicate-option`), up to 20 discounts (at most 90%), active. There is no delete; switch a product off.
 - `GET /admin/ai-jobs`: every image request with its status, error, model, cost in USD, duration and attempts.
-- `GET /admin/logs`: the audit log (`AuditLog`) of admins' changes: `USER_CREATED`, `USER_UPDATED`, `PRODUCT_CREATED`, `PRODUCT_UPDATED`, `TICKET_ANSWERED`, each written in the same transaction as the change. Orders keep their own history in `OrderEvent`; there is no separate log of AI calls, since `AiJob` holds AI errors.
+- `GET /admin/templates?shirtType=` (hidden ones too, with `promptHint`, `active`, `sortOrder`, `uploadedImage`); `POST /admin/templates`, a multipart form with `shirtType`, `name` (2–80), `detail` (the card's second line, 0–80, optional), `occasions` (JSON list or "a,b"), `style`, `promptHint` (10–1000), optional `defaults` (JSON answers of that shirt type's questions, without uploads; else the usual ones in `template-defaults.ts`), `sortOrder` (else last in the shirt type) and `active`, and the picture as `image` (PNG, JPEG or WebP up to 10 MB, else 400 `invalid-image`, 400 `image-required` or 413); `PATCH /admin/templates/:id` (JSON, any field but the shirt type, which never changes; `{ active: false }` hides it; 400 `nothing-to-change` or `invalid-defaults`); `PUT /admin/templates/:id/image` (multipart `image`). The API turns every picture upright, makes it at most 1024 px a side and stores it as WebP with `FilesPort.saveImage(…, 'REFERENCE')`; a replaced picture's file stays. An uploaded picture's gallery address carries `?v=` with its file, so a new picture is not hidden by the hour of cache. There is no delete. `ADMIN` only.
+- `GET /admin/logs`: the audit log (`AuditLog`) of admins' changes: `USER_CREATED`, `USER_UPDATED`, `PRODUCT_CREATED`, `PRODUCT_UPDATED`, `TICKET_ANSWERED`, `TEMPLATE_CREATED`, `TEMPLATE_UPDATED` (only the changed fields), each written in the same transaction as the change. Orders keep their own history in `OrderEvent`; there is no separate log of AI calls, since `AiJob` holds AI errors.
 - Support: `POST /tickets` (any logged-in user; `subject` 3 to 150 characters, `body` 5 to 5000), `GET /tickets` (admins all, with the sender; others their own), `PATCH /tickets/:id` (admin; `{ status: OPEN | RESOLVED, response }`).
 - Designers (phase 9): `GET /admin/designers` lists each designer with `state`, `active`, `currentTasks`, `doneCount` and `closedCount`. `PATCH /admin/designers/:userId/state` with `{ state: FREE | PAUSED }`; refused while the designer holds a task (`designer-has-task`) or, for `FREE`, when the account is switched off (`account-off`).
-- Tasks (phase 9): `GET /admin/tasks` with `?status=`, `?slow=true` (nobody took it within 2 working hours, or the designer went silent) and `?page=`. `POST /admin/tasks/:id/requeue` with `{ reason }` returns a taken task to the queue (same task, chat kept, "Agree", final and back content cleared, designer Free, the customer's 48 hours start again from `queuedAt`; `not-assigned` otherwise). `POST /admin/tasks/:id/cancel` with `{ reason }` cancels a waiting or taken task like a customer cancel, with `cancelReason` shown to the customer (`not-open` once ended).
+- Tasks (phase 9): `GET /admin/tasks` with `?status=`, `?slow=true` (nobody took it within 2 working hours, or the designer went silent) and `?page=`. `POST /admin/tasks/:id/requeue` with `{ reason }` returns a taken task to the queue (same task, chat kept, "Agree", final and back content cleared, designer Free, the customer may cancel it again while it waits; `not-assigned` otherwise). `POST /admin/tasks/:id/cancel` with `{ reason }` cancels a waiting or taken task like a customer cancel, with `cancelReason` shown to the customer (`not-open` once ended).
 
 ### 4.6 Person 1: dashboard figures
 
@@ -204,8 +206,8 @@ All need login except `GET /health`. Role limits in parentheses; `:id` is a UUID
 
 Design:
 - `GET /design/products/:productId/questions`
-- `GET /design/templates?shirtType=&occasion=` and `GET /design/templates/:id/image` (public): the gallery of design templates (`apps/api/src/design/templates.data.ts`) and their PNG pictures, which may not exist yet (`image: null`)
-- `POST /design/sessions` (customer), with an optional `templateId` that fills the draft with the template's answers (400 `unknown-template` or `template-mismatch`); `GET /design/sessions` (customer); `GET /design/sessions/:id`
+- `GET /design/templates?shirtType=&occasion=` and `GET /design/templates/:id/image` (public): the gallery of design templates (each with `name` and `detail`, the card's second line) and their WebP pictures (`image: null` when there is none). Since 17.16 the web's gallery, home page and studio read this route on the server; the web no longer has a list of its own. Since 17.14 templates are rows of the `DesignTemplate` table, read through `TemplatesService` (`apps/api/src/design/templates.service.ts`); `templates.data.ts` only seeds a new database. The gallery lists templates with `active` true in `sortOrder`. A template is never deleted: a hidden one leaves the gallery and new drafts, but a draft made from it keeps its answer and its image. A template's picture is the uploaded file `imageFileId` (MinIO) or else the file that ships with the API, `apps/api/assets/templates/<id>.webp`. The `template` question no longer lists template ids (`allowed` is gone); saving answers checks the id against the table (400 `invalid` for an unknown id, a hidden one the draft did not already have, or another shirt type).
+- `POST /design/sessions` (customer), with an optional `templateId` that fills the draft with the template's answers (400 `unknown-template` or `template-mismatch`); `GET /design/sessions` (customer; newest first, each with `imageUrl`, the front view or else the newest image or `null`, and `changedAt`, the later of the session's own change and its newest image); `DELETE /design/sessions/:id` (customer, 204): hides a draft that is not locked and has no task waiting or in progress, else 409 `not-removable`; a hidden draft is left out of the list and is 404 to its customer, but its rows stay (`DesignSession.hiddenAt`), so AI credits and statistics still count it; `GET /design/sessions/:id`
 - `PUT /design/sessions/:id/answers`, `POST /design/sessions/:id/answers/submit` (customer)
 - `POST /design/sessions/:id/images`, `POST /design/sessions/:id/edits` (customer)
 - `POST /design/sessions/:id/text-redraws` (customer): "Vẽ lại chữ". Body: `versionId`. An AI edit (1 credit, `kind: EDIT`, `editRequest: "Vẽ lại chữ"`) whose prompt names every front text from the answers (team name, front number, sponsor, shirt text, quoted crest lettering) with its spelling and asks the AI to redraw only the lettering. 400 when the answers put no text on the front; otherwise the same rules as an edit.
@@ -228,14 +230,14 @@ Files stand-in: `POST /files/upload-url`, `POST /files/:id/complete`, `GET /file
 
 Orders: `POST /orders` (customer), `GET /orders`, `GET /orders/:id`, `POST /orders/:id/actions` (admin; `RECEIVE` by production). See 4.5a.
 
-Admin and support: `GET /admin/stats`, `GET|POST /admin/users`, `PATCH /admin/users/:id`, `GET|POST /admin/products`, `PATCH /admin/products/:id`, `GET /admin/ai-jobs`, `GET /admin/logs`; `GET|POST /tickets`, `PATCH /tickets/:id`. See 4.5b.
+Admin and support: `GET /admin/stats`, `GET|POST /admin/users`, `PATCH /admin/users/:id`, `GET|POST /admin/products`, `PATCH /admin/products/:id`, `GET|POST /admin/templates`, `PATCH /admin/templates/:id`, `PUT /admin/templates/:id/image`, `GET /admin/ai-jobs`, `GET /admin/logs`; `GET|POST /tickets`, `PATCH /tickets/:id`. See 4.5b.
 
-Errors with a `code` in the body: `daily-limit` (429), `not-agreed`, `not-ready`, `too-early`, `not-waiting`, `front-view`, `view-approved`, `view-with-designer` (409), `back-required` (400).
+Errors with a `code` in the body: `daily-limit` (429), `not-agreed`, `not-ready`, `not-waiting`, `front-view`, `view-approved`, `view-with-designer` (409), `back-required` (400).
 
 ## 7. Rules other parts must not break
 
 - **Session status** (`DesignSession.status`): `ANSWERING` → `ANSWERED` (answers submitted) → `VIEWS` (main image chosen, or a whole-shirt task done) → `LOCKED`. A whole-shirt task moves `ANSWERED` → `DESIGNER`; cancel or close moves it back to `ANSWERED`. View tasks never change the session status.
-- **Task status**: `WAITING` → `ASSIGNED` (claim) → `DONE` or `CLOSED`; `WAITING` → `CANCELLED` (customer, after 48 hours).
+- **Task status**: `WAITING` → `ASSIGNED` (claim) → `DONE` or `CLOSED`; `WAITING` → `CANCELLED` (customer, any time before a designer takes it).
 - **Designer state**: `FREE`, `BUSY`, `PAUSED`. The claim sets `BUSY` and assigns the task in one transaction with conditional updates, so two designers never get one task. `DONE` and `CLOSED` set `BUSY` back to `FREE` in the same transaction that ends the task; a `PAUSED` designer stays paused.
 - A designer sees a task's files only through this part's own checks, then `FilesPort.getLink`.
 - Working hours are 9:00 to 17:00 Vietnam time, every day; they limit sending, not taking. A scheduler re-sends waiting tasks at 9:00, and task checks run every 10 minutes.

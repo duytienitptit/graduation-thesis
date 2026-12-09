@@ -1,19 +1,18 @@
 import { redirect } from 'next/navigation';
 import { StudioStart } from '@/components/studio/studio-start';
-import { prints, services, teamKits, type Service } from '@/lib/studio-catalog';
+import { services, type Service } from '@/lib/studio-catalog';
+import { loadTemplates } from '@/lib/templates-server';
 
 export default async function Studio({ searchParams }: { searchParams: Promise<{ mau?: string; loai?: string; phien?: string }> }) {
   const { mau, loai, phien } = await searchParams;
   if (phien && /^[0-9a-f-]{36}$/i.test(phien)) redirect(`/design/${phien}`);
-  const print = prints.find(item => item.id === mau);
-  const kit = teamKits.find(item => item.id === mau);
-  const service = print
-    ? 'PRINTED'
-    : kit
-      ? kit.shirtType
-      : loai && Object.hasOwn(services, loai)
-        ? (loai as Service)
-        : undefined;
-  const templateId = print?.id ?? kit?.id;
+  // Only a template shown in the gallery starts the studio; a hidden one is ignored.
+  const template = mau ? (await loadTemplates())?.find(item => item.id === mau) : undefined;
+  const service = template && Object.hasOwn(services, template.shirtType)
+    ? (template.shirtType as Service)
+    : loai && Object.hasOwn(services, loai)
+      ? (loai as Service)
+      : undefined;
+  const templateId = template?.id;
   return <StudioStart key={templateId ?? service ?? 'new'} service={service} templateId={templateId} />;
 }

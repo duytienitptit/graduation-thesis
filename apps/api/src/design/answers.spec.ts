@@ -70,11 +70,12 @@ describe('the shopping-style questions', () => {
     expect(errorFor(['red', 'navy', 'white', 'black'])).toBe('too-many-picks');
   });
 
-  it('takes a template of the same shirt type, or none', () => {
+  // Whether the template exists and fits the shirt is checked against the database (templates.spec).
+  it('takes a template id in the right form, or none', () => {
     expect(cleanAnswers(QUESTION_SETS.PRINTED, { template: 'printed-01-capybara-chill' }).errors).toEqual([]);
-    expect(cleanAnswers(FOOTBALL, { template: 'football-hoops' }).errors[0]?.code).toBe('invalid');
     expect(cleanAnswers(FOOTBALL, { template: 'none' }).errors).toEqual([]);
-    expect(cleanAnswers(FOOTBALL, { template: 'volleyball-wave' }).errors[0]?.code).toBe('invalid');
+    expect(cleanAnswers(FOOTBALL, { template: '../secret' }).errors[0]?.code).toBe('invalid');
+    expect(cleanAnswers(FOOTBALL, { template: 7 }).errors[0]?.code).toBe('invalid');
   });
 
   it('drops the retired colour questions of old drafts without an error', () => {

@@ -46,7 +46,7 @@ function Products() {
       </PageTitle>
       <Loading error={error} data={data} />
       {!!data?.length && (
-        <div className="table-wrap">
+        <div className="table-wrap table-stack">
           <table>
             <thead>
               <tr>
@@ -62,17 +62,17 @@ function Products() {
             <tbody>
               {data.map((p) => (
                 <tr key={p.id}>
-                  <td>
+                  <td data-label="Sản phẩm">
                     <strong>{p.name}</strong>
                     <small className="block text-muted-foreground">{p.id}</small>
                   </td>
-                  <td>{SHIRT_TYPES[p.shirtType]}</td>
-                  <td>{money(p.basePrice)}</td>
-                  <td>
-                    {p.colours.length} màu · {p.materials.length} chất liệu · {p.sizes.length} size
+                  <td data-label="Loại">{SHIRT_TYPES[p.shirtType]}</td>
+                  <td data-label="Giá gốc">{money(p.basePrice)}</td>
+                  <td data-label="Lựa chọn">
+                    {p.shirtType === 'PRINTED' ? `${p.colours.length} màu · ` : ''}{p.materials.length} chất liệu · {p.sizes.length} size
                   </td>
-                  <td>{p.discounts.map((d) => `từ ${d.minQuantity}: -${d.percent}%`).join(', ') || '—'}</td>
-                  <td>{p.active ? <Badge tone="green">Đang bán</Badge> : <Badge>Tạm ẩn</Badge>}</td>
+                  <td data-label="Giảm theo số lượng">{p.discounts.map((d) => `từ ${d.minQuantity}: -${d.percent}%`).join(', ') || '—'}</td>
+                  <td data-label="Trạng thái">{p.active ? <Badge tone="green">Đang bán</Badge> : <Badge>Tạm ẩn</Badge>}</td>
                   <td>
                     <Button size="sm" variant="outline" onClick={() => setEditing(p)}>
                       Sửa
@@ -205,12 +205,17 @@ function ProductForm({ product, close, done }: { product: AdminProduct | null; c
           <span className="font-semibold">Mô tả</span>
           <textarea rows={2} maxLength={2000} value={form.description} onChange={(e) => set({ description: e.target.value })} />
         </label>
-        <OptionList
-          title="Màu"
-          withHex
-          items={form.colours}
-          onChange={(colours) => set({ colours: colours as ProductInput['colours'] })}
-        />
+        {form.shirtType === 'PRINTED' ? (
+          <OptionList
+            title="Màu"
+            withHex
+            items={form.colours}
+            onChange={(colours) => set({ colours: colours as ProductInput['colours'] })}
+          />
+        ) : (
+          // Team kits take their colours from the design; the first colour only prices the draft.
+          <p className="rounded-lg border p-3 text-sm text-muted-foreground">Áo đội lấy màu theo thiết kế của khách, nên không cần cấu hình màu.</p>
+        )}
         <OptionList title="Chất liệu" items={form.materials} onChange={(materials) => set({ materials })} />
         <OptionList title="Kích cỡ (mã là nhãn size, ví dụ M)" items={form.sizes} onChange={(sizes) => set({ sizes })} />
         <fieldset className="grid gap-2 rounded-lg border p-3">

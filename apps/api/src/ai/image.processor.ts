@@ -1,11 +1,11 @@
-import { readFile } from 'node:fs/promises';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Job, UnrecoverableError } from 'bullmq';
 import { Clock } from '../common/clock.js';
 import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
-import { findTemplate, TEMPLATE_REFERENCE, templateImagePath } from '../design/templates.js';
+import { TEMPLATE_REFERENCE } from '../design/templates.js';
+import { TemplatesService } from '../design/templates.service.js';
 import { IMAGE_JOB_ATTEMPTS, IMAGE_QUEUE } from './image-jobs.service.js';
 import { ImageProvider, ImageProviderError } from './image-provider.js';
 
@@ -19,6 +19,7 @@ export class ImageProcessor extends WorkerHost {
     private readonly files: FilesPort,
     private readonly realtime: RealtimeGateway,
     private readonly clock: Clock,
+    private readonly templates: TemplatesService,
   ) {
     super();
   }
@@ -107,10 +108,10 @@ export class ImageProcessor extends WorkerHost {
   private async readReference(id: string) {
     if (!id.startsWith(TEMPLATE_REFERENCE)) return this.files.readImage(id);
     const templateId = id.slice(TEMPLATE_REFERENCE.length);
-    // Only known ids become a path, so a job can never read another file.
-    if (!findTemplate(templateId)) throw new Error(`Unknown template ${templateId}`);
-    const data = await readFile(templateImagePath(templateId));
-    return { mimeType: 'image/webp', data };
+    // Only templates in the table are read, so a job can never read another file.
+    const template = await this.templates.find(templateId);
+    if (!template) throw new Error(`Unknown template ${templateId}`);
+    return this.templates.readImage(template);
   }
 
   private notify(job: { id: string; sessionId: string; customerId: string }, status: string) {

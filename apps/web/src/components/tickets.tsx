@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { Loading, PageTitle, Pager, time, useAction, useLoad } from '@/components/admin-ui';
 import { Modal } from '@/components/common';
 import { ErrorNote } from '@/components/error-note';
@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { FieldLabel, Input, Textarea } from '@/components/ui/input';
 import { answerTicket, createTicket, listTickets, Ticket } from '@/lib/admin-api';
-import { ROLE_LABELS } from '@/lib/api';
+import { Role, ROLE_LABELS } from '@/lib/api';
+import { useApp } from '@/lib/app-context';
 
 /** Admins answer every ticket; everyone else sends and follows their own. */
 export function Tickets({ admin }: { admin: boolean }) {
@@ -29,14 +30,11 @@ export function Tickets({ admin }: { admin: boolean }) {
       />
       {!admin && <NewTicket done={reload} />}
       <Loading error={error} data={data} />
-      {data?.length === 0 && (
+      {/* A customer has the form just above, so only admins need the empty state. */}
+      {admin && data?.length === 0 && (
         <EmptyState
           title="Chưa có yêu cầu hỗ trợ nào"
-          description={
-            admin
-              ? 'Hiện chưa có câu hỏi mới từ khách hàng hoặc nhân sự.'
-              : 'Nếu cần tư vấn thêm về size, chất vải hoặc tiến độ đơn, hãy gửi câu hỏi ở trên.'
-          }
+          description="Hiện chưa có câu hỏi mới từ khách hàng hoặc nhân sự."
         />
       )}
       {!!data?.length && (
@@ -90,10 +88,35 @@ export function Tickets({ admin }: { admin: boolean }) {
   );
 }
 
+/** Examples that fit who is asking: customers ask about shirts, staff about their work. */
+const EXAMPLES: Partial<Record<Role, { subject: string; body: string }>> = {
+  DESIGNER: {
+    subject: 'Ví dụ: Khách không trả lời tin nhắn trong task',
+    body: 'Ghi task nào (tên áo, tên khách) và việc cần quản lí xử lí…',
+  },
+  PRODUCTION: {
+    subject: 'Ví dụ: Thiếu địa chỉ giao hàng của đơn FAX-…',
+    body: 'Nhập mã đơn và việc xưởng cần quản lí xử lí…',
+  },
+};
+const CUSTOMER_EXAMPLE = {
+  subject: 'Ví dụ: Tư vấn chọn size cho lớp 40 người',
+  body: 'Nhập chi tiết câu hỏi hoặc mã đơn cần hỗ trợ…',
+};
+
 function NewTicket({ done }: { done: () => void }) {
+  const { user } = useApp();
+  const example = (user && EXAMPLES[user.role]) ?? CUSTOMER_EXAMPLE;
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
   const { busy, error, run } = useAction();
+
+  // Other pages open this form with a question filled in (`supportUrl`).
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    setSubject(current => current || (query.get('tieu-de') ?? '').slice(0, 150));
+    setBody(current => current || (query.get('noi-dung') ?? '').slice(0, 5000));
+  }, []);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -117,7 +140,7 @@ function NewTicket({ done }: { done: () => void }) {
           maxLength={150}
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
-          placeholder="Ví dụ: Tư vấn chọn size cho lớp 40 người"
+          placeholder={example.subject}
         />
       </FieldLabel>
       <FieldLabel className="font-medium">
@@ -129,7 +152,7 @@ function NewTicket({ done }: { done: () => void }) {
           maxLength={5000}
           value={body}
           onChange={(e) => setBody(e.target.value)}
-          placeholder="Nhập chi tiết câu hỏi hoặc mã đơn cần hỗ trợ…"
+          placeholder={example.body}
         />
       </FieldLabel>
       {error && <ErrorNote>{error}</ErrorNote>}

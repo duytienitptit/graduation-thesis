@@ -4,6 +4,7 @@ import pg from 'pg';
 export const PASSWORD = 'mat-khau-e2e-123';
 export const CUSTOMER = { email: 'khach@e2e.test', name: 'Khách E2E' };
 export const DESIGNER = { email: 'designer@e2e.test', name: 'Designer E2E' };
+export const ADMIN = { email: 'quanli@e2e.test', name: 'Quản Lí E2E' };
 
 /** The API's format: "salt:hash" in hex, scrypt with a 64-byte key. */
 function passwordHash(password: string) {
@@ -39,6 +40,9 @@ export const removeTestData = () =>
       `delete from "ProductView" where "sessionId" in ${sessions}`,
       `delete from "DesignVersion" where "sessionId" in ${sessions}`,
       `delete from "DesignSession" where id in ${sessions}`,
+      // Templates a test manager added hang off its uploaded picture.
+      `delete from "DesignTemplate" where "imageFileId" in (select id from "FileObject" where "ownerId" in ${owned})`,
+      `delete from "AuditLog" where "actorId" in ${owned}`,
       `delete from "FileObject" where "ownerId" in ${owned}`,
       `delete from "DesignerProfile" where id in ${designers}`,
       `delete from "User" where email like '%@e2e.test'`,
@@ -52,6 +56,7 @@ export const createTestUsers = () =>
     const insertUser = `insert into "User" (id, email, name, role, "passwordHash") values ($1, $2, $3, $4, $5)`;
     const hash = passwordHash(PASSWORD);
     await client.query(insertUser, [randomUUID(), CUSTOMER.email, CUSTOMER.name, 'CUSTOMER', hash]);
+    await client.query(insertUser, [randomUUID(), ADMIN.email, ADMIN.name, 'ADMIN', hash]);
 
     const designerId = randomUUID();
     await client.query(insertUser, [designerId, DESIGNER.email, DESIGNER.name, 'DESIGNER', hash]);

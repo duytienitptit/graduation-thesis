@@ -41,8 +41,11 @@ export abstract class FilesPort {
   abstract getDownloadLink(user: AuthUser, fileId: string): Promise<DownloadLink>;
   /** A link for a file the caller has already decided this person may see. */
   abstract getLink(fileId: string): Promise<DownloadLink>;
-  /** Stores an image the backend made, such as an AI result. */
-  abstract saveImage(ownerId: string, image: StoredImage): Promise<string>;
+  /**
+   * Stores an image the backend made, such as an AI result (`AI_IMAGE`, the default) or a
+   * template picture a manager sent, converted by the API (`REFERENCE`).
+   */
+  abstract saveImage(ownerId: string, image: StoredImage, purpose?: FilePurpose): Promise<string>;
   /** Reads a file for the backend. Callers check permission first. */
   abstract readImage(fileId: string): Promise<StoredImage>;
   /** True when every file is fully uploaded, belongs to this user and has one of these types. */

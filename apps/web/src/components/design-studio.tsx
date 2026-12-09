@@ -23,6 +23,7 @@ import {
   Workspace,
 } from '@/lib/api';
 import { cn } from '@/lib/utils';
+import { closeUpLabel } from '@/lib/views';
 
 const MAX_REQUEST_LENGTH = 1000;
 
@@ -66,6 +67,8 @@ function EndedTask({ task }: { task: DesignTask }) {
 
 interface StudioProps {
   sessionId: string;
+  /** A printed shirt: the edit hint talks about the print, not a logo or collar. */
+  printed: boolean;
   hasLogo: boolean;
   logoPosition?: string;
   /** Told about every workspace the studio loads, so the page knows which steps are open. */
@@ -74,7 +77,7 @@ interface StudioProps {
   onContinue?: () => void;
 }
 
-export function DesignStudio({ sessionId, hasLogo, logoPosition, onWorkspace, onContinue }: StudioProps) {
+export function DesignStudio({ sessionId, printed, hasLogo, logoPosition, onWorkspace, onContinue }: StudioProps) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
@@ -249,7 +252,7 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition, onWorkspace, on
               >
                 Vẽ lại chữ
               </Button>
-              <span className="ml-2 tabular-nums">1 lượt</span>
+              <span className="ml-2 tabular-nums">Dùng 1 lượt</span>
             </AiTextNote>
           )}
 
@@ -333,7 +336,7 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition, onWorkspace, on
                 value={editText}
                 disabled={generating}
                 onChange={(event) => setEditText(event.target.value)}
-                placeholder="Ví dụ: làm logo to hơn, đổi cổ áo sang cổ tròn"
+                placeholder={printed ? 'Ví dụ: làm hình to hơn, đổi chữ sang màu trắng' : 'Ví dụ: làm logo to hơn, đổi cổ áo sang cổ tròn'}
                 className="mt-2.5"
               />
               <div className="mt-3.5 flex flex-wrap gap-2">
@@ -402,8 +405,8 @@ export function DesignStudio({ sessionId, hasLogo, logoPosition, onWorkspace, on
               {confirming ? (
                 <div className="rounded-md bg-surface-subtle p-4">
                   <p className="text-sm leading-relaxed text-foreground">
-                    Sau khi chọn, mẫu này không sửa bằng AI được nữa. Hệ thống sẽ tạo mặt sau và ảnh cận,
-                    dùng 2 lượt.
+                    Sau khi chọn, mẫu này không sửa bằng AI được nữa. Hệ thống sẽ tạo mặt sau và{' '}
+                    {closeUpLabel(hasLogo).toLowerCase()}, dùng 2 lượt.
                   </p>
                   <div className="mt-3.5 flex flex-wrap gap-2">
                     <Button

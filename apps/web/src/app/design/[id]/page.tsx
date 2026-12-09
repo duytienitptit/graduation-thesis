@@ -83,9 +83,10 @@ export default function DesignSessionPage() {
     setWorkspace(await getWorkspace(id));
   }, [id]);
 
+  // A new design or a new step starts at the top of the page.
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [id]);
+  }, [id, asked]);
 
   useEffect(() => {
     if (user) loadSession();
@@ -248,6 +249,7 @@ export default function DesignSessionPage() {
         {current === 0 && (
           <DesignStudio
             sessionId={id}
+            printed={spec.product.shirtType === 'PRINTED'}
             hasLogo={answers.has_logo === 'yes'}
             logoPosition={logoPosition}
             onWorkspace={setWorkspace}

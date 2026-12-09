@@ -3,6 +3,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { config } from 'dotenv';
 import { PrismaClient, Role } from '../src/generated/prisma/client.js';
 import { hashPassword } from '../src/integrations/auth/password.js';
+import { TEMPLATES } from '../src/design/templates.data.js';
 import { PRODUCTS } from './catalog.data.js';
 
 config({ path: resolve(import.meta.dirname, '../../../.env'), quiet: true });
@@ -52,7 +53,15 @@ try {
     // Empty update: prices the admin changed are kept.
     await prisma.product.upsert({ where: { id: product.id }, update: {}, create: product });
   }
-  console.log(`Seeded ${users.length} users and ${PRODUCTS.length} products`);
+  for (const [index, { id, shirtType, name, detail, occasions, style, defaults, promptHint }] of TEMPLATES.entries()) {
+    // Empty update: templates a manager edited or hid are kept.
+    await prisma.designTemplate.upsert({
+      where: { id },
+      update: {},
+      create: { id, shirtType, name, detail, occasions, style, defaults, promptHint, sortOrder: index * 10 },
+    });
+  }
+  console.log(`Seeded ${users.length} users, ${PRODUCTS.length} products and ${TEMPLATES.length} templates`);
 } finally {
   await prisma.$disconnect();
 }

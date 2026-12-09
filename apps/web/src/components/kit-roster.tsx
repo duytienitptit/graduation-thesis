@@ -49,3 +49,24 @@ export function MemberList({ members }: { members: Member[] }) {
     </div>
   );
 }
+
+/** The order list as CSV, with a BOM so Excel reads Vietnamese names. */
+export function rosterCsv(members: Member[]) {
+  const lines = members.some((m) => m.lines);
+  const cell = (value: string) => (/[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
+  const rows = [
+    ['STT', 'Tên in', 'Số áo', 'Size', ...(lines ? ['Dòng tên'] : [])],
+    ...members.map((m, i) => [String(i + 1), m.name, m.number, m.size, ...(lines ? [m.lines] : [])]),
+  ];
+  return '\uFEFF' + rows.map((row) => row.map(cell).join(',')).join('\r\n');
+}
+
+/** Saves the order list as a CSV file for the workshop. */
+export function downloadRosterCsv(members: Member[], fileName: string) {
+  const url = URL.createObjectURL(new Blob([rosterCsv(members)], { type: 'text/csv;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  URL.revokeObjectURL(url);
+}

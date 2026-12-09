@@ -21,7 +21,8 @@ import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AnswerError, Answers, cleanAnswers, missingRequired, uploadedFileIds } from './answers.js';
 import { QUESTION_SETS } from './question-sets.js';
-import { findTemplate } from './templates.js';
+import { NO_TEMPLATE } from './templates.js';
+import { TemplatesService } from './templates.service.js';
 import { cleanRoster, sizeSummary, type Member } from './roster.js';
 
 export type { ChosenSpecs };
@@ -49,6 +50,7 @@ export class DesignSessionService {
     private readonly prisma: PrismaService,
     private readonly catalog: CatalogPort,
     private readonly files: FilesPort,
+    private readonly templates: TemplatesService,
   ) {}
 
   /** With a template, its answers fill the draft, so the customer only changes what they want. */
@@ -124,12 +126,13 @@ export class DesignSessionService {
   private async createDraft(customer: AuthUser, snapshot: SpecSnapshot, templateId?: string) {
     let answers: Answers = {};
     if (templateId) {
-      const template = findTemplate(templateId);
-      if (!template) throw new BadRequestException({ code: 'unknown-template' });
+      const template = await this.templates.find(templateId);
+      // A hidden template has left the gallery, so no new draft starts from it.
+      if (!template?.active) throw new BadRequestException({ code: 'unknown-template' });
       if (template.shirtType !== snapshot.product.shirtType) {
         throw new BadRequestException({ code: 'template-mismatch' });
       }
-      answers = { template: template.id, ...template.defaults };
+      answers = { template: template.id, ...(template.defaults as Answers) };
     }
     return this.prisma.designSession.create({
       data: {
@@ -140,11 +143,30 @@ export class DesignSessionService {
     });
   }
 
-  listOwn(customer: AuthUser) {
-    return this.prisma.designSession.findMany({
-      where: { customerId: customer.id },
+  /**
+   * The customer's sessions, newest first, each with a picture (the front view, else the newest
+   * image, else none) and `changedAt`, the later of the session's own change and its newest image.
+   */
+  async listOwn(customer: AuthUser) {
+    const sessions = await this.prisma.designSession.findMany({
+      where: { customerId: customer.id, hiddenAt: null },
       orderBy: { createdAt: 'desc' },
+      include: {
+        versions: { orderBy: { createdAt: 'desc' }, take: 1, select: { fileId: true, createdAt: true } },
+        views: { where: { type: 'FRONT', versionId: { not: null } }, take: 1, select: { version: { select: { fileId: true } } } },
+      },
     });
+    return Promise.all(
+      sessions.map(async ({ versions, views, ...session }) => {
+        const newest = versions[0];
+        const fileId = views[0]?.version?.fileId ?? newest?.fileId;
+        return {
+          ...session,
+          imageUrl: fileId ? (await this.files.getLink(fileId)).url : null,
+          changedAt: newest && newest.createdAt > session.updatedAt ? newest.createdAt : session.updatedAt,
+        };
+      }),
+    );
   }
 
   async get(user: AuthUser, id: string) {
@@ -153,7 +175,27 @@ export class DesignSessionService {
     if (session.customerId !== user.id && user.role !== Role.ADMIN) {
       throw new ForbiddenException();
     }
+    if (session.hiddenAt && user.role !== Role.ADMIN) throw new NotFoundException();
     return session;
+  }
+
+  /**
+   * "Xóa bản nháp": hides a draft from its customer. Only a draft that is not locked (so it has no
+   * order) and has no task waiting or in progress can go. The row stays for AI use and history.
+   */
+  async hide(customer: AuthUser, id: string) {
+    await this.getOwn(customer, id);
+    const { count } = await this.prisma.designSession.updateMany({
+      where: {
+        id,
+        hiddenAt: null,
+        status: { notIn: ['LOCKED', 'DESIGNER'] },
+        locked: { is: null },
+        tasks: { none: { status: { in: ['WAITING', 'ASSIGNED'] } } },
+      },
+      data: { hiddenAt: new Date() },
+    });
+    if (!count) throw new ConflictException({ code: 'not-removable', message: 'This draft cannot be removed' });
   }
 
   /** Replaces the saved draft. It may be partial; submit checks that it is complete. */
@@ -163,6 +205,7 @@ export class DesignSessionService {
 
     const { answers, errors } = cleanAnswers(set, raw);
     if (errors.length) throw invalidAnswers(errors);
+    await this.checkTemplate(session, answers);
 
     const fileIds = uploadedFileIds(set, answers);
     if (fileIds.length && !(await this.files.ownsReadyFiles(customer, fileIds))) {
@@ -171,6 +214,21 @@ export class DesignSessionService {
 
     await this.updateWhileAnswering(id, { answers });
     return this.getOwn(customer, id);
+  }
+
+  /**
+   * A new template must be shown in the gallery and fit the shirt. The draft's own template
+   * stays valid after a manager hides it, so the customer can still save other answers.
+   */
+  private async checkTemplate(session: { specSnapshot: unknown; answers: unknown }, answers: Answers) {
+    const id = answers.template;
+    if (typeof id !== 'string' || id === NO_TEMPLATE) return;
+    const template = await this.templates.find(id);
+    const kept = (session.answers as Answers).template === id;
+    const shirtType = (session.specSnapshot as SpecSnapshot).product.shirtType;
+    if (!template || (!template.active && !kept) || template.shirtType !== shirtType) {
+      throw invalidAnswers([{ questionId: 'template', code: 'invalid' }]);
+    }
   }
 
   async submitAnswers(customer: AuthUser, id: string) {
@@ -188,6 +246,7 @@ export class DesignSessionService {
     const session = await this.prisma.designSession.findUnique({ where: { id } });
     if (!session) throw new NotFoundException();
     if (session.customerId !== customer.id) throw new ForbiddenException();
+    if (session.hiddenAt) throw new NotFoundException();
     return session;
   }
 

@@ -2,7 +2,10 @@ import { ShirtType } from '../integrations/catalog/catalog.port.js';
 import { Answers } from './answers.js';
 import { SpecSnapshot } from './design-session.service.js';
 import { ACCENT_COLOURS } from './question-sets.js';
-import { findTemplate, NO_TEMPLATE, TEMPLATE_REFERENCE } from './templates.js';
+import { DesignTemplate, TEMPLATE_REFERENCE } from './templates.js';
+
+/** What a prompt needs from the template the customer started from. */
+export type TemplateBrief = Pick<DesignTemplate, 'id' | 'shirtType' | 'style' | 'promptHint'>;
 
 // Prompts are English because image models follow it best. What the customer
 // typed stays as typed: "quotes" for words to print, [brackets] for descriptions.
@@ -264,8 +267,7 @@ function accentColours(a: Answers) {
 }
 
 /** The template the customer started from, if any. */
-function templateLines(a: Answers, withImage: boolean) {
-  const template = text(a, 'template') === NO_TEMPLATE ? undefined : findTemplate(text(a, 'template'));
+function templateLines(template: TemplateBrief | null | undefined, withImage: boolean) {
   if (!template) return [];
   return [
     withImage
@@ -281,9 +283,8 @@ function templateLines(a: Answers, withImage: boolean) {
   ];
 }
 
-function commonLines(a: Answers) {
+function commonLines(a: Answers, template?: TemplateBrief | null) {
   const occasion = OCCASIONS[text(a, 'occasion') ?? ''];
-  const template = findTemplate(text(a, 'template'));
   const style = STYLES[text(a, 'style') ?? template?.style ?? ''];
   const accents = accentColours(a);
   // Sessions from before 2026-11-30 typed their colours.
@@ -303,18 +304,21 @@ function commonLines(a: Answers) {
 }
 
 /**
- * The prompt for the first image, which is always the front of the shirt. With
- * `templateImage`, the template's picture is sent first as the design to start from.
+ * The prompt for the first image, which is always the front of the shirt. `template` is the one
+ * the customer started from, if any; with `templateImage`, its picture is sent first as the
+ * design to start from.
  */
 export function buildFirstImagePrompt(
   specs: SpecSnapshot,
   answers: Answers,
-  options: { templateImage?: boolean } = {},
+  options: { template?: TemplateBrief | null; templateImage?: boolean } = {},
 ): BuiltPrompt {
+  const template = options.template;
+  const withImage = !!template && !!options.templateImage;
   const { shirtType } = specs.product;
   const garment = specs.colourFromDesign ? SHIRTS[shirtType] : `${specs.colour.id} ${SHIRTS[shirtType]}`;
   const material = MATERIALS[specs.material.id] ?? specs.material.name;
-  const hasReferenceShirt = options.templateImage || (shirtType !== 'PRINTED' && files(answers, 'reference_upload').length > 0);
+  const hasReferenceShirt = withImage || (shirtType !== 'PRINTED' && files(answers, 'reference_upload').length > 0);
   const palette = hasReferenceShirt
     ? 'Keep the shirt colours from the reference, applying any colour changes requested by the customer.'
     : 'Use the colours requested by the customer. Choose a suitable palette if no colours are specified.';
@@ -328,10 +332,10 @@ export function buildFirstImagePrompt(
   const lines = [
     `Product photo of a single ${garment} made of ${material}, seen from the front.`,
     'Show only the shirt, flat and centred on a plain light grey background, with no person and no mannequin.',
-    ...templateLines(answers, !!options.templateImage),
+    ...templateLines(template, withImage),
     specs.colourFromDesign && palette,
     ...specific,
-    ...commonLines(answers),
+    ...commonLines(answers, template),
     text(answers, 'back_font') && text(answers, 'text_content') && `Chest lettering style: ${described(text(answers, 'back_font')!)}.`,
     shirtType !== 'PRINTED' && !frontTexts(answers).length && 'Keep the centre chest free of lettering.',
     ...printedTextBlock([...frontTexts(answers), ...crestTexts(answers)]),
@@ -344,16 +348,11 @@ export function buildFirstImagePrompt(
   return {
     prompt: lines.join('\n'),
     referenceFileIds: [
-      ...(options.templateImage ? templateReference(answers) : []),
+      ...(withImage && template ? [`${TEMPLATE_REFERENCE}${template.id}`] : []),
       ...files(answers, 'reference_upload'),
       ...files(answers, 'logo_upload'),
     ],
   };
-}
-
-function templateReference(a: Answers) {
-  const id = text(a, 'template');
-  return id && findTemplate(id) ? [`${TEMPLATE_REFERENCE}${id}`] : [];
 }
 
 /** The prompt for an edit. The attached image is the version being changed. */

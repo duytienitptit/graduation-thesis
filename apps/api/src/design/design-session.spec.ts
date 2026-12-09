@@ -43,6 +43,8 @@ describe('design sessions', () => {
   const bearer = (token: string) => ['Authorization', `Bearer ${token}`] as const;
   const login = async (email: string) => (await loginAs(app, email)).token;
 
+  const files: string[] = [];
+
   async function createSession(body: object = SPECS) {
     const res = await request(server())
       .post('/design/sessions')
@@ -51,6 +53,19 @@ describe('design sessions', () => {
       .expect(201);
     created.push(res.body.id);
     return res.body;
+  }
+
+  /** An AI image in the session, as after a generation. */
+  async function addImage(sessionId: string) {
+    const prisma = app.get(PrismaService);
+    const { customerId } = await prisma.designSession.findUniqueOrThrow({ where: { id: sessionId } });
+    const storageKey = `test/${crypto.randomUUID()}.png`;
+    const file = await prisma.fileObject.create({
+      data: { ownerId: customerId, storageKey, mimeType: 'image/png', size: 100, purpose: 'AI_IMAGE', status: 'READY' },
+    });
+    files.push(file.id);
+    const version = await prisma.designVersion.create({ data: { sessionId, fileId: file.id, source: 'AI' } });
+    return { ...version, storageKey };
   }
 
   beforeAll(async () => {
@@ -69,8 +84,12 @@ describe('design sessions', () => {
   });
 
   afterAll(async () => {
-    await app.get(PrismaService).productView.deleteMany({ where: { sessionId: { in: created } } });
-    await app.get(PrismaService).designSession.deleteMany({ where: { id: { in: created } } });
+    const prisma = app.get(PrismaService);
+    await prisma.task.deleteMany({ where: { sessionId: { in: created } } });
+    await prisma.productView.deleteMany({ where: { sessionId: { in: created } } });
+    await prisma.designVersion.deleteMany({ where: { sessionId: { in: created } } });
+    await prisma.fileObject.deleteMany({ where: { id: { in: files } } });
+    await prisma.designSession.deleteMany({ where: { id: { in: created } } });
     await app.close();
   });
 
@@ -170,6 +189,79 @@ describe('design sessions', () => {
       .expect(200);
     const listed: string[] = res.body.map((session: { id: string }) => session.id);
     expect(listed.indexOf(second.id)).toBeLessThan(listed.indexOf(first.id));
+    // A session without images has no picture yet.
+    expect(res.body.find((s: { id: string }) => s.id === first.id)).toMatchObject({ imageUrl: null });
+  });
+
+  it('lists each session with its front view as the picture, else its newest image', async () => {
+    const prisma = app.get(PrismaService);
+    const session = await createSession();
+    const image = () => addImage(session.id);
+    const listed = async () =>
+      (await request(server()).get('/design/sessions').set(...bearer(customer)).expect(200)).body.find(
+        (s: { id: string }) => s.id === session.id,
+      ) as { imageUrl: string | null; changedAt: string };
+
+    const front = await image();
+    const newest = await image();
+    let row = await listed();
+    expect(row.imageUrl).toContain(newest.storageKey);
+    expect(new Date(row.changedAt).getTime()).toBeGreaterThanOrEqual(newest.createdAt.getTime());
+
+    await prisma.productView.create({ data: { sessionId: session.id, type: 'FRONT', versionId: front.id, status: 'APPROVED' } });
+    row = await listed();
+    expect(row.imageUrl).toContain(front.storageKey);
+  });
+
+  describe('removing a draft', () => {
+    const hide = (id: string, token = customer) =>
+      request(server()).delete(`/design/sessions/${id}`).set(...bearer(token));
+
+    it('hides it from its customer, while managers can still read it', async () => {
+      const session = await createSession();
+      await hide(session.id).expect(204);
+
+      const list = await request(server()).get('/design/sessions').set(...bearer(customer)).expect(200);
+      expect(list.body.map((s: { id: string }) => s.id)).not.toContain(session.id);
+      await request(server()).get(`/design/sessions/${session.id}`).set(...bearer(customer)).expect(404);
+      await request(server()).get(`/design/sessions/${session.id}/workspace`).set(...bearer(customer)).expect(404);
+      await request(server()).get(`/design/sessions/${session.id}`).set(...bearer(manager)).expect(200);
+      await hide(session.id).expect(404);
+    });
+
+    it('is only for the customer who owns the draft', async () => {
+      const session = await createSession();
+      await hide(session.id, designer).expect(403);
+      await hide(session.id, manager).expect(403);
+    });
+
+    it('refuses a locked draft and one with the designer', async () => {
+      const prisma = app.get(PrismaService);
+      for (const status of ['LOCKED', 'DESIGNER'] as const) {
+        const session = await createSession();
+        await prisma.designSession.update({ where: { id: session.id }, data: { status } });
+        const res = await hide(session.id).expect(409);
+        expect(res.body.code).toBe('not-removable');
+      }
+    });
+
+    it('refuses a draft while a task for one view waits, and allows it once the task ends', async () => {
+      const prisma = app.get(PrismaService);
+      const session = await createSession();
+      await prisma.designSession.update({ where: { id: session.id }, data: { status: 'VIEWS' } });
+      const version = await addImage(session.id);
+      const task = await prisma.task.create({
+        data: {
+          sessionId: session.id,
+          customerId: (await prisma.designSession.findUniqueOrThrow({ where: { id: session.id } })).customerId,
+          requirement: 'Làm lại mặt sau',
+          referenceVersionId: version.id,
+        },
+      });
+      await hide(session.id).expect(409);
+      await prisma.task.update({ where: { id: task.id }, data: { status: 'CANCELLED', cancelledAt: new Date() } });
+      await hide(session.id).expect(204);
+    });
   });
 
   it('lets the owner and managers read a session, but no one else', async () => {

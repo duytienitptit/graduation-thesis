@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { FilesModule } from '../integrations/files/files.module.js';
 import { RealtimeModule } from '../realtime/realtime.module.js';
+import { TemplatesModule } from '../design/templates.module.js';
 import { FakeImageProvider } from './fake-image.provider.js';
 import { IMAGE_QUEUE, ImageJobsService } from './image-jobs.service.js';
 import { ImageProvider } from './image-provider.js';
@@ -37,6 +38,7 @@ export function createImageProvider(config: ConfigService): ImageProvider {
     BullModule.registerQueue({ name: IMAGE_QUEUE }),
     FilesModule,
     RealtimeModule,
+    TemplatesModule,
   ],
   providers: [
     { provide: ImageProvider, inject: [ConfigService], useFactory: createImageProvider },

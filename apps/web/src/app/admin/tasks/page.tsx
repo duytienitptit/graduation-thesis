@@ -27,7 +27,7 @@ function Tasks() {
     <div className="mx-auto max-w-6xl">
       <PageTitle
         title="Task designer"
-        text="Trả task về hàng chờ khi designer im lặng; hủy task khi khách đổi ý. Cả hai cần ghi lý do."
+        text="Trả task về hàng chờ khi designer im lặng, hủy khi khách đổi ý."
       />
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <select
@@ -56,7 +56,7 @@ function Tasks() {
               setPage(1);
             }}
           />
-          Chỉ task cần chú ý (không ai nhận sau 2 giờ làm việc, hoặc designer im lặng 24 giờ)
+          <span title="Không ai nhận sau 2 giờ làm việc, hoặc designer im lặng 24 giờ">Chỉ task cần chú ý</span>
         </label>
       </div>
       <Loading error={error} data={data} />
@@ -80,7 +80,7 @@ function Tasks() {
                   <td className="max-w-sm">
                     <strong>
                       {t.productName}
-                      {t.targetView && `, chỉ ${({ BACK: "mặt sau", CLOSE_UP: "cận cảnh", EXTRA: "góc thêm" } as Record<string, string>)[t.targetView] ?? t.targetView}`}
+                      {t.targetView && `, chỉ ${({ BACK: "mặt sau", CLOSE_UP: "góc cận", EXTRA: "góc thêm" } as Record<string, string>)[t.targetView] ?? t.targetView}`}
                     </strong>
                     <small className="block">{t.requirement}</small>
                   </td>

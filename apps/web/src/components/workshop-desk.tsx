@@ -1,8 +1,10 @@
 'use client';
 
+import { ColourName } from '@/components/colour-name';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowRight, CheckCircle2, PackageOpen, Search } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Download, PackageOpen, Search } from 'lucide-react';
+import { downloadRosterCsv, MemberList } from '@/components/kit-roster';
 import { Badge, PageTitle, NumberedPager, time } from '@/components/admin-ui';
 import { ErrorNote } from '@/components/error-note';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -70,7 +72,6 @@ export function WorkshopOrderList({ basePath }: { basePath: string }) {
           {data && <span className="tabular-nums">{key ? data.counts[key] ?? 0 : all}</span>}
         </Button>)}
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">Mỗi trang tối đa 20 đơn. Tìm kiếm và bộ lọc áp dụng trên toàn bộ đơn của xưởng.</p>
     </div>
 
     <div className="mb-5 flex flex-wrap items-end gap-3">
@@ -111,7 +112,8 @@ export function WorkshopOrderList({ basePath }: { basePath: string }) {
         {rows.map(o => <li key={o.id} className="grid items-center gap-4 p-5 lg:grid-cols-[minmax(0,1fr)_5rem_14rem_auto]">
           <div className="min-w-0">
             <Link href={`${basePath}/${o.id}`} className="font-medium break-words underline-offset-4 hover:underline">{orderCode(o)}</Link>
-            <p className="mt-2 text-xs text-muted-foreground tabular-nums">Cập nhật {time(o.updatedAt)}</p>
+            <p className="mt-1 text-sm break-words">{o.snapshot.product.name}{o.contactName ? ` · Người nhận: ${o.contactName}` : ''}</p>
+            <p className="mt-1 text-xs text-muted-foreground tabular-nums">Cập nhật {time(o.updatedAt)}</p>
           </div>
           <p className="text-sm"><span className="font-medium tabular-nums">{o.snapshot.quantity}</span> áo</p>
           <div><WorkshopBadge status={o.status} /></div>
@@ -143,9 +145,18 @@ export function WorkshopSpecifications({ order }: { order: DeskOrderDetail }) {
     <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-5 sm:grid-cols-4">
       <div><dt className="text-sm text-muted-foreground">Số lượng</dt><dd className="mt-1 text-xl font-medium tabular-nums">{s.quantity} áo</dd></div>
       <div><dt className="text-sm text-muted-foreground">Kích cỡ</dt><dd className="mt-1 text-xl font-medium">{s.size}</dd></div>
-      <div><dt className="text-sm text-muted-foreground">Màu áo</dt><dd className="mt-2 flex items-center gap-2 text-sm"><span aria-hidden className="size-3.5 shrink-0 rounded-full border border-border-strong" style={{ background: s.colour.hex }} />{s.colour.name}</dd></div>
+      <div><dt className="text-sm text-muted-foreground">Màu áo</dt><dd className="mt-2 text-sm"><ColourName spec={s} /></dd></div>
       <div><dt className="text-sm text-muted-foreground">Chất liệu</dt><dd className="mt-2 text-sm break-words">{s.material.name}</dd></div>
     </dl>
+    {!!s.members?.length && <div className="mt-6 border-t border-border pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-sm font-medium">Danh sách in ({s.members.length} áo)</h3>
+        {s.members.some(m => m.name || m.number) && <Button variant="outline" size="sm" onClick={() => downloadRosterCsv(s.members!, `${orderCode(order)}-danh-sach.csv`)}>
+          <Download aria-hidden /> Tải danh sách (CSV)
+        </Button>}
+      </div>
+      <MemberList members={s.members} />
+    </div>}
     <div className="mt-6 border-t border-border pt-4">
       <h3 className="text-sm font-medium">Ghi chú bàn giao</h3>
       <p className="mt-2 whitespace-pre-line break-words text-sm text-muted-foreground">{order.handoffNote || 'Không có ghi chú thêm. Sản xuất theo thông số và mẫu đã chốt.'}</p>

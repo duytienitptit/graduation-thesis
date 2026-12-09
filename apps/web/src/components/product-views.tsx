@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from 'react';
 import { AiTextNote } from '@/components/ai-text-note';
+import { closeUpLabel, viewLabel } from '@/lib/views';
 import { ErrorNote } from '@/components/error-note';
 import { TaskChatPanel } from '@/components/task-chat';
 import { TaskWaiting } from '@/components/task-waiting';
@@ -27,18 +28,6 @@ interface Props {
   logoPosition?: string;
 }
 
-function viewLabel(view: ProductView, hasLogo: boolean) {
-  switch (view.type) {
-    case 'FRONT':
-      return 'Mặt trước';
-    case 'BACK':
-      return 'Mặt sau';
-    case 'CLOSE_UP':
-      return hasLogo ? 'Cận logo' : 'Cận hình in';
-    case 'EXTRA':
-      return view.description ?? 'Góc thêm';
-  }
-}
 
 export function ProductViews({
   sessionId,
@@ -132,9 +121,12 @@ export function ProductViews({
 
       {hasLogo && logoPosition && (
         <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-          Vị trí logo bạn đã chọn: {logoPosition.toLowerCase()}. Ảnh có thể đặt logo khác đi, còn áo
-          thật sẽ in theo vị trí bạn đã chọn.
+          Áo thật sẽ in logo ở {logoPosition.toLowerCase()}, dù ảnh có thể đặt khác.
         </p>
+      )}
+      {/* One note for the whole grid, not one under every view with text. */}
+      {!locked && views.some((view) => view.status === 'READY' && view.source === 'AI' && hasText(view)) && (
+        <AiTextNote className="mt-2" />
       )}
 
       {error && <ErrorNote className="mt-4">{error}</ErrorNote>}
@@ -181,9 +173,6 @@ export function ProductViews({
                 {view.status === 'APPROVED' && <Badge tone="success">Đã duyệt</Badge>}
               </div>
 
-              {!locked && view.status === 'READY' && view.source === 'AI' && hasText(view) && (
-                <AiTextNote className="mt-1.5" />
-              )}
               {failed && !designerOpen && (
                 <p role="alert" className="mt-1.5 text-xs font-medium text-destructive">
                   Không tạo được ảnh. Lượt này không bị tính.
@@ -370,7 +359,7 @@ export function ProductViews({
             )}
             {!allApproved && (
               <p className="mt-2 text-xs text-muted-foreground">
-                Hãy duyệt đủ mặt trước, mặt sau và ảnh cận để sang bước số lượng và size.
+                Hãy duyệt đủ mặt trước, mặt sau và {closeUpLabel(hasLogo).toLowerCase()} để sang bước số lượng và size.
               </p>
             )}
           </div>

@@ -10,16 +10,7 @@ const WAIT_NOTES: Record<NonNullable<DesignTask['waitReason']>, string> = {
   'no-free-designer': 'Hiện chưa có designer rảnh. Yêu cầu sẽ được gửi ngay khi có người rảnh.',
 };
 
-const when = (iso: string) =>
-  new Intl.DateTimeFormat('vi-VN', {
-    timeZone: 'Asia/Ho_Chi_Minh',
-    hour: '2-digit',
-    minute: '2-digit',
-    day: '2-digit',
-    month: '2-digit',
-  }).format(new Date(iso));
-
-/** A task nobody has taken yet: why it waits, and the cancel button after 48 hours. */
+/** A task nobody has taken yet: why it waits, and the cancel button until a designer takes it. */
 export function TaskWaiting({
   task,
   title = 'Đang tìm designer…',
@@ -32,7 +23,6 @@ export function TaskWaiting({
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const canCancel = Date.now() >= new Date(task.cancellableAt).getTime();
 
   async function cancel() {
     setBusy(true);
@@ -83,11 +73,7 @@ export function TaskWaiting({
       {error && <ErrorNote className="mt-4">{error}</ErrorNote>}
 
       <div className="mt-5">
-        {!canCancel ? (
-          <p className="text-xs leading-relaxed text-muted-foreground tabular-nums">
-            Nếu đến {when(task.cancellableAt)} vẫn chưa ai nhận, bạn có thể hủy yêu cầu.
-          </p>
-        ) : confirming ? (
+        {confirming ? (
           <div className="rounded-md border border-border bg-surface-subtle p-3.5">
             <p className="text-sm text-foreground">
               Hủy yêu cầu này? Bạn có thể quay lại sửa bằng AI hoặc nhờ designer lần nữa.
@@ -102,9 +88,12 @@ export function TaskWaiting({
             </div>
           </div>
         ) : (
-          <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
-            Hủy yêu cầu
-          </Button>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
+              Hủy yêu cầu
+            </Button>
+            <p className="text-xs text-muted-foreground">Hủy được cho đến khi designer nhận.</p>
+          </div>
         )}
       </div>
     </div>

@@ -592,35 +592,113 @@ The owner reviewed the whole UI on 2026-12-09 (`docs/13-ui-ux-review.md`). Choic
 
 7. Templates move into the database (owner's choice A of 2026-12-09), so managers add, edit and hide them from a new `/admin/templates` page. The 149 templates in `templates.data.ts` are seeded once, and the seed never overwrites a template that exists. Their images stay in `apps/api/assets/templates/`; images a manager uploads go to MinIO as WebP.
 
-Open: whether the gallery gets a search by name and a filter by occasion (step 17.17).
+8. The gallery gets a search by name and a filter by occasion (step 17.17): the owner asked on 2026-12-09 to finish the phase, and `docs/13` asks for a search on `/gallery`.
 
 Every step keeps the Vietnamese labels and `data-testid`s that `e2e/` reads, or updates the tests with them, and ends with the API tests and Playwright passing.
 
 Steps, wave 1 (order flow and quick cleanup):
 
-- ⬜ 17.1 Deposit page: the contact fallback (hotline, Zalo link, "Gửi câu hỏi" to `/support` with the design code), one shared contact constant also used by the footer, and the three repeated "đặt cọc 30%" texts cut to one (`dat-coc/page.tsx`, `order-panel.tsx` titled "Thông tin nhận hàng", `deposit-panel.tsx`).
-- ⬜ 17.2 Step 2 price line by state: "Nhập số lượng để xem giá tạm tính", "Chọn đủ size các dòng để tính tổng tiền", "Đang tính giá…", then the price. The shorter intro.
-- ⬜ 17.3 Cancel a waiting designer request at any time (API rule and response, `task-waiting.tsx`, tests, `docs/01`).
-- ⬜ 17.4 Studio details: scroll to top when `?buoc` changes, the toast clear of the studio's bottom bar, the edit placeholder by shirt type, "Tốn 1 lượt", one name for the third view on every screen.
-- ⬜ 17.5 Remove extra blocks and text: the `/support` empty state for customers, the 36px top bar (kept on `/` only, or gone), a one-row footer, the numbered circles, repeated "Logo" and grey process box in `/studio`, the two studio intro lines, "Áo của tôi" on `/orders`, one `AiTextNote` per view grid.
+- ✅ 17.1 Deposit page: contact fallback and one deposit text.
+  - `lib/contact.ts` holds the hotline (also Zalo) and `supportUrl(subject, body)`. `components/shop-contact.tsx` (`data-testid="shop-contact"`) shows "Gọi cửa hàng", "Nhắn Zalo" and "Gửi câu hỏi".
+  - `deposit-panel.tsx` shows it whenever the customer cannot pay alone: no price, payment unavailable, over the payment limit, or bank transfer without automatic confirmation. The pay button is hidden while payment is unavailable. "Gửi câu hỏi" opens `/support?tieu-de=…&noi-dung=…` with the design id; `tickets.tsx` fills the new question from those.
+  - The order form is titled "Thông tin nhận hàng" without its long intro; the deposit intro is one line, hidden while payment is unavailable. The footer shows the hotline.
+  - Web only, no API change. Playwright: 7 pass.
+- ✅ 17.2 Step 2 price line by state.
+  - `components/studio/order-list-step.tsx`: the `order-list-quote` line says "Nhập số lượng để xem giá tạm tính" with no shirts, "Chọn size để xem giá tạm tính" (one team shirt) or "Chọn đủ size các dòng để tính tổng tiền" while a size is missing, and "Đang tính giá…" until the API answers. A price already shown stays, dimmed, while a newer list is priced. "Cửa hàng sẽ báo giá khi gọi cho bạn" is left only for a list the API could not price.
+  - The team intro is now "Nhập số áo cần đặt, hoặc dán danh sách từ Excel." followed by whether names are printed. "Tiếp tục: Duyệt và chốt" stays enabled.
+  - Web only. Playwright: 7 pass.
+- ✅ 17.3 Cancel a waiting designer request at any time.
+  - API (`tasks.service.ts`): `POST /tasks/:id/cancel` cancels any `WAITING` task of the customer's; otherwise `not-waiting` (409). `CANCEL_AFTER_MS`, the `too-early` code and the task's `cancellableAt` are gone.
+  - Web (`task-waiting.tsx`): "Hủy yêu cầu" shows at once, with "Hủy được cho đến khi designer nhận."; the confirmation is unchanged.
+  - Docs 01, 03 and 04 say the customer may cancel until a designer takes the task.
+  - Tests: the cancel tests now cancel a minute after sending, and a requeued task can be cancelled at once. The Playwright close test checks the cancel button on the waiting card. API tests: 584 pass. Playwright: 7 pass.
+- ✅ 17.4 Studio details.
+  - `/design/[id]` scrolls to the top when `?buoc` changes, not only when the design changes.
+  - `lib/use-bottom-bar.ts` keeps the height of the studio's fixed bottom bar in `--bottom-bar`; the toast in `app-shell.tsx` sits that much higher, so it no longer covers "Lưu nháp" and "Tạo mẫu đầu tiên".
+  - The edit box's placeholder on a printed shirt is "Ví dụ: làm hình to hơn, đổi chữ sang màu trắng". "Vẽ lại chữ" says "Dùng 1 lượt", the wording already used elsewhere.
+  - `lib/views.ts` (`viewLabel`, `closeUpLabel`, `hasLogo`) names the third view "Cận logo" or "Cận hình in" on every screen: steps 1 and 3, the deposit page, the customer's order and the admin and workshop order pages (`OrderDetail.design.answers`, which the API already sent, is now typed). The admin task list, which has no answers, says "góc cận".
+  - Web only. Playwright: 7 pass.
+- ✅ 17.5 Remove extra blocks and text.
+  - `app-shell.tsx`: the 36px top bar shows on `/` only; on phones it says only "Duyệt 3 góc · Cọc 30%". The four-column footer is one row: name and shirt lines, "Thiết kế với AI", "Thư viện mẫu", "Hỗ trợ", the hotline, ©.
+  - `/studio` (`design-setup.tsx`): no numbered or ticked circles on the cards, no "Chọn từng mục bên dưới…" and "Chọn một mẫu có sẵn…" lines, no second "Logo" label, no grey box about the 3 views. The logo hint is shorter and stays under the field.
+  - `product-views.tsx`: one `AiTextNote` above the grid when any view with text waits for approval, instead of one per view; the logo line is "Áo thật sẽ in logo ở …, dù ảnh có thể đặt khác."
+  - `/orders` has no "Áo của tôi" button; `/support` shows its empty state to admins only.
+  - Web only. Playwright: 7 pass.
 
 Wave 2 (mobile, designer, the customer's designs):
 
-- ⬜ 17.6 Team table on phones: a two-line card per person under `sm`, placeholders for name and number, a sticky header on desktop, and a warning when pasted rows have more than 3 columns.
-- ⬜ 17.7 Designer pages: the customer's brief before the chat in the DOM on `/designer/tasks/[id]`, the old classes moved to `DESIGN.md` tokens on it and on `/designer`, a fallback for broken reference images, the shorter "Mặt sau" note.
-- ⬜ 17.8 `/designs`: the list API returns a picture (front view or latest image) and the last change time; the page shows it, drops "Size  · SL 0" and the catalog colour of team kits, and filters by "Đang làm" and "Đã chốt".
-- ⬜ 17.9 Remove a draft. The owner picks at this step between hiding it (a new column) and deleting it; only an unlocked draft with no order and no open task can go.
-- ⬜ 17.10 Login and sign-up: the modal title follows the mode, a show/hide password button on every password field, and "Quên mật khẩu? Gọi 0976 897 134".
+- ✅ 17.6 Team table on phones.
+  - `components/studio/order-list-step.tsx`: the team table is one CSS grid with ARIA table roles (`table`, `row`, `columnheader`, `cell`), so the same inputs serve both sizes. From `sm` up it is a row per person with the header sticky under the site header (`top-15`); below `sm` each person is a two-line card (number, name, delete; then shirt number, size and long-name choice across the card) and the header is hidden. `tableLayout` sets the columns and areas as CSS variables. No more `min-w-[34rem]` and side scrolling.
+  - Name and number fields have placeholders ("Tên in sau lưng" or "Tên thành viên", "Số áo"); the empty choices read "Chọn size" and "Tên dài: chọn".
+  - `parseRoster(text, sizes, columns)` now returns `{ rows, extra }`: a leading row number (STT) is dropped, and rows still longer than the expected columns are counted. The paste dialog shows "Đọc được N người." and, for extra columns, a warning that they would join the name.
+  - Web only. Playwright: 7 pass.
+- ✅ 17.7 Designer pages.
+  - `/designer/tasks/[id]`: the customer's brief ("Khách cần", the reference image, uploads, answers) comes before the chat and the final form in the DOM, so a phone shows it first; wide screens keep it on the left. The title, back link and callouts follow `DESIGN.md` (status tints instead of `border-l-4`). `RefImage` shows "Không tải được ảnh. Tải lại trang để thử lại." when a storage link fails, and the reference image opens full size.
+  - `/designer`, `task-finish.tsx` and `designer-notices.tsx`: no more `overprint`, `font-extrabold`, `text-cobalt`, `border-mist` or raw textareas; section titles, rows and the waiting card use the current tokens, and "Nhận task" goes full width on phones. The "Mặt sau" hint reads "Cần mô tả hoặc ảnh mặt sau để AI tạo góc này."
+  - Web only. Playwright: 7 pass.
+- ✅ 17.8 `/designs`.
+  - API: `DesignSessionService.listOwn` adds `imageUrl` (the front view's image, else the newest image, else `null`) and `changedAt` (the later of `updatedAt` and the newest image). Test "lists each session with its front view as the picture, else its newest image" in `design-session.spec.ts`. `docs/03` updated.
+  - Web `app/designs/page.tsx`: each row shows the real picture (the coloured shirt drawing when there is none or the link fails), "Sửa lần cuối …", and only the details already chosen: no catalog colour for team kits, no "Size" without a size, the count as "N áo" (team kits count the list). Rows are sorted by the last change, and tabs filter "Tất cả", "Đang làm" and "Đã chốt" with counts. On phones the status badge moves under the text.
+  - API tests: 585 pass. Playwright: 7 pass.
+- ✅ 17.9 Remove a draft. The owner chose hiding over deleting, because the daily AI credits and the AI statistics count `AiJob` rows, which belong to the session.
+  - Migration `20261209120000_hide_design_session` adds `DesignSession.hiddenAt`.
+  - `DELETE /design/sessions/:id` (customer, own draft, 204) sets it in one conditional update: not `LOCKED` or `DESIGNER`, no locked product (so no order), and no task `WAITING` or `ASSIGNED` (a view task keeps the session in `VIEWS`). Otherwise 409 `not-removable`.
+  - A hidden draft leaves `GET /design/sessions`, and `get`, `getOwn` and `TasksService.create` answer 404 to the customer. Managers can still read it, and its AI jobs, images and closed tasks stay.
+  - Web `/designs`: a "Xóa bản nháp" icon button beside each removable row (outside the row link), a confirm dialog that says AI use is not refunded, then "Đã xóa bản nháp."; locked rows and rows with the designer have no button.
+  - Tests: 4 new in `design-session.spec.ts`; API 589 pass, Playwright 7 pass. `docs/03` updated.
+- ✅ 17.10 Login and sign-up.
+  - `components/ui/password-input.tsx` (new): `PasswordInput`, a field with a "Hiện mật khẩu" toggle (`aria-pressed`, eye icon). The toggle sits outside the label, so the field's name stays "Mật khẩu". Used in `auth-form.tsx` and for the first password on `/admin/users`.
+  - `AuthForm` takes `onModeChange`; the login dialog title and the `/login` heading read "Đăng nhập FaxTech" or "Tạo tài khoản FaxTech".
+  - In login mode the password hint reads "Quên mật khẩu? Gọi 0976 897 134 để được đặt lại." with a `tel:` link; there is still no reset flow.
+  - e2e: `getByLabel('Mật khẩu', { exact: true })` in `helpers.ts` and `template-flow.spec.ts`, since the toggle's label also contains "mật khẩu". Web only. Playwright: 7 pass.
 
 Wave 3 (home, gallery, operations):
 
-- ⬜ 17.11 Home and gallery: a line on the free real designer and the lowest price, without the 3 text buttons; the gallery hint works on touch screens.
-- ⬜ 17.12 Workshop: a download route for each view image with `Content-Disposition`, "Tải ảnh" on each view, the name and number list as a CSV file, and the product line and recipient on each `/workshop` row.
-- ⬜ 17.13 Admin and support: KPI cards that are not links look different, tables usable on phones, `<optgroup>` in the order status filter, the discount code form tidied, no colour settings for team kits (the API keeps at least one colour, which team drafts use for pricing), shorter page texts, no manual refresh or search buttons, staff examples on `/support`.
+- ✅ 17.11 Home and gallery.
+  - `app/page.tsx`: the 3 text buttons between the hero and the sample shelves are gone. Under the hero button: "Muốn người thật vẽ? Designer của cửa hàng nhận thiết kế cùng bạn, miễn phí." and `StartingPrice` (`components/starting-price.tsx`, new), "Áo từ 95.000 ₫", the cheapest single shirt from `GET /catalog/products` (base price plus the cheapest colour, material and size, before quantity discounts); it renders nothing until the prices arrive.
+  - Gallery: on touch screens (`@media (hover: none)`) team kit cards show the whole kit instead of the zoomed shirt, and the "Di chuột vào ảnh…" hint is hidden; mouse screens keep the zoom and the hint.
+  - Web only. Playwright: 7 pass.
+- ✅ 17.12 Workshop.
+  - API: `GET /orders/:id/views/:fileId/file` (admin, production) in `OrdersController`, with `OrdersService.viewFile`: checks the caller may see the order and that the file is one of its approved views, reads it with `FilesPort.readImage` (no port change), and sends it as an attachment named like `FAX-20261128-0001-mat-sau.png`. `OrderModule` imports `FilesModule`. Test in `orders.spec.ts`. `docs/03` updated.
+  - Web `order-desk.tsx`: a "Tải ảnh" link under each approved view, for the workshop and admins.
+  - Web `workshop-desk.tsx`: "Thông số sản xuất" now shows the team list (`MemberList`), which the workshop page did not show before, and "Tải danh sách (CSV)" when it has names or numbers. `rosterCsv` in `kit-roster.tsx` writes STT, Tên in, Số áo, Size and Dòng tên with a BOM for Excel.
+  - Web `/workshop` rows show the product line and "Người nhận: …".
+  - Not covered: dev data has no order with a team list, so the CSV button was checked only through `rosterCsv` on sample rows. The team kit colour on workshop pages was fixed in 17.13.
+  - API tests: 590 pass. Playwright: 7 pass.
+- ✅ 17.13 Admin and support.
+  - Team kit colour: `orderSnapshot` keeps `colourFromDesign`, and `colourFromDesign()` in `lib/api.ts` also reads older orders whose colour is named "Theo thiết kế". `components/colour-name.tsx` (new) shows "Theo thiết kế" without a swatch on `/orders`, `/orders/[id]`, the admin order list and detail, `/admin/workshop` and the workshop specs. Orders from before team kits dropped the colour step keep their catalog colour. Test in `orders.spec.ts`.
+  - `/admin/products`: team kits hide the colour list ("Áo đội lấy màu theo thiết kế của khách…") and their row leaves out the colour count; the API still needs at least one colour, which prices team drafts.
+  - `/admin`: linked KPI cards keep the border and get an arrow; figures without a page sit on a flat tint. The page text reads "Thẻ có mũi tên mở trang xử lí."
+  - Phones: `.table-stack` in `globals.css` turns a table into one card per row, each cell labelled from `data-label`; used on `/admin/orders` and `/admin/products`.
+  - `/admin/orders`: the status filter groups "Khâu xác nhận đơn" and "Khâu sản xuất tại xưởng" with `<optgroup>`.
+  - `/admin/discount-codes`: no "Làm mới danh sách"; "Sinh mã ngẫu nhiên" sits beside the code field; one short rule under the submit button instead of the long paragraph; notices go to the toast and form errors stay in the form.
+  - `/admin/workshop`: no "Làm mới" or "Tìm kiếm" button; the search runs 300 ms after typing stops. Shorter texts on `/admin/workshop`, `/workshop`, `/admin/designers`, `/admin/tasks` (checkbox "Chỉ task cần chú ý", with the rule in its title) and `/admin/deposits`.
+  - `/support`: designers and the workshop get examples for their own work instead of the customer's size question.
+  - Not done: `/admin/workshop` is still its own page (decision 5); other admin tables (users, tasks, designers, logs, deposits) still scroll sideways on phones.
+  - API tests: 591 pass. Playwright: 7 pass.
 
 Wave 4 (templates in the database):
 
-- ⬜ 17.14 Template table and seed. A Prisma model with the fields of `DesignTemplate` (id, shirt type, name, occasions, style, default answers, prompt hint) plus an image source (bundled file or MinIO key), active, sort order and times. The seed adds the 149 templates; the gallery, `findTemplate`, `templatesFor` and session creation read the database. The exact fields go to the owner before the migration. API tests and Playwright unchanged in behaviour.
-- ⬜ 17.15 Admin template API, `ADMIN` only: list with hidden ones, add with an image (WebP, size limit; the owner picks at this step between converting in the API and in the browser), edit, hide and show. Images are served through the existing `GET /design/templates/:id/image`. Tests for each route and for a hidden template leaving the gallery while drafts made from it keep working.
-- ⬜ 17.16 `/admin/templates` page and sidebar item: a grid by shirt type with search, and a form for name, shirt type, occasions, style, image and "Mô tả cho AI", with the other default answers taken from the shirt type's usual values. A Playwright test adds a template and sees it in `/gallery`.
-- ⬜ 17.17 Open: gallery search by name and filter by occasion.
+- ✅ 17.14 Template table and seed. Owner's choices of 2026-12-09: the fields below as proposed, and editing a template changes the next image of drafts made from it (no copy per draft; images already made keep the prompt saved on their AI job).
+  - `DesignTemplate` (migration `20261209130000_design_template`): `id` (the seeded key, or a uuid for new ones), `shirtType`, `name`, `occasions` (text array), `style`, `defaults` (JSON), `promptHint`, `imageFileId` (optional `FileObject`; empty means `assets/templates/<id>.webp`), `active`, `sortOrder`, times; index on shirt type, active and order. Templates are never deleted.
+  - `pnpm db:seed` adds the 149 templates from `templates.data.ts` (now only seed data, type `TemplateSeed`) with `sortOrder` 0, 10, 20…, and never overwrites one that exists. All 149 have an image.
+  - `TemplatesService` in its own `TemplatesModule` (used by the design pages, the image worker and the task brief): `gallery`, `find` (hidden ones too), `hasImage`, `readImage`. `findTemplate`, `templatesFor` and `hasTemplateImage` are gone; `buildFirstImagePrompt` takes the template in its options, and `answerList` takes the template's name.
+  - The `template` question lost its `allowed` list (API and web types). `cleanAnswers` checks only the form of the id; `saveAnswers` checks it against the table: it must exist and fit the shirt type, and be shown unless the draft already had it. New drafts refuse hidden templates (`unknown-template`). The image route serves hidden templates too, and only ids found in the table, so no path can be guessed.
+  - Tests: `templates.spec.ts` reads the gallery from the table and adds a hidden template case (gallery and new draft refuse it, the draft made from it still saves, submits and makes an image with its prompt) and a case for another shirt type or unknown id in the answers. API tests: 593 pass (a first full run had 17 failures in `image-flow.spec.ts` that did not come back alone or in a second full run). Playwright: 7 pass. (The customer pages still read the web's fixed list until 17.16.)
+- ✅ 17.15 Admin template API. Owner's choice of 2026-12-09: the API converts pictures to WebP (with `sharp`, a new API dependency), not the browser.
+  - `TemplatesAdminController` (`/admin/templates`, `ADMIN` only) in `TemplatesModule`: `GET` (hidden ones too, with the prompt wording), `POST` (multipart: fields and `image`), `PATCH /:id` (JSON; `active` hides and shows), `PUT /:id/image`. No delete. Formats in `docs/03`.
+  - `template-image.ts`: PNG, JPEG or WebP up to 10 MB (multer limit, else 413), turned upright, at most 1024 px a side like the seeded pictures, WebP quality 82; anything else is 400 `invalid-image`. Stored through `FilesPort.saveImage`, which gained an optional purpose (`REFERENCE` here) and the `.webp` extension. A replaced picture's file stays.
+  - `template-defaults.ts`: the usual answers of a new template when the manager sends none: the printed shirt's most common seeded values with no text, and for team kits `custom-description` with "Giữ họa tiết và phối màu như ảnh mẫu." plus a v-neck collar or short sleeves. Sent `defaults` must pass that shirt type's questions and hold no uploads (`invalid-defaults`).
+  - The shirt type never changes after creation, since drafts are made for one shirt type. A new template goes last in its shirt type unless `sortOrder` is sent.
+  - An uploaded picture's address carries `?v=<file>`, so the hour of cache does not hide a new picture. The audit log records `TEMPLATE_CREATED` and `TEMPLATE_UPDATED` (only what changed); `/admin/logs` names them "Tạo mẫu áo" and "Sửa mẫu áo".
+  - Tests: `templates-admin.spec.ts` (8): managers only; a 2000 × 1500 PNG is stored as a 1024 × 768 WebP and listed last in the gallery; own answers, and answers of another shirt type refused; missing, fake and too large pictures and bad fields refused; the list shows hidden ones; edits, never the shirt type; a new picture under a new address; a hidden template leaves the gallery and new drafts while a draft made from it makes its image from the uploaded picture, and showing it again brings it back. API tests: 601 pass. Playwright: 7 pass.
+- ✅ 17.16 `/admin/templates` page and sidebar item, and the customer pages read templates from the API. Owner's choice of 2026-12-09: a `detail` column for the card's second line, filled with the lines the web showed before and editable in the form.
+  - `DesignTemplate.detail` (migration `20261209140000_design_template_detail`, text, default empty): the migration fills the 149 seeded ids, and `templates.data.ts` carries the same lines for a new database. The gallery card and the admin API return it; the form sends it (optional, at most 80).
+  - `/admin/templates` ("Mẫu áo" in the manager sidebar, after "Sản phẩm & giá"): buttons by shirt type with counts, a search by name that ignores Vietnamese marks, a shown/hidden filter, and a grid per shirt type with the picture on stone, the card line, style and occasions, "Sửa" and "Ẩn"/"Hiện". A hidden card is dimmed with "Đã ẩn". The form: picture (PNG, JPEG or WebP up to 10 MB, checked in the browser too), name, card line ("Dòng phụ trên thẻ"), shirt type (only when adding), style, occasions (at least one) and "Mô tả cho AI"; the other answers are the shirt type's usual ones. Errors from the API show in the form.
+  - `/gallery`, the home page and `/studio?mau=` read `GET /design/templates` on the server on every visit (`lib/templates-server.ts`), so a new or hidden template shows at once. `studio-catalog.ts` keeps only the shirt types; the web no longer bundles the template pictures, which now come from the API. The gallery says when the API cannot be reached; the home page then shows its sections without samples. A `mau` that is hidden or unknown opens the studio without a template.
+  - Playwright `admin-templates.spec.ts`: a manager adds a template with a picture and card line, a visitor sees it in `/gallery` with its picture and a link to the studio, the manager hides it, and it leaves the gallery. `e2e/test-data.ts` adds an e2e manager and removes its templates and audit rows. API tests: 601 pass. Playwright: 8 pass. Checked in the browser on desktop and at 375 px.
+- ✅ 17.17 Gallery search and occasion filter, in the browser over the templates the page already has (no new API route).
+  - Under the shirt-type buttons: a search field and smaller occasion buttons ("Mọi dịp" and the six occasions, one at a time). The search looks in the name and the card line, ignores Vietnamese marks and case, and needs every word somewhere, in any order ("meo den ramen" finds "Mèo đen ăn mì Ramen"). The shirt-type buttons count what matches, and a shirt type with no match leaves the page. With nothing left: "Không có mẫu nào khớp." with "Xóa bộ lọc" and "Thiết kế không cần mẫu".
+  - The filters live in the address (`?loai=&tim=&dip=`, written with `history.replaceState` and read with `useSearchParams`), so a link can carry them and "Back" from the studio keeps them. Unknown values are ignored.
+  - `lib/template-labels.ts` holds the occasion and style words, `fold` and `matchesWords`, shared with `/admin/templates`, whose search now matches word by word too and also looks in the card line.
+  - Playwright `gallery-filters.spec.ts`: a search without marks, an occasion with no match and "Xóa bộ lọc", and the filters kept after going to the studio and back. API tests: 601 pass. Playwright: 9 pass. `pnpm --filter web build` passes. Checked in the browser on desktop and at 375 px.

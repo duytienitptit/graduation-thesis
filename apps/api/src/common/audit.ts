@@ -8,7 +8,9 @@ export type AuditAction =
   | 'TICKET_ANSWERED'
   | 'DESIGNER_STATE'
   | 'TASK_REQUEUED'
-  | 'TASK_CANCELLED';
+  | 'TASK_CANCELLED'
+  | 'TEMPLATE_CREATED'
+  | 'TEMPLATE_UPDATED';
 
 /** Records an admin's change in the same transaction as the change, so neither exists alone. */
 export function audit(

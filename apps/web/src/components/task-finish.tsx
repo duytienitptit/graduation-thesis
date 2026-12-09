@@ -3,6 +3,7 @@
 import { FormEvent, useRef, useState } from 'react';
 import { ErrorNote } from '@/components/error-note';
 import { Button } from '@/components/ui/button';
+import { Textarea } from '@/components/ui/input';
 import { ApiError, closeTask, finishTask, sendFinal, TaskDetail, uploadChatImage } from '@/lib/api';
 
 const FAILURES: Record<string, string> = {
@@ -124,11 +125,11 @@ export function TaskFinish({ task, reload }: { task: TaskDetail; reload: () => P
   }
 
   return (
-    <section aria-label="Hoàn thành task" className="mt-8 border-t border-mist pt-6">
-      <h2 className="font-semibold">{viewTask ? `Ảnh ${task.targetView!.label}` : 'Bản cuối'}</h2>
+    <section aria-label="Hoàn thành task" className="mt-8 border-t border-border pt-6">
+      <h2 className="text-base font-medium text-foreground">{viewTask ? `Ảnh ${task.targetView!.label}` : 'Bản cuối'}</h2>
 
       {!agreed && (
-        <p className="mt-2 text-muted-foreground" data-testid="final-hint">
+        <p className="mt-2 text-sm text-muted-foreground" data-testid="final-hint">
           Bản cuối gửi được sau khi khách đồng ý một mẫu.
         </p>
       )}
@@ -138,7 +139,7 @@ export function TaskFinish({ task, reload }: { task: TaskDetail; reload: () => P
       {agreed && (
         <form key={formKey} onSubmit={submit} className="mt-3 max-w-lg">
           {hasFinal && (
-            <p className="mb-3 text-sm text-cobalt">
+            <p role="status" className="mb-3 text-sm font-medium text-foreground">
               Đã gửi bản cuối. Gửi lại nếu cần thay, bản mới nhất có hiệu lực.
             </p>
           )}
@@ -150,19 +151,19 @@ export function TaskFinish({ task, reload }: { task: TaskDetail; reload: () => P
           />
           {!viewTask && (
             <>
-              <label htmlFor="back-description" className="mt-4 block font-medium">
+              <label htmlFor="back-description" className="mt-4 block text-sm font-medium">
                 Mô tả mặt sau
               </label>
               <p className="text-sm text-muted-foreground">
-                Bắt buộc có mô tả hoặc ảnh mặt sau, vì AI cần biết mặt sau để tạo góc này.
+                Cần mô tả hoặc ảnh mặt sau để AI tạo góc này.
               </p>
-              <textarea
+              <Textarea
                 id="back-description"
                 rows={3}
                 maxLength={2000}
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
-                className="mt-2 block w-full border border-mist bg-white px-3 py-2 outline-none focus-visible:border-cobalt focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="mt-2"
               />
               <ImagePick
                 label="Ảnh mặt sau"
@@ -217,21 +218,21 @@ export function TaskFinish({ task, reload }: { task: TaskDetail; reload: () => P
         )}
       </div>
 
-      <details className="mt-10 border-t border-mist pt-4" data-testid="close-task">
-        <summary className="cursor-pointer font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <details className="mt-10 border-t border-border pt-4" data-testid="close-task">
+        <summary className="cursor-pointer text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           Khách không phản hồi? Đóng task
         </summary>
-        <label htmlFor="close-reason" className="mt-3 block font-medium">
+        <label htmlFor="close-reason" className="mt-3 block text-sm font-medium">
           Lý do đóng
         </label>
         <p className="text-sm text-muted-foreground">Khách và quản lí sẽ thấy lý do này.</p>
-        <textarea
+        <Textarea
           id="close-reason"
           rows={2}
           maxLength={1000}
           value={closeReason}
           onChange={(event) => setCloseReason(event.target.value)}
-          className="mt-2 block w-full max-w-lg border border-mist bg-white px-3 py-2 outline-none focus-visible:border-cobalt focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="mt-2 max-w-lg"
         />
         {closing ? (
           <div className="mt-3 flex flex-wrap gap-2">

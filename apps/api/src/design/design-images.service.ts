@@ -12,7 +12,7 @@ import { TasksService } from '../task/tasks.service.js';
 import { Answers } from './answers.js';
 import { DesignSessionService, SpecSnapshot } from './design-session.service.js';
 import { buildEditPrompt, buildFirstImagePrompt, buildRedrawTextPrompt, printedTexts } from './prompt-builder.js';
-import { hasTemplateImage } from './templates.js';
+import { TemplatesService } from './templates.service.js';
 
 /** Shown in the version list under an image made by "Vẽ lại chữ". */
 export const REDRAW_TEXT_REQUEST = 'Vẽ lại chữ';
@@ -25,6 +25,7 @@ export class DesignImagesService {
     private readonly jobs: ImageJobsService,
     private readonly files: FilesPort,
     private readonly tasks: TasksService,
+    private readonly templates: TemplatesService,
   ) {}
 
   /** Starting over is allowed only until a first image exists; after that it is an edit. */
@@ -36,9 +37,10 @@ export class DesignImagesService {
     if (versions) throw new ConflictException('This session already has an image');
 
     const answers = session.answers as unknown as Answers;
-    const template = typeof answers.template === 'string' ? answers.template : '';
+    const template = await this.templates.find(typeof answers.template === 'string' ? answers.template : null);
     const built = buildFirstImagePrompt(session.specSnapshot as unknown as SpecSnapshot, answers, {
-      templateImage: hasTemplateImage(template),
+      template,
+      templateImage: !!template && this.templates.hasImage(template),
     });
     return this.jobs.enqueue({
       sessionId,

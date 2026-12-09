@@ -132,7 +132,7 @@ Giải thích:
 stateDiagram-v2
     [*] --> WAITING: Khách tạo task
     WAITING --> ASSIGNED: Designer bấm "Nhận task"
-    WAITING --> CANCELLED: Khách hủy (sau 48 giờ chưa ai nhận)
+    WAITING --> CANCELLED: Khách hủy (khi chưa ai nhận)
     ASSIGNED --> DONE: Designer bấm "Hoàn thành"
     ASSIGNED --> CLOSED: Designer đóng task, ghi lý do
     DONE --> [*]
@@ -146,7 +146,7 @@ stateDiagram-v2
 | `ASSIGNED` | Designer đã nhận, đang làm |
 | `DONE` | Designer hoàn thành, ảnh đã chuyển sang bước duyệt góc |
 | `CLOSED` | Designer đóng sớm, thường vì khách không phản hồi; khách thấy lý do |
-| `CANCELLED` | Khách hủy vì quá 48 giờ chưa ai nhận |
+| `CANCELLED` | Khách hủy khi chưa designer nào nhận |
 
 Designer chỉ làm **một task một lúc**. Khi task kết thúc bằng `DONE` hoặc `CLOSED`, designer về Rảnh ngay trong cùng thao tác, nên không bao giờ bị kẹt ở Bận. Designer vừa rảnh sẽ nhận luôn các task đang chờ.
 
@@ -176,7 +176,6 @@ Một việc kiểm tra chạy **mỗi 10 phút**, nên thông báo có thể tr
 ```mermaid
 flowchart LR
     T0["Task được gửi Telegram lần đầu"] -- "2 giờ làm việc, chưa ai nhận" --> N1["Báo khách một lần<br/>trên trang thiết kế"]
-    T1["Task được tạo"] -- "48 giờ, chưa ai nhận" --> N2["Khách được bấm Hủy"]
     T2["Khách nhắn, designer chưa trả lời"] -- "24 giờ" --> N3["Cảnh báo quản lí"]
     T3["9:00 mỗi sáng"] --> N4["Gửi lại task đang chờ<br/>cho designer rảnh"]
 ```

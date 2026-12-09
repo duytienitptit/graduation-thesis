@@ -18,7 +18,7 @@ import {
   PutObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { Role } from '../../generated/prisma/enums.js';
+import { FilePurpose, Role } from '../../generated/prisma/enums.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuthUser } from '../auth/auth.port.js';
 import {
@@ -38,6 +38,8 @@ const DOWNLOAD_URL_SECONDS = 10 * 60;
 const EXTENSIONS: Record<string, string> = {
   'image/png': 'png',
   'image/jpeg': 'jpg',
+  // Only images the API makes itself, such as template pictures; uploads cannot be WebP.
+  'image/webp': 'webp',
   'application/pdf': 'pdf',
 };
 const SIGNATURES: Record<string, number[]> = {
@@ -145,10 +147,10 @@ export class MinioFilesService extends FilesPort implements OnModuleInit, OnModu
     return { url, expiresIn: DOWNLOAD_URL_SECONDS };
   }
 
-  async saveImage(ownerId: string, image: StoredImage) {
+  async saveImage(ownerId: string, image: StoredImage, purpose: FilePurpose = 'AI_IMAGE') {
     const id = randomUUID();
     const extension = EXTENSIONS[image.mimeType] ?? 'bin';
-    const storageKey = `ai_image/${ownerId}/${id}.${extension}`;
+    const storageKey = `${purpose.toLowerCase()}/${ownerId}/${id}.${extension}`;
 
     await this.s3.send(
       new PutObjectCommand({
@@ -165,7 +167,7 @@ export class MinioFilesService extends FilesPort implements OnModuleInit, OnModu
         storageKey,
         mimeType: image.mimeType,
         size: image.data.length,
-        purpose: 'AI_IMAGE',
+        purpose,
         status: 'READY',
       },
     });

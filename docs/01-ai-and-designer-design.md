@@ -159,16 +159,16 @@ The wording is a draft that the project owner reviewed, removing the "other spor
 - The customer sees "Finding a designer…" and the working hours 9:00–17:00.
 - If a designer is free during hours: send Telegram to **all** free designers.
 - Out of hours: the task can still be created and stays queued, and Telegram is sent at 9:00 the next day.
-- Nobody takes it: the system tells the customer. After **48 hours** untaken, the customer may cancel the task.
+- Nobody takes it: the system tells the customer. The customer may cancel the task at any time until a designer takes it (changed on 2026-12-09; it was after 48 hours untaken).
 
 **[Claude's proposal]**
-- The 48 hours run continuously from task creation, including out of hours. If the customer does not cancel, the task keeps waiting.
+- If the customer does not cancel, the task keeps waiting.
 - Tell the customer at creation if no designer is free or it is out of hours. If Telegram was sent and nobody takes the task within 2 working hours, tell them once more.
 - Each waiting task is sent to every free designer, oldest first. A designer who becomes free receives messages for all waiting tasks. Taking one makes them Busy, so their other buttons report a rejection.
 - Untaken tasks are re-sent at 9:00 each day.
 - The "Take task" button still works after 17:00, because working hours only limit sending.
 - Hours use Vietnam time, every day of the week.
-- Before a designer takes the task, the customer can cancel after 48 hours. Once taken, cancelling is handled by the manager.
+- Before a designer takes the task, the customer can cancel it at any time. Once taken, cancelling is handled by the manager.
 - While waiting for a designer, the customer cannot keep editing with AI in the same session, to avoid two branches running in parallel.
 
 ### 7.2 Taking a task

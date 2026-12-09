@@ -15,6 +15,8 @@ const ACTION_LABELS: Record<string, string> = {
   DESIGNER_STATE: 'Đổi trạng thái designer',
   TASK_REQUEUED: 'Trả task về hàng chờ',
   TASK_CANCELLED: 'Hủy task',
+  TEMPLATE_CREATED: 'Tạo mẫu áo',
+  TEMPLATE_UPDATED: 'Sửa mẫu áo',
 };
 
 const STATE_LABELS: Record<string, string> = { FREE: 'Rảnh', BUSY: 'Bận', PAUSED: 'Tạm dừng' };
@@ -50,6 +52,18 @@ function detail(action: string, raw: unknown): string {
       const price = typeof d.basePrice === 'number' ? `giá gốc ${d.basePrice.toLocaleString('vi-VN')} đ` : '';
       return [text(d.name), price, d.active === false ? 'tạm ẩn' : 'đang bán'].filter(Boolean).join(' · ');
     }
+    case 'TEMPLATE_CREATED':
+      return [text(d.name), d.active === false ? 'đang ẩn' : ''].filter(Boolean).join(' · ');
+    case 'TEMPLATE_UPDATED':
+      // An edit stores only what changed, so each part shows only when it is there.
+      return [
+        text(d.name),
+        d.imageFileId ? 'ảnh mới' : '',
+        d.active === false ? 'đã ẩn' : d.active === true ? 'đang hiện' : '',
+        d.promptHint ? 'sửa mô tả cho AI' : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
     case 'TICKET_ANSWERED':
       return `${d.status === 'RESOLVED' ? 'Đã xử lí' : 'Vẫn mở'}: ${text(d.response)}`;
     default:

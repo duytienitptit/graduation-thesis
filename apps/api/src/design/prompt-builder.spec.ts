@@ -2,6 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import { ShirtType } from '../integrations/catalog/catalog.port.js';
 import { Answers } from './answers.js';
 import { SpecSnapshot } from './design-session.service.js';
+import { TEMPLATES } from './templates.data.js';
 import {
   buildBackPrompt,
   buildCloseUpPrompt,
@@ -13,6 +14,9 @@ import {
   viewTexts,
   printedTexts,
 } from './prompt-builder.js';
+
+/** A seeded template, as the session service reads it from the table. */
+const seeded = (id: string) => TEMPLATES.find((t) => t.id === id)!;
 
 function specs(shirtType: ShirtType, materialId = 'cool-knit'): SpecSnapshot {
   return {
@@ -108,7 +112,10 @@ describe('buildFirstImagePrompt', () => {
 
   it('uses the selected kit preview as the reference for the shirt', () => {
     const template = 'football-01-yellow-blue';
-    const result = buildFirstImagePrompt(specs('FOOTBALL'), { ...FOOTBALL, template }, { templateImage: true });
+    const result = buildFirstImagePrompt(specs('FOOTBALL'), { ...FOOTBALL, template }, {
+      template: seeded(template),
+      templateImage: true,
+    });
     expect(result.referenceFileIds).toEqual([`template:${template}`, 'logo-1']);
     expect(result.prompt).toContain('Use the shirt in the reference only.');
     expect(result.prompt).toContain('"FC Sài Gòn"');
@@ -250,23 +257,24 @@ describe('buildFirstImagePrompt from the gallery', () => {
     has_text: 'no',
     accent_colours: ['red', 'black', 'yellow'],
   };
+  const ramen = seeded('printed-02-neko-ramen');
 
   it('starts from the template image, sent first, and its description', () => {
-    const { prompt, referenceFileIds } = buildFirstImagePrompt(specs('PRINTED'), cat, { templateImage: true });
+    const { prompt, referenceFileIds } = buildFirstImagePrompt(specs('PRINTED'), cat, { template: ramen, templateImage: true });
     expect(prompt).toContain('Start from the design in the first attached image');
     expect(prompt).toContain('wide-eyed black cat slurping ramen noodles');
     expect(referenceFileIds).toEqual(['template:printed-02-neko-ramen']);
   });
 
   it('describes the template in words while it has no image yet', () => {
-    const { prompt, referenceFileIds } = buildFirstImagePrompt(specs('PRINTED'), cat);
+    const { prompt, referenceFileIds } = buildFirstImagePrompt(specs('PRINTED'), cat, { template: ramen });
     expect(prompt).toContain('Start from this design idea');
     expect(prompt).not.toContain('first attached image');
     expect(referenceFileIds).toEqual([]);
   });
 
   it("takes the template's style unless the customer chose one", () => {
-    expect(buildFirstImagePrompt(specs('PRINTED'), cat).prompt).toContain('The overall style is cute.');
+    expect(buildFirstImagePrompt(specs('PRINTED'), cat, { template: ramen }).prompt).toContain('The overall style is cute.');
   });
 
   it('names the accent colours with their exact shade', () => {

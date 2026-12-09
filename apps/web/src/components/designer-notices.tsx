@@ -105,9 +105,9 @@ export function NoticeSettings() {
   }
 
   return (
-    <section className="mt-8 border-t border-mist pt-6">
-      <h2 className="font-semibold">Thông báo</h2>
-      <p className="mt-2 max-w-2xl text-muted-foreground" data-testid="notice-state">
+    <section className="mt-8 border-t border-border pt-6">
+      <h2 className="text-base font-medium text-foreground">Thông báo</h2>
+      <p className="mt-2 max-w-2xl text-sm text-muted-foreground" data-testid="notice-state">
         {permission === 'granted'
           ? 'Đã bật. Khi bạn đang ở tab khác, trình duyệt sẽ báo lúc có task mới hoặc khách nhắn tin. Hãy để một trang designer luôn mở.'
           : permission === 'denied'

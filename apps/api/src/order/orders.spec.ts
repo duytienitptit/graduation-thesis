@@ -10,6 +10,7 @@ import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
 import { recordTestDeposit } from '../testing/paid-deposit.js';
 import { CatalogPort } from '../integrations/catalog/catalog.port.js';
+import { FilesPort } from '../integrations/files/files.port.js';
 import { orderSnapshot } from './order-snapshot.js';
 import { ORDER_EVENT } from './orders.service.js';
 
@@ -174,6 +175,12 @@ describe('orders', () => {
       expect(detail.design.views).toEqual([
         expect.objectContaining({ type: 'FRONT', imageUrl: expect.any(String) }),
       ]);
+    });
+
+    it('keeps that a team kit takes its colours from the design', async () => {
+      const kit = await order(customer, { ...SPECS, colourFromDesign: true });
+      expect(kit.snapshot.colourFromDesign).toBe(true);
+      expect((await order()).snapshot.colourFromDesign).toBeUndefined();
     });
 
     it('takes one order per locked product, only from its owner', async () => {
@@ -467,6 +474,34 @@ describe('orders', () => {
         await act(production, current.id, { action, note: 'Không được xử lí lại', revision: current.revision }).expect(409);
       }
       await get(otherCustomer, `/orders/${current.id}`).expect(404);
+    });
+
+    it('downloads an approved view image named after the order, for production and admins only', async () => {
+      const read = jest
+        .spyOn(app.get(FilesPort), 'readImage')
+        .mockResolvedValue({ mimeType: 'image/png', data: Buffer.from('png-bytes') });
+      try {
+        const handed = await handedOrder();
+        const detail = (await get(production, `/orders/${handed.id}`).expect(200)).body;
+        const fileId: string = detail.design.views[0].fileId;
+        const path = `/orders/${handed.id}/views/${fileId}/file`;
+
+        const res = await get(production, path).expect(200);
+        expect(res.headers['content-type']).toBe('image/png');
+        expect(res.headers['content-disposition']).toBe(`attachment; filename="${detail.code}-mat-truoc.png"`);
+        expect(Buffer.from(res.body).toString()).toBe('png-bytes');
+        await get(admin, path).expect(200);
+        await get(customer, path).expect(403);
+
+        // A file that is not one of this order's approved views.
+        await get(production, `/orders/${handed.id}/views/${crypto.randomUUID()}/file`).expect(404);
+        // An order the workshop has not received yet.
+        const early = await order();
+        const earlyFile = (await get(admin, `/orders/${early.id}`).expect(200)).body.design.views[0].fileId;
+        await get(production, `/orders/${early.id}/views/${earlyFile}/file`).expect(404);
+      } finally {
+        read.mockRestore();
+      }
     });
 
     it('allows only production staff to update the workshop stages', async () => {

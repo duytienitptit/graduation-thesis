@@ -14,6 +14,7 @@ import {
   Palette,
   Printer,
   ScrollText,
+  Shirt,
   ShoppingBag,
   Sparkles,
   Users,
@@ -31,6 +32,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ROLE_LABELS, Role } from '@/lib/api';
 import { AppProvider, homeFor, useApp } from '@/lib/app-context';
+import { SHOP_PHONE_LABEL, SHOP_PHONE_URL } from '@/lib/contact';
 import { cn } from '@/lib/utils';
 
 type NavItem = { href: string; label: string; icon: typeof Sparkles; also?: string[] };
@@ -63,6 +65,7 @@ const NAV: Record<Role | 'GUEST', NavItem[]> = {
     { href: '/admin/designers', label: 'Designer', icon: Palette },
     { href: '/admin/users', label: 'Tài khoản', icon: Users },
     { href: '/admin/products', label: 'Sản phẩm & giá', icon: Package },
+    { href: '/admin/templates', label: 'Mẫu áo', icon: Shirt },
     { href: '/admin/logs', label: 'Nhật kí', icon: ScrollText },
     { href: '/admin/support', label: 'Hỗ trợ', icon: LifeBuoy },
   ],
@@ -116,7 +119,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div
           role="status"
           className={cn(
-            'fixed right-4 bottom-4 z-50 flex max-w-md items-center gap-3 rounded-full border px-4 py-2.5 text-sm font-medium shadow-[var(--shadow-md)]',
+            'fixed right-4 bottom-[calc(1rem+var(--bottom-bar,0px))] z-50 flex max-w-md items-center gap-3 rounded-full border px-4 py-2.5 text-sm font-medium shadow-[var(--shadow-md)]',
             toast.error
               ? 'border-status-danger-border bg-status-danger-bg text-status-danger-fg'
               : 'border-transparent bg-foreground text-background',
@@ -278,9 +281,10 @@ function Frame({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">
-      <div className="bg-surface-subtle">
-        <div className="mx-auto flex min-h-9 max-w-[1440px] items-center justify-between gap-4 px-4 py-1.5 text-xs font-medium text-foreground sm:px-10">
-          <span className="truncate">Áo in hình · Áo đá bóng · Áo bóng chuyền</span>
+      {/* The shop's promises, on the home page only: elsewhere they take room from the work. */}
+      {pathname === '/' && <div className="bg-surface-subtle">
+        <div className="mx-auto flex min-h-9 max-w-[1440px] items-center justify-center gap-4 px-4 py-1.5 text-xs font-medium text-foreground sm:justify-between sm:px-10">
+          <span className="hidden truncate sm:inline">Áo in hình · Áo đá bóng · Áo bóng chuyền</span>
           <div className="hidden shrink-0 items-center gap-3 sm:flex">
             <span>Duyệt đủ 3 góc mới in</span>
             <span aria-hidden="true" className="text-border-strong">
@@ -294,7 +298,7 @@ function Frame({ children }: { children: React.ReactNode }) {
           </div>
           <span className="shrink-0 sm:hidden">Duyệt 3 góc · Cọc 30%</span>
         </div>
-      </div>
+      </div>}
 
       <header className="sticky top-0 z-40 h-15 bg-background/95 backdrop-blur-xs">
         <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-10">
@@ -372,47 +376,20 @@ function Frame({ children }: { children: React.ReactNode }) {
       </main>
 
       <footer className="border-t border-border bg-background">
-        <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-10">
-          <div className="grid grid-cols-1 gap-8 sm:grid-cols-3 lg:grid-cols-4">
-            <div>
-              <p className="text-sm font-medium text-foreground">Ba dòng áo FaxTech</p>
-              <ul className="mt-3 space-y-2.5 text-xs text-muted-foreground">
-                <li>Áo in hình của bạn</li>
-                <li>Áo đá bóng</li>
-                <li>Áo bóng chuyền</li>
-              </ul>
-            </div>
-
-            <div>
-              <p className="text-sm font-medium text-foreground">Khám phá & Thiết kế</p>
-              <ul className="mt-3 space-y-2.5 text-xs text-muted-foreground">
-                <li>
-                  <Link href="/studio" className="hover:text-foreground">
-                    Bắt đầu thiết kế với AI
-                  </Link>
-                </li>
-                <li>
-                  <Link href="/gallery" className="hover:text-foreground">
-                    Thư viện mẫu in hình
-                  </Link>
-                </li>
-                <li>Nhờ designer chỉnh sau khi xem mẫu AI</li>
-              </ul>
-            </div>
-
-            <div>
-              <p className="text-sm font-medium text-foreground">Quy tắc minh bạch</p>
-              <ul className="mt-3 space-y-2.5 text-xs text-muted-foreground">
-                <li>Duyệt đủ 3 góc trước khi khóa mẫu</li>
-                <li>Nhận cọc 30%, tự gửi đơn cho quản lí</li>
-                <li>Quản lí gọi xác nhận trước khi in</li>
-              </ul>
-            </div>
-
-            <div className="sm:col-span-3 lg:col-span-1 lg:text-right">
-              <p className="text-xs text-muted-foreground">Việt Nam · © 2026 FaxTech</p>
-            </div>
-          </div>
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-10">
+          <p>
+            <span className="font-medium text-foreground">FaxTech</span> · Áo in hình, áo đá bóng, áo bóng chuyền
+          </p>
+          <nav aria-label="Liên kết cuối trang" className="flex flex-wrap gap-x-5 gap-y-2">
+            <Link href="/studio" className="hover:text-foreground">Thiết kế với AI</Link>
+            <Link href="/gallery" className="hover:text-foreground">Thư viện mẫu</Link>
+            <Link href="/support" className="hover:text-foreground">Hỗ trợ</Link>
+            <span>
+              Hotline và Zalo{' '}
+              <a href={SHOP_PHONE_URL} className="font-medium text-foreground tabular-nums hover:underline">{SHOP_PHONE_LABEL}</a>
+            </span>
+          </nav>
+          <p>© 2026 FaxTech</p>
         </div>
       </footer>
 
@@ -535,9 +512,11 @@ function MobileNavDrawer({
 function LoginDialog({ close }: { close: () => void }) {
   const { setUser } = useApp();
   const router = useRouter();
+  const [signingUp, setSigningUp] = useState(false);
   return (
-    <Modal title="Đăng nhập FaxTech" close={close}>
+    <Modal title={signingUp ? 'Tạo tài khoản FaxTech' : 'Đăng nhập FaxTech'} close={close}>
       <AuthForm
+        onModeChange={setSigningUp}
         onDone={(user) => {
           setUser(user);
           close();

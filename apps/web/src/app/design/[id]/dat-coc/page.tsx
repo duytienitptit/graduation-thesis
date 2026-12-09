@@ -9,9 +9,9 @@ import { OrderPanel, PriceLine } from '@/components/order-panel';
 import { StepBar } from '@/components/studio/step-bar';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiError, getSession, getWorkspace, type DesignSession, type Workspace } from '@/lib/api';
+import { hasLogo, viewLabel } from '@/lib/views';
 import { useUser } from '@/lib/use-user';
 
-const VIEW_LABELS: Record<string, string> = { FRONT: 'Mặt trước', BACK: 'Mặt sau', CLOSE_UP: 'Ảnh cận' };
 
 /** Step 4: the deposit for a locked design, on its own page. */
 export default function DepositPage() {
@@ -77,7 +77,7 @@ export default function DepositPage() {
       <div className="mt-6 grid gap-6 md:grid-cols-12 md:items-start lg:gap-8">
         {/* OrderPanel spaces itself for a page section; here the grid does it. */}
         <div className="md:col-span-7 [&>section]:mt-0">
-          <OrderPanel key={workspace.lockedProductId} lockedProductId={workspace.lockedProductId} />
+          <OrderPanel key={workspace.lockedProductId} lockedProductId={workspace.lockedProductId} designId={id} />
         </div>
 
         <aside aria-label="Thiết kế đã chốt" className="rounded-md border border-border bg-card p-5 md:sticky md:top-20 md:col-span-5">
@@ -88,10 +88,10 @@ export default function DepositPage() {
                 {/* eslint-disable-next-line @next/next/no-img-element -- expiring storage link */}
                 <img
                   src={view.imageUrl!}
-                  alt={VIEW_LABELS[view.type] ?? view.description ?? 'Góc thêm'}
+                  alt={viewLabel(view, hasLogo(session.answers))}
                   className="aspect-square w-full rounded-sm bg-surface-stone object-contain"
                 />
-                <p className="mt-1 text-xs text-muted-foreground">{VIEW_LABELS[view.type] ?? view.description ?? 'Góc thêm'}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{viewLabel(view, hasLogo(session.answers))}</p>
               </li>
             ))}
           </ul>

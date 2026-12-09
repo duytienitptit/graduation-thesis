@@ -54,11 +54,10 @@ export interface ColoursQuestion extends BaseQuestion {
 /**
  * The design template the customer started from: a template id for this shirt type,
  * or `none` for "Tự thiết kế từ đầu". The gallery sets it; the page shows it at the top.
+ * Templates live in the database, so the session service checks the id, not this question.
  */
 export interface TemplateQuestion extends BaseQuestion {
   type: 'template';
-  /** The template ids of this shirt type, plus `none`. */
-  allowed: string[];
 }
 
 export type Question =

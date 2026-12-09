@@ -14,6 +14,8 @@ export type PriceSource = 'CATALOG' | 'SAVED' | 'NONE' | 'ADMIN';
 export interface OrderSnapshot {
   product: SpecSnapshot['product'];
   colour: SpecSnapshot['colour'];
+  /** A team kit whose colours come from the design; `colour` is then only the pricing row. */
+  colourFromDesign?: boolean;
   material: SpecSnapshot['material'];
   size: string;
   quantity: number;
@@ -28,6 +30,7 @@ export function orderSnapshot(specs: SpecSnapshot, product: Product | null): Ord
   const base = {
     product: specs.product,
     colour: specs.colour,
+    ...(specs.colourFromDesign ? { colourFromDesign: true } : {}),
     material: specs.material,
     size: specs.size,
     quantity: specs.quantity,

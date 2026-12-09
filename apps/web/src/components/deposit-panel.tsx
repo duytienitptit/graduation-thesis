@@ -8,8 +8,9 @@ import { applyDiscount, removeDiscount, beginDeposit, checkDeposit, completeDepo
 import { FieldLabel, Input } from '@/components/ui/input';
 import { COUPON_ERRORS, discountError } from '@/lib/discounts';
 import { useOrderEvents } from '@/lib/use-order-events';
+import { ShopContact } from '@/components/shop-contact';
 
-export function DepositPanel({ lockedProductId, beforePay, onChange }: { lockedProductId: string; beforePay: () => CheckoutDetails | null; onChange: (data: DepositState) => void }) {
+export function DepositPanel({ lockedProductId, designId, beforePay, onChange }: { lockedProductId: string; designId: string; beforePay: () => CheckoutDetails | null; onChange: (data: DepositState) => void }) {
   const [data, setData] = useState<DepositState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -62,12 +63,14 @@ export function DepositPanel({ lockedProductId, beforePay, onChange }: { lockedP
 
   const bank = data?.provider === 'SEPAY';
   const pending = data && ['CREATING', 'PENDING'].includes(data.status);
+  // Any state the customer cannot finish alone ends with the shop's contacts.
+  const stuck = !!data && data.status !== 'PAID' && (data.total == null || !data.available || !data.canPay || (bank && !data.automaticConfirmation));
   return <section aria-label="Đặt cọc 30%" className="border-t border-border pt-6">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h3 className="text-lg font-medium">Đặt cọc 30%{bank ? ' bằng chuyển khoản QR' : ' qua MoMo'}</h3>
       {data?.status === 'PAID' ? <Badge tone="success">Đã nhận cọc</Badge> : <Badge tone="pending">{pending ? 'Chờ nhận cọc' : 'Chưa nhận cọc'}</Badge>}
     </div>
-    <p className="mt-2 text-sm font-normal text-muted-foreground">{data?.automaticConfirmation ? 'Nhận đủ cọc, hệ thống tự gửi đơn cho quản lí xác nhận. Bạn không cần gửi đơn thêm lần nữa.' : 'Quét QR để chuyển khoản cọc. Tạo QR không có nghĩa là cửa hàng đã nhận được tiền.'}</p>
+    {(!data || data.available) && <p className="mt-2 text-sm font-normal text-muted-foreground">{data?.automaticConfirmation ? 'Nhận đủ cọc, đơn tự chuyển cho cửa hàng. Cửa hàng gọi bạn xác nhận trước khi in.' : 'Quét QR để chuyển khoản cọc. Tạo QR không có nghĩa là cửa hàng đã nhận được tiền.'}</p>}
     {!data && !error && <p role="status" className="mt-4 text-sm">Đang tính khoản cọc…</p>}
     {data && <>
       {data.canChangeCoupon && <div className="mt-5" data-testid="coupon-entry">
@@ -82,15 +85,15 @@ export function DepositPanel({ lockedProductId, beforePay, onChange }: { lockedP
         <div className="flex justify-between gap-4"><dt className="text-muted-foreground">{data.coupon?'Tổng sau giảm giá':'Tổng giá trị đơn'}</dt><dd className="tabular-nums">{money(data.total)}</dd></div>
         <div className="flex justify-between gap-4 border-y border-border py-3"><dt className="font-medium">Cọc 30% {data.status === 'PAID' ? 'đã nhận' : 'cần thanh toán'}</dt><dd className="text-lg font-medium tabular-nums">{money(data.deposit!)}</dd></div>
         <div className="flex justify-between gap-4"><dt className="text-muted-foreground">Còn lại sau khi cọc</dt><dd className="tabular-nums">{money(data.remaining!)}</dd></div>
-      </dl> : <p className="mt-4 text-sm">Đơn chưa có giá để tính cọc. Vui lòng liên hệ cửa hàng.</p>}
+      </dl> : <p className="mt-4 text-sm">Đơn chưa có giá để tính cọc.</p>}
       {data.status === 'PAID' ? <>
         <p role="status" className="mt-4 text-sm font-medium">{data.orderId ? 'Đã nhận cọc và chuyển đơn cho quản lí xác nhận.' : 'Đã nhận cọc. Hãy hoàn tất thông tin nhận hàng để hệ thống tạo đơn.'}</p>
         {data.needsDetails && <Button type="button" onClick={pay} disabled={busy} className="mt-4">{busy ? 'Đang lưu…' : 'Hoàn tất thông tin nhận hàng'}</Button>}
       </> : <>
         {data.environment === 'sandbox' && data.available && <p className="mt-4 text-sm text-muted-foreground">Đang ở chế độ thử nghiệm. Không chuyển tiền thật vào yêu cầu thử nghiệm.</p>}
-        {!data.available && <p className="mt-4 text-sm text-muted-foreground">Đặt cọc {bank ? 'qua ngân hàng' : 'MoMo'} hiện chưa khả dụng. Vui lòng liên hệ cửa hàng để được hỗ trợ.</p>}
-        {bank && data.available && !data.automaticConfirmation && <p role="status" className="mt-4 text-sm font-medium">Chưa kết nối xác nhận tiền tự động. Khoản cọc sẽ chưa được hệ thống ghi nhận và đơn chưa tự chuyển cho quản lí. Nếu đã chuyển tiền, hãy liên hệ cửa hàng để đối soát.</p>}
-        {data.total != null && !data.canPay && <p className="mt-4 text-sm">Khoản cọc nằm ngoài hạn mức thanh toán đang hỗ trợ. Vui lòng liên hệ cửa hàng.</p>}
+        {!data.available && <p className="mt-4 text-sm text-muted-foreground">Đặt cọc {bank ? 'qua ngân hàng' : 'MoMo'} hiện chưa dùng được.</p>}
+        {bank && data.available && !data.automaticConfirmation && <p role="status" className="mt-4 text-sm font-medium">Chưa kết nối xác nhận tiền tự động. Khoản cọc sẽ chưa được hệ thống ghi nhận và đơn chưa tự chuyển cho quản lí. Nếu đã chuyển tiền, hãy báo cửa hàng để đối soát.</p>}
+        {data.total != null && !data.canPay && <p className="mt-4 text-sm">Khoản cọc nằm ngoài hạn mức thanh toán trên web.</p>}
         {bank && data.qrUrl && data.bankDetails && <div className="mt-5 grid gap-5 sm:grid-cols-[180px_1fr]">
           <div>{!qrFailed ? <img src={data.qrUrl} alt={`QR chuyển khoản cọc ${money(data.deposit!)} với nội dung ${data.paymentCode}`} width={180} height={180} className="h-auto w-44 max-w-full" onError={() => setQrFailed(true)} referrerPolicy="no-referrer" /> : <p className="text-sm">Chưa tải được QR. Bạn có thể chuyển khoản theo thông tin bên cạnh.</p>}</div>
           <dl className="min-w-0 space-y-2 text-sm">
@@ -103,8 +106,9 @@ export function DepositPanel({ lockedProductId, beforePay, onChange }: { lockedP
         </div>}
         {pending && <p role="status" className="mt-4 text-sm">{data.automaticConfirmation ? 'Đang chờ xác nhận tiền cọc. Bạn có thể đóng trang; hệ thống vẫn tự tạo đơn khi nhận được xác nhận thanh toán.' : 'Chờ đối soát khoản cọc. Bấm kiểm tra chỉ tải lại trạng thái, không xác nhận đã thanh toán.'}</p>}
         {data.status === 'FAILED' && <p className="mt-4 text-sm">Giao dịch chưa thành công hoặc đã hủy. Bạn có thể thử thanh toán lại.</p>}
+        {stuck && <ShopContact className="mt-4" title="Cần cửa hàng hỗ trợ đặt cọc?" subject="Hỗ trợ đặt cọc" body={`Mã thiết kế: ${designId}\nTôi chưa đặt cọc được trên web, nhờ cửa hàng liên hệ giúp.`} />}
         <div className="mt-5 flex flex-wrap gap-2">
-          {(!bank || !pending) && <Button type="button" onClick={pay} disabled={busy || !data.available || !data.canPay}>{busy ? 'Đang xử lí…' : bank ? 'Tạo mã QR đặt cọc' : data.payUrl ? 'Tiếp tục thanh toán MoMo' : 'Đặt cọc qua MoMo'}</Button>}
+          {(!bank || !pending) && data.available && <Button type="button" onClick={pay} disabled={busy || !data.available || !data.canPay}>{busy ? 'Đang xử lí…' : bank ? 'Tạo mã QR đặt cọc' : data.payUrl ? 'Tiếp tục thanh toán MoMo' : 'Đặt cọc qua MoMo'}</Button>}
           {data.paymentId && <Button type="button" variant="outline" disabled={busy} onClick={check}>{busy ? 'Đang kiểm tra…' : 'Kiểm tra trạng thái cọc'}</Button>}
         </div>
       </>}

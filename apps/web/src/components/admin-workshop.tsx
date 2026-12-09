@@ -1,14 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { PageTitle, time } from '@/components/admin-ui';
 import { ErrorNote } from '@/components/error-note';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { WorkshopBadge } from '@/components/workshop-desk';
 import { listWorkshopOrders, WorkshopOverview } from '@/lib/admin-api';
-import { orderCode, OrderStatus, WORKSHOP_STATUSES } from '@/lib/api';
+import { colourFromDesign, orderCode, OrderStatus, WORKSHOP_STATUSES } from '@/lib/api';
 import { useOrderEvents } from '@/lib/use-order-events';
 
 const LABELS: Partial<Record<OrderStatus, string>> = {
@@ -43,11 +42,16 @@ export function AdminWorkshop() {
     return () => { current = false; };
   }, [page, status, search, sort, refresh]);
 
-  function find(event: FormEvent) {
-    event.preventDefault();
-    setPage(1);
-    setSearch(input.trim());
-  }
+  // Search as the admin types, like /workshop, once typing pauses.
+  useEffect(() => {
+    const next = input.trim();
+    if (next === search) return;
+    const timer = setTimeout(() => {
+      setSearch(next);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [input, search]);
 
   function clear() {
     setInput(''); setSearch(''); setStatus(''); setPage(1);
@@ -57,9 +61,7 @@ export function AdminWorkshop() {
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
   return <div className="mx-auto max-w-6xl">
-    <PageTitle title="Đơn xưởng" text="Theo dõi các đơn đã bàn giao: tiếp nhận, sản xuất, hoàn tất và gửi hàng.">
-      <Button variant="outline" disabled={loading} onClick={reload}><RefreshCw aria-hidden />{loading ? 'Đang tải…' : 'Làm mới'}</Button>
-    </PageTitle>
+    <PageTitle title="Đơn xưởng" text="Các đơn đã bàn giao: tiếp nhận, sản xuất, hoàn tất và gửi hàng." />
 
     <div className="mb-6">
       <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc đơn xưởng theo công đoạn">
@@ -69,15 +71,13 @@ export function AdminWorkshop() {
           {key ? LABELS[key] : 'Tất cả'} <span className="tabular-nums">{data ? key ? data.counts[key] ?? 0 : all : '—'}</span>
         </Button>)}
       </div>
-      <p className="mt-2 text-xs text-muted-foreground">{search ? 'Số đơn theo từ khóa tìm kiếm, tính trên tất cả các trang.' : 'Số đơn ở từng công đoạn, tính trên toàn bộ đơn đã bàn giao.'}</p>
     </div>
 
-    <form onSubmit={find} className="mb-5 flex flex-wrap items-end gap-3">
+    <form onSubmit={event => event.preventDefault()} className="mb-5 flex flex-wrap items-end gap-3">
       <label className="grid min-w-0 flex-1 basis-64 gap-2">
         <span className="text-sm font-medium">Tìm đơn xưởng</span>
         <input type="search" maxLength={120} value={input} onChange={event => setInput(event.target.value)} placeholder="Mã đơn, sản phẩm, tên khách hoặc số điện thoại…" />
       </label>
-      <Button type="submit">Tìm kiếm</Button>
       <label className="grid gap-2 max-sm:w-full">
         <span className="text-sm font-medium">Sắp xếp</span>
         <select value={sort} onChange={event => { setSort(event.target.value); setPage(1); }}>
@@ -101,7 +101,7 @@ export function AdminWorkshop() {
           <div className="min-w-0">
             <Link href={`/admin/workshop/${order.id}`} className="font-medium break-words underline-offset-4 hover:underline">{order.snapshot.product.name}</Link>
             <p className="mt-1 text-sm text-muted-foreground">{orderCode(order)} · {order.snapshot.quantity} áo · Size {order.snapshot.size}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{order.snapshot.colour.name} · {order.snapshot.material.name}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{colourFromDesign(order.snapshot) ? 'Màu theo thiết kế' : order.snapshot.colour.name} · {order.snapshot.material.name}</p>
             <p className="mt-2 text-xs text-muted-foreground tabular-nums">Bàn giao: {time(order.handedOffAt) || 'Chưa ghi nhận thời gian'}</p>
           </div>
           <div className="min-w-0 text-sm">

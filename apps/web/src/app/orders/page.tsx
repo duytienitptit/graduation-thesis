@@ -1,5 +1,6 @@
 'use client';
 
+import { colourSuffix } from '@/components/colour-name';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
@@ -11,7 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ApiError, listOrders, money, orderCode, Order, ORDER_STATUS_LABELS } from '@/lib/api';
+import { ApiError, colourFromDesign, listOrders, money, orderCode, Order, ORDER_STATUS_LABELS } from '@/lib/api';
 import { useUser } from '@/lib/use-user';
 
 /** The customer's orders, newest first; the shell header links here. */
@@ -39,11 +40,7 @@ export default function OrdersPage() {
           <Heading
             title="Đơn hàng"
             text="Mỗi đơn được cửa hàng gọi điện xác nhận trước khi chuyển cho xưởng in."
-          >
-            <Link href="/designs" className={buttonVariants({ variant: 'outline' })}>
-              Áo của tôi
-            </Link>
-          </Heading>
+          />
 
           {error && <ErrorNote className="mb-6">{error}</ErrorNote>}
 
@@ -79,15 +76,15 @@ export default function OrdersPage() {
                       <div className="size-14 shrink-0 overflow-hidden rounded-xs bg-surface-stone">
                         <ColouredShirtPreview
                           shirtType={order.snapshot.product.shirtType}
-                          colourHex={order.snapshot.colour.hex}
+                          colourHex={colourFromDesign(order.snapshot) ? '#e7e5e4' : order.snapshot.colour.hex}
                           compact
                         />
                       </div>
                       <div className="min-w-0">
                         <p className="mb-1 break-words text-sm font-medium tabular-nums">{orderCode(order)}</p>
                         <p className="truncate text-base font-medium text-foreground tabular-nums">
-                          {order.snapshot.product.name}, {order.snapshot.colour.name.toLowerCase()},
-                          size {order.snapshot.size} × {order.snapshot.quantity}
+                          {order.snapshot.product.name}{colourSuffix(order.snapshot)}
+                          {order.snapshot.size ? `, size ${order.snapshot.size}` : ''} × {order.snapshot.quantity}
                         </p>
                         <p className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums sm:text-sm">
                           {order.snapshot.material.name}

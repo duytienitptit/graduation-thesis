@@ -23,7 +23,7 @@ function Transactions() {
   const { data, error, reload } = useLoad(() => api<{ items: Transaction[]; total: number; reviews: Review[]; automaticConfirmation: boolean }>(`/deposits/admin/list?page=${page}`), [page]);
   useOrderEvents(reload, true, 'deposit.changed');
   return <div className="mx-auto max-w-6xl">
-    <PageTitle title="Giao dịch tiền cọc" text="Nhận đủ cọc 30%, hệ thống tự tạo đơn chờ quản lí xác nhận. Kiểm tra khoản cọc và mở đơn tương ứng tại đây." />
+    <PageTitle title="Giao dịch tiền cọc" text="Khoản cọc đã nhận và đơn đi kèm." />
     <Loading data={data} error={error} />
     {data && <>
       {!data.automaticConfirmation && <p className="mb-4 rounded-md border border-border p-4 text-sm">Chưa kết nối dịch vụ xác nhận tiền tự động. Các mã QR đang chờ đối soát; hệ thống chưa tự ghi nhận cọc hoặc tạo đơn mới.</p>}

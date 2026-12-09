@@ -19,7 +19,7 @@ function Designers() {
     <div className="mx-auto max-w-6xl">
       <PageTitle
         title="Designer"
-        text="Chỉ đổi giữa Rảnh và Tạm dừng khi designer không giữ task. Designer đang giữ task: trả task về hàng chờ ở trang Task."
+        text="Designer đang giữ task thì trả task về hàng chờ ở trang Task trước khi đổi trạng thái."
       />
       {action.error && <ErrorNote>{action.error}</ErrorNote>}
       <Loading error={error} data={data} />

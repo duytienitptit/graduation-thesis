@@ -15,7 +15,7 @@ test('personalizes a printed gallery sample in the studio and generates the firs
   await page.getByRole('button', { name: 'Đăng nhập để tạo mẫu' }).click();
   const login = page.getByRole('group', { name: 'Đăng nhập để tạo mẫu' });
   await login.getByLabel('Email').fill(CUSTOMER.email);
-  await login.getByLabel('Mật khẩu').fill(PASSWORD);
+  await login.getByLabel('Mật khẩu', { exact: true }).fill(PASSWORD);
   await login.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
 
   await page.getByRole('button', { name: 'Tạo mẫu đầu tiên' }).click();

@@ -14,12 +14,14 @@ import { TaskChecksService } from './task-checks.service.js';
 import { TaskDetailsService } from './task-details.service.js';
 import { TasksController } from './tasks.controller.js';
 import { TasksService } from './tasks.service.js';
+import { TemplatesModule } from '../design/templates.module.js';
 
 @Module({
   imports: [
     BullModule.registerQueue({ name: TASK_CHECKS_QUEUE }),
     FilesModule,
     RealtimeModule,
+    TemplatesModule,
   ],
   controllers: [
     DesignersController,

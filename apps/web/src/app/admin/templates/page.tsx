@@ -1,0 +1,408 @@
+'use client';
+
+import { Eye, EyeOff, ImageOff, Pencil, Search } from 'lucide-react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { Empty, Loading, PageTitle, useAction, useLoad } from '@/components/admin-ui';
+import { Modal } from '@/components/common';
+import { ErrorNote } from '@/components/error-note';
+import { RoleGate } from '@/components/role-gate';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { FieldLabel, Input, Textarea } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import {
+  AdminTemplate,
+  createTemplate,
+  listAdminTemplates,
+  replaceTemplateImage,
+  TemplateFields,
+  updateTemplate,
+} from '@/lib/admin-api';
+import { apiUrl } from '@/lib/api';
+import { useApp } from '@/lib/app-context';
+import { matchesWords, OCCASION_LABEL, OCCASIONS, STYLE_LABEL, STYLES } from '@/lib/template-labels';
+
+type ShirtType = AdminTemplate['shirtType'];
+
+const SHIRT_TYPES: [ShirtType, string][] = [
+  ['PRINTED', 'Áo in hình'],
+  ['FOOTBALL', 'Áo đá bóng'],
+  ['VOLLEYBALL', 'Áo bóng chuyền'],
+];
+const SHIRT_LABEL = Object.fromEntries(SHIRT_TYPES) as Record<ShirtType, string>;
+
+const MAX_IMAGE = 10 * 1024 * 1024;
+const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+
+type Shown = 'all' | 'active' | 'hidden';
+
+function Templates() {
+  const { data, error, reload } = useLoad(listAdminTemplates, []);
+  const [type, setType] = useState<ShirtType | 'ALL'>('ALL');
+  const [shown, setShown] = useState<Shown>('all');
+  const [search, setSearch] = useState('');
+  const [editing, setEditing] = useState<AdminTemplate | null | undefined>(undefined);
+  const { notify } = useApp();
+  const toggle = useAction();
+
+  const matches = useMemo(() => {
+    return (data ?? []).filter(
+      (t) => (shown === 'all' || (shown === 'active') === t.active) && matchesWords(`${t.name} ${t.detail} ${t.id}`, search),
+    );
+  }, [data, search, shown]);
+  const count = (key: ShirtType) => matches.filter((t) => t.shirtType === key).length;
+
+  async function setActive(template: AdminTemplate, active: boolean) {
+    const ok = await toggle.run(() => updateTemplate(template.id, { active }));
+    if (ok) {
+      notify(active ? `Đã hiện lại mẫu “${template.name}”.` : `Đã ẩn mẫu “${template.name}”.`);
+      reload();
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <PageTitle
+        title="Mẫu áo"
+        text="Mẫu khách chọn ở thư viện. Mẫu đã ẩn không còn cho chọn, nhưng bản nháp đã dùng nó vẫn giữ nguyên."
+      >
+        <Button onClick={() => setEditing(null)}>Thêm mẫu</Button>
+      </PageTitle>
+
+      <div className="mb-6 grid gap-4">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Lọc theo loại áo">
+          {(['ALL', ...SHIRT_TYPES.map(([key]) => key)] as const).map((key) => (
+            <Button
+              key={key}
+              size="sm"
+              variant={type === key ? 'default' : 'outline'}
+              aria-pressed={type === key}
+              onClick={() => setType(key)}
+            >
+              {key === 'ALL' ? 'Tất cả' : SHIRT_LABEL[key]}
+              <span className="tabular-nums">{data ? (key === 'ALL' ? matches.length : count(key)) : '—'}</span>
+            </Button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="relative min-w-0 flex-1 basis-64">
+            <span className="sr-only">Tìm mẫu theo tên</span>
+            <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              className="pl-10"
+              value={search}
+              maxLength={80}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Tìm theo tên mẫu…"
+            />
+          </label>
+          <div className="w-full sm:w-52">
+            <Select aria-label="Lọc theo trạng thái" value={shown} onChange={(e) => setShown(e.target.value as Shown)}>
+              <option value="all">Đang hiện và đã ẩn</option>
+              <option value="active">Chỉ mẫu đang hiện</option>
+              <option value="hidden">Chỉ mẫu đã ẩn</option>
+            </Select>
+          </div>
+        </div>
+      </div>
+
+      {toggle.error && <ErrorNote className="mb-4">{toggle.error}</ErrorNote>}
+      <Loading error={error} data={data} />
+      {data && !matches.length && <Empty>Không có mẫu nào khớp bộ lọc.</Empty>}
+
+      <div className="grid gap-12">
+        {SHIRT_TYPES.filter(([key]) => (type === 'ALL' || type === key) && count(key) > 0).map(([key, label]) => (
+          <section key={key} aria-labelledby={`templates-${key}`}>
+            <div className="mb-4 flex items-end justify-between gap-3">
+              <h2 id={`templates-${key}`} className="text-xl font-medium">
+                {label}
+              </h2>
+              <span className="text-sm tabular-nums text-muted-foreground">{count(key)} mẫu</span>
+            </div>
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
+              {matches
+                .filter((t) => t.shirtType === key)
+                .map((t) => (
+                  <TemplateCard
+                    key={t.id}
+                    template={t}
+                    busy={toggle.busy}
+                    edit={() => setEditing(t)}
+                    setActive={(active) => setActive(t, active)}
+                  />
+                ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      {editing !== undefined && (
+        <TemplateForm
+          template={editing}
+          close={() => setEditing(undefined)}
+          done={(message) => {
+            setEditing(undefined);
+            notify(message);
+            reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function TemplateCard({
+  template: t,
+  busy,
+  edit,
+  setActive,
+}: {
+  template: AdminTemplate;
+  busy: boolean;
+  edit: () => void;
+  setActive: (active: boolean) => void;
+}) {
+  return (
+    <li className="grid content-start gap-3" data-testid="admin-template">
+      <div className="relative aspect-square overflow-hidden rounded-md bg-surface-stone">
+        {t.image ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={`${apiUrl}${t.image}`}
+            alt={t.name}
+            loading="lazy"
+            className={`size-full object-cover ${t.active ? '' : 'opacity-45 grayscale'}`}
+          />
+        ) : (
+          <span className="grid size-full place-items-center text-muted-foreground">
+            <ImageOff aria-hidden className="size-6" />
+            <span className="sr-only">Chưa có ảnh</span>
+          </span>
+        )}
+        {!t.active && (
+          <span className="absolute top-2 left-2">
+            <Badge>Đã ẩn</Badge>
+          </span>
+        )}
+      </div>
+      <div className="min-w-0">
+        <h3 className="truncate font-medium" title={t.name}>
+          {t.name}
+        </h3>
+        {t.detail && <p className="mt-0.5 truncate text-sm text-muted-foreground" title={t.detail}>{t.detail}</p>}
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {STYLE_LABEL[t.style] ?? t.style} · {t.occasions.map((o) => OCCASION_LABEL[o] ?? o).join(', ')}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" onClick={edit} aria-label={`Sửa mẫu ${t.name}`}>
+          <Pencil aria-hidden />
+          Sửa
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => setActive(!t.active)}
+          aria-label={`${t.active ? 'Ẩn' : 'Hiện'} mẫu ${t.name}`}
+        >
+          {t.active ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
+          {t.active ? 'Ẩn' : 'Hiện'}
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+function TemplateForm({
+  template,
+  close,
+  done,
+}: {
+  template: AdminTemplate | null;
+  close: () => void;
+  done: (message: string) => void;
+}) {
+  const [shirtType, setShirtType] = useState<ShirtType>(template?.shirtType ?? 'PRINTED');
+  const [fields, setFields] = useState<TemplateFields>({
+    name: template?.name ?? '',
+    detail: template?.detail ?? '',
+    occasions: template?.occasions ?? [],
+    style: template?.style ?? 'bold',
+    promptHint: template?.promptHint ?? '',
+  });
+  const [image, setImage] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const { busy, error, run, setError } = useAction();
+
+  // The chosen picture shows before it is sent; its address is freed when it changes.
+  useEffect(() => {
+    if (!image) return setPreview(null);
+    const url = URL.createObjectURL(image);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [image]);
+
+  const set = (patch: Partial<TemplateFields>) => setFields((current) => ({ ...current, ...patch }));
+  const toggleOccasion = (value: string) =>
+    set({
+      occasions: fields.occasions.includes(value)
+        ? fields.occasions.filter((o) => o !== value)
+        : [...fields.occasions, value],
+    });
+
+  function pick(file: File | undefined) {
+    setError(null);
+    if (!file) return setImage(null);
+    if (!IMAGE_TYPES.includes(file.type)) return setError('Chỉ nhận ảnh PNG, JPG hoặc WebP. Hãy chọn tệp khác.');
+    if (file.size > MAX_IMAGE) return setError('Ảnh lớn hơn 10 MB. Hãy chọn ảnh nhỏ hơn.');
+    setImage(file);
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!fields.occasions.length) return setError('Chọn ít nhất một dịp cho mẫu.');
+    if (!template && !image) return setError('Mẫu mới cần một ảnh.');
+    const clean = { ...fields, name: fields.name.trim(), detail: fields.detail.trim(), promptHint: fields.promptHint.trim() };
+    const ok = await run(async () => {
+      if (!template) return createTemplate(shirtType, clean, image!);
+      await updateTemplate(template.id, clean);
+      if (image) await replaceTemplateImage(template.id, image);
+    });
+    if (ok) done(template ? `Đã lưu mẫu “${clean.name}”.` : `Đã thêm mẫu “${clean.name}” vào thư viện.`);
+  }
+
+  const current = preview ?? (template?.image ? `${apiUrl}${template.image}` : null);
+
+  return (
+    <Modal title={template ? `Sửa mẫu ${template.name}` : 'Thêm mẫu'} close={close} className="sm:max-w-2xl">
+      <form onSubmit={submit} className="grid gap-5">
+        <div className="grid gap-5 sm:grid-cols-[11rem_1fr]">
+          {/* minmax(0,1fr): the file field's own width must not widen the picture past its column. */}
+          <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-2 max-sm:mx-auto max-sm:w-48">
+            <div className="aspect-square overflow-hidden rounded-md bg-surface-stone">
+              {current ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={current} alt="" className="size-full object-cover" />
+              ) : (
+                <span className="grid size-full place-items-center px-4 text-center text-xs text-muted-foreground">
+                  Chưa chọn ảnh
+                </span>
+              )}
+            </div>
+            <label className="grid gap-1.5 text-sm font-semibold">
+              {template ? 'Đổi ảnh' : 'Ảnh mẫu *'}
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="w-full min-w-0 text-xs font-normal file:mr-2 file:rounded-full file:border file:border-border-strong file:bg-background file:px-3 file:py-1.5 file:text-xs file:font-medium"
+                onChange={(e) => pick(e.target.files?.[0])}
+              />
+            </label>
+            <p className="text-xs text-muted-foreground">PNG, JPG hoặc WebP, tối đa 10 MB. Ảnh vuông đẹp nhất.</p>
+          </div>
+
+          <div className="grid min-w-0 content-start gap-4">
+            <FieldLabel>
+              Tên mẫu *
+              <Input required minLength={2} maxLength={80} value={fields.name} onChange={(e) => set({ name: e.target.value })} />
+            </FieldLabel>
+            <FieldLabel>
+              Dòng phụ trên thẻ
+              <Input
+                maxLength={80}
+                value={fields.detail}
+                onChange={(e) => set({ detail: e.target.value })}
+                placeholder="Ví dụ: Meme hài · Minh họa giữa ngực"
+              />
+            </FieldLabel>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FieldLabel>
+                Loại áo
+                {template ? (
+                  <span className="flex h-11 items-center text-[0.9375rem] font-normal text-muted-foreground">
+                    {SHIRT_LABEL[template.shirtType]}
+                  </span>
+                ) : (
+                  <Select value={shirtType} onChange={(e) => setShirtType(e.target.value as ShirtType)}>
+                    {SHIRT_TYPES.map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
+                  </Select>
+                )}
+              </FieldLabel>
+              <FieldLabel>
+                Phong cách
+                <Select value={fields.style} onChange={(e) => set({ style: e.target.value })}>
+                  {STYLES.map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </FieldLabel>
+            </div>
+            <fieldset className="grid gap-2">
+              <legend className="mb-1.5 text-sm font-semibold">Dịp phù hợp *</legend>
+              <div className="flex flex-wrap gap-2">
+                {OCCASIONS.map(([value, label]) => {
+                  const on = fields.occasions.includes(value);
+                  return (
+                    <label
+                      key={value}
+                      className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/30 ${
+                        on ? 'border-foreground bg-foreground text-background' : 'border-border-strong hover:border-foreground'
+                      }`}
+                    >
+                      <input type="checkbox" className="sr-only" checked={on} onChange={() => toggleOccasion(value)} />
+                      {label}
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          </div>
+        </div>
+
+        <FieldLabel>
+          Mô tả cho AI *
+          <Textarea
+            required
+            minLength={10}
+            maxLength={1000}
+            rows={4}
+            value={fields.promptHint}
+            onChange={(e) => set({ promptHint: e.target.value })}
+            placeholder="A cute cartoon cat holding a paper lantern, with bold text “HELLO” below."
+            aria-describedby="prompt-hint-help"
+          />
+          <span id="prompt-hint-help" className="text-xs font-normal text-muted-foreground">
+            Viết bằng tiếng Anh: hình, bố cục, màu và chữ in trên áo. Khách không thấy phần này.
+          </span>
+        </FieldLabel>
+
+        {!template && (
+          <p className="text-xs text-muted-foreground">
+            Các câu trả lời khác của mẫu lấy theo giá trị thường dùng của loại áo; khách vẫn đổi được trong lúc thiết kế.
+          </p>
+        )}
+        {error && <ErrorNote>{error}</ErrorNote>}
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="outline" onClick={close}>
+            Hủy
+          </Button>
+          <Button type="submit" disabled={busy}>
+            {busy ? 'Đang lưu…' : template ? 'Lưu mẫu' : 'Thêm mẫu'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+export default function Page() {
+  return <RoleGate roles={['ADMIN']}>{() => <Templates />}</RoleGate>;
+}

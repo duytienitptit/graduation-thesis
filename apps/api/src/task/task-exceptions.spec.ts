@@ -241,14 +241,12 @@ describe('task exceptions', () => {
   });
 
   describe('the customer cancels', () => {
-    it('only after 48 hours, and only their own waiting task', async () => {
+    it('at any time while it waits, and only their own task', async () => {
       const room = await waitingTask();
-      now = at(MONDAY_TEN, 48 * HOUR - 60_000);
-      const early = await post(room.customer, `/tasks/${room.taskId}/cancel`).expect(409);
-      expect(early.body.code).toBe('too-early');
+      // A minute after sending it: nobody has taken it yet.
+      now = at(MONDAY_TEN, 60_000);
 
       const stranger = await newUser('CUSTOMER');
-      now = at(MONDAY_TEN, 48 * HOUR);
       await post(stranger, `/tasks/${room.taskId}/cancel`).expect(403);
       await post(room.customer, `/tasks/${room.taskId}/cancel`).expect(204);
 
@@ -259,14 +257,13 @@ describe('task exceptions', () => {
 
     it('cannot cancel a task a designer took', async () => {
       const room = await takenTask();
-      now = at(MONDAY_TEN, 72 * HOUR);
+      now = at(MONDAY_TEN, HOUR);
       const res = await post(room.customer, `/tasks/${room.taskId}/cancel`).expect(409);
       expect(res.body.code).toBe('not-waiting');
     });
 
     it('can edit with AI or ask a designer again afterwards', async () => {
       const room = await waitingTask();
-      now = at(MONDAY_TEN, 49 * HOUR);
       await post(room.customer, `/tasks/${room.taskId}/cancel`).expect(204);
 
       const version = await prisma.designVersion.findFirstOrThrow({

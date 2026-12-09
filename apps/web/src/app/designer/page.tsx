@@ -39,10 +39,10 @@ function TaskRow({ task }: { task: DesignerTaskRow }) {
   return (
     <Link
       href={`/designer/tasks/${task.id}`}
-      className="group block py-3 outline-none hover:bg-white focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="group -mx-2 block rounded-sm px-2 py-3 outline-none hover:bg-surface-subtle focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <span className="flex items-baseline justify-between gap-4">
-        <span className="font-medium group-hover:text-cobalt">
+        <span className="font-medium group-hover:underline">
           {task.productName}
           {task.viewLabel && (
             <span className="font-normal text-muted-foreground">, chỉ {task.viewLabel}</span>
@@ -87,15 +87,15 @@ function WaitingRow({
   onTake: () => void;
 }) {
   return (
-    <div className="flex gap-4 py-4">
+    <div className="flex flex-wrap items-start gap-x-4 gap-y-3 py-4">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={task.imageUrl}
         alt={`Ảnh mẫu của ${task.productName}`}
-        className="size-24 shrink-0 rounded-md border border-mist object-cover"
+        className="size-20 shrink-0 rounded-sm bg-surface-stone object-cover sm:size-24"
       />
       <div className="min-w-0 flex-1">
-        <p className="font-semibold">
+        <p className="font-medium">
           {task.productName}, {task.colourName.toLowerCase()}
           {task.viewLabel && (
             <span className="font-normal text-muted-foreground">, chỉ {task.viewLabel}</span>
@@ -106,7 +106,7 @@ function WaitingRow({
         </p>
         <p className="mt-1 line-clamp-3 text-sm">{task.requirement}</p>
       </div>
-      <Button className="shrink-0 self-center" disabled={!canTake || busy} onClick={onTake}>
+      <Button className="shrink-0 self-center max-sm:w-full" disabled={!canTake || busy} onClick={onTake}>
         Nhận task
       </Button>
     </div>
@@ -165,29 +165,29 @@ export default function DesignerPage() {
     <div className="mx-auto max-w-4xl">
 
       <div>
-        <h1 className="overprint text-6xl font-extrabold sm:text-7xl">Khu vực designer</h1>
+        <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">Khu vực designer</h1>
 
         {error && <ErrorNote>{error}</ErrorNote>}
 
         {me && (
           <>
-            <p className="mt-6">
-              Trạng thái của bạn: <span className="font-semibold">{STATE_LABELS[me.state]}</span>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Trạng thái của bạn: <span className="font-medium text-foreground">{STATE_LABELS[me.state]}</span>
             </p>
 
-            <section className="mt-8 border-t border-mist pt-6" data-testid="current-task">
-              <h2 className="font-semibold">Task đang làm</h2>
+            <section className="mt-8 border-t border-border pt-6" data-testid="current-task">
+              <h2 className="text-base font-medium text-foreground">Task đang làm</h2>
               {tasks?.current ? (
                 <TaskRow task={tasks.current} />
               ) : (
-                <p className="mt-2 text-muted-foreground">
+                <p className="mt-2 text-sm text-muted-foreground">
                   Bạn chưa có task nào. Nhận một task đang chờ ở dưới.
                 </p>
               )}
             </section>
 
-            <section className="mt-8 border-t border-mist pt-6" data-testid="waiting-tasks">
-              <h2 className="font-semibold">
+            <section className="mt-8 border-t border-border pt-6" data-testid="waiting-tasks">
+              <h2 className="text-base font-medium text-foreground">
                 Task đang chờ{tasks?.waiting.length ? ` (${tasks.waiting.length})` : ''}
               </h2>
               {tasks?.waiting.length ? (
@@ -199,7 +199,7 @@ export default function DesignerPage() {
                         : 'Bạn đang tạm dừng nên chưa nhận được task. Hãy báo quản lí nếu muốn làm lại.'}
                     </p>
                   )}
-                  <ul className="mt-2 divide-y divide-mist">
+                  <ul className="mt-2 divide-y divide-border">
                     {tasks.waiting.map((task) => (
                       <li key={task.id}>
                         <WaitingRow
@@ -213,16 +213,16 @@ export default function DesignerPage() {
                   </ul>
                 </>
               ) : (
-                <p className="mt-2 text-muted-foreground">Chưa có task nào đang chờ.</p>
+                <p className="mt-2 text-sm text-muted-foreground">Chưa có task nào đang chờ.</p>
               )}
             </section>
 
             <NoticeSettings />
 
             {!!tasks?.past.length && (
-              <section className="mt-8 border-t border-mist pt-6" data-testid="past-tasks">
-                <h2 className="font-semibold">Task đã làm</h2>
-                <ul className="mt-2 divide-y divide-mist">
+              <section className="mt-8 border-t border-border pt-6" data-testid="past-tasks">
+                <h2 className="text-base font-medium text-foreground">Task đã làm</h2>
+                <ul className="mt-2 divide-y divide-border">
                   {tasks.past.map((task) => (
                     <li key={task.id}>
                       <TaskRow task={task} />

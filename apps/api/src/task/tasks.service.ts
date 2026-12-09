@@ -17,7 +17,6 @@ import { TaskAccessService } from './task-access.service.js';
 export const TASK_EVENT = 'design.task';
 /** Sent to every designer when the waiting list may have changed; the page reloads it. */
 export const TASK_QUEUE_EVENT = 'design.queue';
-export const CANCEL_AFTER_MS = 48 * 60 * 60 * 1000;
 export const OPEN_TASK_STATUSES = ['WAITING', 'ASSIGNED'] as const;
 
 /** Only one change at a time per session, so a view task and locking cannot cross. */
@@ -50,7 +49,7 @@ export class TasksService {
   /** Moves the session to the designer branch, which ends AI editing while it waits. */
   async create(customer: AuthUser, sessionId: string, versionId: string, requirement: string) {
     const session = await this.prisma.designSession.findUnique({ where: { id: sessionId } });
-    if (!session) throw new NotFoundException();
+    if (!session || session.hiddenAt) throw new NotFoundException();
     if (session.customerId !== customer.id) throw new ForbiddenException();
 
     const version = await this.prisma.designVersion.findFirst({
@@ -136,23 +135,17 @@ export class TasksService {
     return task;
   }
 
-  /** Only after 48 hours untaken in the queue; once taken, cancelling belongs to an admin. */
+  /** Any time while nobody has taken it; once taken, cancelling belongs to an admin. */
   async cancel(customer: AuthUser, taskId: string) {
     const task = await this.access.openAs(customer, taskId, 'CUSTOMER');
     const now = this.clock.now();
 
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.task.updateMany({
-        where: {
-          id: taskId,
-          status: 'WAITING',
-          queuedAt: { lte: new Date(now.getTime() - CANCEL_AFTER_MS) },
-        },
+        where: { id: taskId, status: 'WAITING' },
         data: { status: 'CANCELLED', cancelledAt: now },
       });
-      if (!count) {
-        throw new ConflictException({ code: task.status === 'WAITING' ? 'too-early' : 'not-waiting' });
-      }
+      if (!count) throw new ConflictException({ code: 'not-waiting' });
       await this.reopenSession(tx, task);
     });
 
@@ -298,7 +291,6 @@ export class TasksService {
             ? 'no-free-designer'
             : null,
       noTakerNotice: waiting && task.noTakerNoticeAt !== null,
-      cancellableAt: new Date(task.queuedAt.getTime() + CANCEL_AFTER_MS),
       closeReason: task.closeReason,
       cancelReason: task.cancelReason,
     };

@@ -111,8 +111,40 @@ model FileObject {
   versions     DesignVersion[]
   messages     TaskMessage[]
   backForTasks Task[]
+  templates    DesignTemplate[]
 
   @@index([ownerId])
+}
+
+// A gallery template. Templates are never deleted, so drafts made from one keep working; editing one
+// changes the next image of those drafts, while images already made keep the prompt they were made with.
+model DesignTemplate {
+  /// Seeded templates keep their old key, such as "printed-01-capybara-chill"; new ones get a uuid.
+  id          String      @id @default(uuid())
+  shirtType   ShirtType
+  /// Vietnamese card title.
+  name        String
+  /// The card's second line, such as "Meme hài · Minh họa giữa ngực"; may be empty.
+  detail      String      @default("")
+  /// Gallery filter tags: class, team, company, event, friends, family.
+  occasions   String[]
+  /// One of the style question's values: minimal, energetic, bold, cute, classic.
+  style       String
+  /// Answers the template fills in; the customer can change any of them.
+  defaults    Json        @default("{}")
+  /// English description of the design for the image model; never sent to the gallery.
+  promptHint  String
+  /// An image a manager uploaded. Empty: the file that ships with the API, assets/templates/<id>.webp.
+  imageFileId String?
+  imageFile   FileObject? @relation(fields: [imageFileId], references: [id])
+  /// Off: hidden from the gallery and refused for new drafts.
+  active      Boolean     @default(true)
+  /// Gallery order, smallest first.
+  sortOrder   Int         @default(0)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([shirtType, active, sortOrder])
 }
 
 enum DesignSessionStatus {
@@ -133,6 +165,8 @@ model DesignSession {
   status       DesignSessionStatus @default(ANSWERING)
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
+  /// Set when the customer removes a draft. The row stays, so AI use and task history still count.
+  hiddenAt     DateTime?
 
   versions DesignVersion[]
   aiJobs   AiJob[]
@@ -353,7 +387,7 @@ enum TaskStatus {
   WAITING
   ASSIGNED
   DONE
-  /// The customer cancelled a task nobody took within 48 hours.
+  /// The customer cancelled it while it waited for a designer.
   CANCELLED
   /// The designer closed it, usually because the customer went silent.
   CLOSED
