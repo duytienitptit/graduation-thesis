@@ -17,8 +17,8 @@ import {
   type Product,
   type Quote,
 } from '@/lib/api';
-import { LONG_NAME } from '@/lib/studio-answers';
 import { cn } from '@/lib/utils';
+import { LONG_NAME } from '@shirt-design/shared';
 
 const MAX_ROWS = 1000;
 const blank = (): Member => ({ name: '', size: '', number: '', lines: '' });

@@ -8,7 +8,7 @@ import {
   ParseUUIDPipe,
   Post,
 } from '@nestjs/common';
-import { IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { IsObject, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
 import { Role } from '../generated/prisma/enums.js';
 import { CurrentUser, Roles } from '../integrations/auth/auth.decorators.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
@@ -21,6 +21,11 @@ class RequirementDto {
   @MinLength(1)
   @MaxLength(2000)
   requirement!: string;
+
+  /** What the back prints, when the designer makes the back. */
+  @IsOptional()
+  @IsObject()
+  back?: Record<string, unknown>;
 }
 
 class CloseTaskDto {
@@ -30,14 +35,9 @@ class CloseTaskDto {
   reason!: string;
 }
 
-class CreateTaskDto {
+class CreateTaskDto extends RequirementDto {
   @IsUUID()
   versionId!: string;
-
-  @IsString()
-  @MinLength(1)
-  @MaxLength(2000)
-  requirement!: string;
 }
 
 @Controller()
@@ -56,7 +56,7 @@ export class TasksController {
     @Param('viewId', ParseUUIDPipe) viewId: string,
     @Body() body: RequirementDto,
   ) {
-    return this.tasks.createForView(user, id, viewId, body.requirement);
+    return this.tasks.createForView(user, id, viewId, body);
   }
 
   @Roles(Role.CUSTOMER)
@@ -89,7 +89,7 @@ export class TasksController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: CreateTaskDto,
   ) {
-    return this.tasks.create(user, id, body.versionId, body.requirement);
+    return this.tasks.create(user, id, body.versionId, body);
   }
 
   /** Takes a waiting task from the designer area: the task is still waiting and the designer is Free. */

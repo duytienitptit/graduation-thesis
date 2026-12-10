@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   HttpException,
@@ -17,6 +18,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { TaskAccessService } from '../task/task-access.service.js';
 import { lockSession, OPEN_TASK_STATUSES, TasksService } from '../task/tasks.service.js';
 import { Answers, uploadedFileIds } from './answers.js';
+import { assertBackAnswered, withBackAnswers } from './back-answers.js';
 import { DesignSessionService, SpecSnapshot } from './design-session.service.js';
 import {
   buildBackPrompt,
@@ -29,6 +31,9 @@ import { QUESTION_SETS } from './question-sets.js';
 
 const GENERATED_VIEWS = ['BACK', 'CLOSE_UP'] as const;
 const REQUIRED_VIEWS = ['FRONT', ...GENERATED_VIEWS] as const;
+
+/** Raw answers to the back questions; `withBackAnswers` checks them. */
+type BackInput = Record<string, unknown>;
 
 @Injectable()
 export class DesignViewsService {
@@ -46,7 +51,8 @@ export class DesignViewsService {
 
   /**
    * The OK image becomes the front view, already approved because the customer chose it.
-   * This ends free editing, and the other required views are started from it.
+   * This ends free editing. The close-up starts at once; the back waits for the customer to
+   * say what it prints.
    */
   async chooseMain(customer: AuthUser, sessionId: string, versionId: string) {
     await this.sessions.getOwn(customer, sessionId);
@@ -71,13 +77,11 @@ export class DesignViewsService {
       return this.createViews(tx, sessionId, versionId);
     });
 
-    for (const type of GENERATED_VIEWS) {
-      const view = views.find((candidate) => candidate.type === type)!;
-      await this.generate(customer, sessionId, view.id).catch((error: unknown) => {
-        // Out of credits: the view waits, and the customer starts it when credits return.
-        if (!isDailyLimit(error)) throw error;
-      });
-    }
+    const closeUp = views.find((candidate) => candidate.type === 'CLOSE_UP')!;
+    await this.generate(customer, sessionId, closeUp.id).catch((error: unknown) => {
+      // Out of credits: the view waits, and the customer starts it when credits return.
+      if (!isDailyLimit(error)) throw error;
+    });
     return this.prisma.productView.findMany({ where: { sessionId } });
   }
 
@@ -141,30 +145,40 @@ export class DesignViewsService {
     this.tasks.announce(task);
   }
 
-  /** Starts a view that has no image yet, including after a failure or the daily limit. */
-  async generate(customer: AuthUser, sessionId: string, viewId: string) {
+  /**
+   * Starts a view that has no image yet, including after a failure or the daily limit.
+   * `back` is what the back prints; it can be left out once it is saved, or when the front
+   * came from a designer, whose own back content counts.
+   */
+  async generate(customer: AuthUser, sessionId: string, viewId: string, back?: BackInput) {
     const { session, view } = await this.viewForChange(customer, sessionId, viewId);
     if (view.status !== 'PENDING') throw new ConflictException('This view already has an image');
+    if (back) return this.startJob(customer, await this.saveBack(session, view, back), view);
+    if (view.type === 'BACK' && !(await this.hasDesignerBack(sessionId))) {
+      assertBackAnswered(session);
+    }
     return this.startJob(customer, session, view);
   }
 
-  /** Makes a new image for one unapproved view. Approved views are never touched. */
   /**
-   * "Tạo lại". With the customer's note, the AI edits the view's current image as asked;
-   * without one, the view is drawn again from the front. 1 credit either way.
+   * "Tạo lại", for one unapproved view; approved views are never touched. With the customer's
+   * note, the AI edits the view's current image as asked; without one, the view is drawn again
+   * from the front. New `back` content also draws it again. 1 credit each time.
    */
-  async regenerate(customer: AuthUser, sessionId: string, viewId: string, note = '') {
+  async regenerate(
+    customer: AuthUser,
+    sessionId: string,
+    viewId: string,
+    { note = '', back }: { note?: string; back?: BackInput } = {},
+  ) {
     const { session, view } = await this.viewForChange(customer, sessionId, viewId);
     if (view.status !== 'READY') throw new ConflictException('Only a view waiting for approval');
+    if (back) return this.startJob(customer, await this.saveBack(session, view, back), view);
     const request = note.trim();
     if (!request || !view.versionId) return this.startJob(customer, session, view);
 
     // A back the designer described has no texts from the answers to hold it to.
-    const front = await this.prisma.productView.findFirstOrThrow({
-      where: { sessionId, type: 'FRONT' },
-    });
-    const designerBack =
-      view.type === 'BACK' && (await this.designerBack(sessionId, front.versionId!));
+    const designerBack = view.type === 'BACK' && (await this.hasDesignerBack(sessionId));
     return this.jobs.enqueue({
       sessionId,
       customerId: customer.id,
@@ -320,6 +334,39 @@ export class DesignViewsService {
     });
     if (withDesigner) throw new ConflictException({ code: 'view-with-designer' });
     return { session, view };
+  }
+
+  private async hasDesignerBack(sessionId: string) {
+    const front = await this.prisma.productView.findFirstOrThrow({
+      where: { sessionId, type: 'FRONT' },
+    });
+    return !!(await this.designerBack(sessionId, front.versionId!));
+  }
+
+  /** Saves what the back prints before its image is made. The team list reads it too. */
+  private async saveBack<S extends { id: string; specSnapshot: unknown; answers: unknown }>(
+    session: S,
+    view: { id: string; type: string },
+    back: BackInput,
+  ) {
+    if (view.type !== 'BACK') throw new BadRequestException('Only the back has back answers');
+    if (await this.hasDesignerBack(session.id)) {
+      throw new ConflictException({ code: 'designer-back' });
+    }
+    const answers = withBackAnswers(session, back);
+    await this.prisma.$transaction(async (tx) => {
+      await lockSession(tx, session.id);
+      const active = await tx.aiJob.count({
+        where: { viewId: view.id, status: { in: ['QUEUED', 'RUNNING'] } },
+      });
+      if (active) throw new ConflictException('An image for this view is being created');
+      const { count } = await tx.designSession.updateMany({
+        where: { id: session.id, status: 'VIEWS' },
+        data: { answers: answers as Prisma.InputJsonObject },
+      });
+      if (!count) throw new ConflictException('Views cannot be changed now');
+    });
+    return { ...session, answers };
   }
 
   /** The back content of the task whose final is this front view, if it came from a designer. */

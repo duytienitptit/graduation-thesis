@@ -25,6 +25,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { ErrorNote } from '@/components/error-note';
+import { MessageReceipts } from '@/components/message-receipts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ROLE_LABELS, Role } from '@/lib/api';
@@ -98,6 +99,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <AppProvider onAskLogin={askLogin} onNotify={notify}>
+      <MessageReceipts />
       <Frame>{children}</Frame>
       {authOpen && <LoginDialog close={() => setAuthOpen(false)} />}
       {toast && (

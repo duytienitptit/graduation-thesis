@@ -452,18 +452,22 @@ enum TaskMessageKind {
 
 // One chat entry. Samples and finals show a version; on a final the file is the back image.
 model TaskMessage {
-  id        String          @id @default(uuid())
-  taskId    String
-  task      Task            @relation(fields: [taskId], references: [id])
-  senderId  String
-  sender    User            @relation(fields: [senderId], references: [id])
-  kind      TaskMessageKind
-  text      String?
-  fileId    String?
-  file      FileObject?     @relation(fields: [fileId], references: [id])
-  versionId String?
-  version   DesignVersion?  @relation(fields: [versionId], references: [id])
-  createdAt DateTime        @default(now())
+  id         String          @id @default(uuid())
+  taskId     String
+  task       Task            @relation(fields: [taskId], references: [id])
+  senderId   String
+  sender     User            @relation(fields: [senderId], references: [id])
+  kind       TaskMessageKind
+  text       String?
+  fileId     String?
+  file       FileObject?     @relation(fields: [fileId], references: [id])
+  versionId  String?
+  version    DesignVersion?  @relation(fields: [versionId], references: [id])
+  createdAt  DateTime        @default(now())
+  /// When the other person's browser got it, on any page of the website.
+  receivedAt DateTime?
+  /// When the other person had the chat open.
+  seenAt     DateTime?
 
   @@index([taskId, createdAt])
 }

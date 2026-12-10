@@ -67,7 +67,7 @@ Defaults come from the template.
 | 1 | `main_image` | long text | **No longer required** with a template ("Muốn đổi gì trong hình?"). Required only when `theme` is Khác |
 | 4 | `image_style` | picture choice | Kept, with images. Hidden when the template fixes it |
 | 4 | `print_placement` | picture choice | Kept, plus a third option `full-front` (in kín mặt trước) |
-| 4 | `back_print`, `back_description` | picture choice + text | Kept, with images |
+| 4 | `back_print`, `back_description` | picture choice + text | Kept, with images. Since 2026-12-10 asked when the back is made (phase 18) |
 | 5 | `reference_upload` | upload | Kept, optional |
 
 ### Football shirt

@@ -115,10 +115,18 @@ describe('choosing the main image', () => {
   const view = (views: { type: string }[], type: string) =>
     views.find((candidate) => candidate.type === type) as Record<string, string>;
 
-  const generate = (sessionId: string, viewId: string, owner = customer) =>
+  const generate = (sessionId: string, viewId: string, owner = customer, back?: object) =>
     request(server())
       .post(`/design/sessions/${sessionId}/views/${viewId}/generate`)
-      .set(...bearer(owner.token));
+      .set(...bearer(owner.token))
+      .send(back ? { back } : undefined);
+
+  /** Chooses the main image, which starts the close-up, then asks for a plain back. */
+  async function chooseWithBack(sessionId: string, versionId: string, owner = customer) {
+    const { body } = await choose(sessionId, versionId, owner).expect(201);
+    await generate(sessionId, view(body, 'BACK').id, owner, { back_print: 'plain' }).expect(201);
+    await viewsFinished(sessionId);
+  }
 
   async function fillUsage(owner: { id: string }, sessionId: string, count: number) {
     await prisma.aiJob.createMany({
@@ -191,7 +199,7 @@ describe('choosing the main image', () => {
     const results = await Promise.all([choose(id, versionId), choose(id, versionId)]);
     expect(results.map((res) => res.status).sort()).toEqual([201, 409]);
     expect(await prisma.productView.count({ where: { sessionId: id } })).toBe(3);
-    expect(await prisma.aiJob.count({ where: { sessionId: id, kind: 'VIEW' } })).toBe(2);
+    expect(await prisma.aiJob.count({ where: { sessionId: id, kind: 'VIEW' } })).toBe(1);
     await viewsFinished(id);
   });
 
@@ -224,11 +232,21 @@ describe('choosing the main image', () => {
   });
 
   describe('generating the back and close-up', () => {
-    it('starts both from the main image, and they stay out of the edit history', async () => {
+    it('starts only the close-up by itself; the back waits for its content', async () => {
+      const owner = await newCustomer();
+      const { id, versionId } = await sessionWithImage(owner);
+      await choose(id, versionId, owner).expect(201);
+      await viewsFinished(id);
+      const { views, usage } = await state(id, owner);
+      expect(view(views, 'CLOSE_UP').status).toBe('READY');
+      expect(view(views, 'BACK')).toMatchObject({ status: 'PENDING', jobStatus: null });
+      expect(usage.used).toBe(2);
+    });
+
+    it('makes both from the main image, and they stay out of the edit history', async () => {
       const { id, versionId } = await sessionWithImage();
       provider.calls = [];
-      await choose(id, versionId).expect(201);
-      await viewsFinished(id);
+      await chooseWithBack(id, versionId);
 
       const { views, versions } = await state(id);
       expect(views.map((item: { type: string }) => item.type).sort()).toEqual([
@@ -255,8 +273,7 @@ describe('choosing the main image', () => {
     it('counts both views against the limit', async () => {
       const owner = await newCustomer();
       const { id, versionId } = await sessionWithImage(owner);
-      await choose(id, versionId, owner).expect(201);
-      await viewsFinished(id);
+      await chooseWithBack(id, versionId, owner);
       expect((await state(id, owner)).usage.used).toBe(3);
     });
 
@@ -269,14 +286,16 @@ describe('choosing the main image', () => {
 
       const { views, usage } = await state(id, owner);
       expect(usage.remaining).toBe(0);
-      expect(view(views, 'BACK').status).toBe('READY');
-      expect(view(views, 'CLOSE_UP')).toMatchObject({ status: 'PENDING', jobStatus: null });
+      expect(view(views, 'CLOSE_UP').status).toBe('READY');
+      expect(view(views, 'BACK')).toMatchObject({ status: 'PENDING', jobStatus: null });
 
-      await generate(id, view(views, 'CLOSE_UP').id, owner).expect(429);
+      // What the customer typed is kept, so the second try needs no content.
+      const back = { back_print: 'printed', back_description: 'Chữ CON HỔ ở lưng' };
+      await generate(id, view(views, 'BACK').id, owner, back).expect(429);
       await prisma.aiJob.deleteMany({ where: { sessionId: id, prompt: 'x' } });
-      await generate(id, view(views, 'CLOSE_UP').id, owner).expect(201);
-      await viewsFinished(id);
-      expect(view((await state(id, owner)).views, 'CLOSE_UP').status).toBe('READY');
+      const job = await generate(id, view(views, 'BACK').id, owner).expect(201);
+      expect((await finished(job.body.id)).prompt).toContain('[Chữ CON HỔ ở lưng]');
+      expect(view((await state(id, owner)).views, 'BACK').status).toBe('READY');
     });
 
     it('still accepts the main image when no credits are left', async () => {
@@ -299,25 +318,69 @@ describe('choosing the main image', () => {
       const { views, usage } = await state(id, owner);
       const failed = views.find((item: { jobStatus: string }) => item.jobStatus === 'FAILED');
       expect(failed.status).toBe('PENDING');
-      expect(usage.used).toBe(2);
+      expect(usage.used).toBe(1);
 
       await generate(id, failed.id, owner).expect(201);
       await viewsFinished(id);
-      expect(
-        (await state(id, owner)).views.every(
-          (item: { status: string }) => item.status !== 'PENDING',
-        ),
-      ).toBe(true);
+      expect(view((await state(id, owner)).views, 'CLOSE_UP').status).toBe('READY');
+    });
+
+    it('saves the back answers, keeps the others, and refuses anything else', async () => {
+      const owner = await newCustomer();
+      const { id, versionId } = await sessionWithImage(owner);
+      await choose(id, versionId, owner).expect(201);
+      await viewsFinished(id);
+      const { views } = await state(id, owner);
+      const back = view(views, 'BACK').id;
+      const answers = async () =>
+        (await prisma.designSession.findUniqueOrThrow({ where: { id } })).answers as object;
+      const before = await answers();
+
+      await generate(id, back, owner, { back_print: 'printed' }).expect(400);
+      await generate(id, back, owner, { back_print: 'plain', main_image: 'x' }).expect(400);
+      expect(await answers()).toEqual(before);
+
+      const content = { back_print: 'printed', back_description: 'Số 9' };
+      await generate(id, back, owner, content).expect(201);
+      await viewsFinished(id);
+      expect(await answers()).toEqual({ ...before, ...content });
+
+      // New content on a made back draws it again, and drops what no longer applies.
+      const redo = await request(server())
+        .post(`/design/sessions/${id}/views/${back}/regenerate`)
+        .set(...bearer(owner.token))
+        .send({ back: { back_print: 'plain' } })
+        .expect(201);
+      expect((await finished(redo.body.id)).prompt).toContain('The back is plain');
+      expect(await answers()).toEqual({ ...before, back_print: 'plain' });
+
+      const closeUp = view(views, 'CLOSE_UP').id;
+      await request(server())
+        .post(`/design/sessions/${id}/views/${closeUp}/regenerate`)
+        .set(...bearer(owner.token))
+        .send({ back: content })
+        .expect(400);
+    });
+
+    it('does not make a back nobody was asked about', async () => {
+      const owner = await newCustomer();
+      const { id, versionId } = await sessionWithImage(owner);
+      const session = await prisma.designSession.findUniqueOrThrow({ where: { id } });
+      const { back_print: _, ...rest } = session.answers as Record<string, string>;
+      await prisma.designSession.update({ where: { id }, data: { answers: rest } });
+      await choose(id, versionId, owner).expect(201);
+      await viewsFinished(id);
+      const back = view((await state(id, owner)).views, 'BACK').id;
+      const res = await generate(id, back, owner).expect(400);
+      expect(res.body.errors).toEqual([{ questionId: 'back_print', code: 'required' }]);
     });
 
     it('refuses to start a view that has an image, is running, or is elsewhere', async () => {
       const owner = await newCustomer();
       const first = await sessionWithImage(owner);
       const second = await sessionWithImage(owner);
-      await choose(first.id, first.versionId, owner).expect(201);
-      await choose(second.id, second.versionId, owner).expect(201);
-      await viewsFinished(first.id);
-      await viewsFinished(second.id);
+      await chooseWithBack(first.id, first.versionId, owner);
+      await chooseWithBack(second.id, second.versionId, owner);
       const back = view((await state(first.id, owner)).views, 'BACK');
       await generate(first.id, back.id, owner).expect(409);
       await generate(second.id, back.id, owner).expect(404);
@@ -351,8 +414,7 @@ describe('choosing the main image', () => {
     async function readyViews() {
       const owner = await newCustomer();
       const { id, versionId } = await sessionWithImage(owner);
-      await choose(id, versionId, owner).expect(201);
-      await viewsFinished(id);
+      await chooseWithBack(id, versionId, owner);
       const { views } = await state(id, owner);
       return { owner, id, back: view(views, 'BACK'), closeUp: view(views, 'CLOSE_UP') };
     }
@@ -525,8 +587,7 @@ describe('choosing the main image', () => {
       await post(`/design/sessions/${id}/answers/submit`, owner).expect(200);
       const job = await post(`/design/sessions/${id}/images`, owner).expect(201);
       const main = await finished(job.body.id);
-      await choose(id, main.versionId!, owner).expect(201);
-      await viewsFinished(id);
+      await chooseWithBack(id, main.versionId!, owner);
       const { views } = await state(id, owner);
       await approve(id, view(views, 'BACK').id, owner).expect(200);
       await approve(id, view(views, 'CLOSE_UP').id, owner).expect(200);

@@ -135,10 +135,16 @@ describe('the whole path', () => {
     }, 'The first image');
 
     // The main image, the generated views, approval and the lock.
-    await request(server())
+    const chosen = await request(server())
       .post(`${base}/main-image`)
       .set(...customer)
       .send({ versionId })
+      .expect(201);
+    const back = chosen.body.find((v: { type: string }) => v.type === 'BACK');
+    await request(server())
+      .post(`${base}/views/${back.id}/generate`)
+      .set(...customer)
+      .send({ back: { back_print: 'printed', back_description: 'Chữ MÈO nhỏ giữa lưng' } })
       .expect(201);
     await until(
       async () =>

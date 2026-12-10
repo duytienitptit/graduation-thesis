@@ -14,12 +14,29 @@ import { TaskAccessService } from '../task/task-access.service.js';
 import { TasksService } from '../task/tasks.service.js';
 
 export const MESSAGE_EVENT = 'task.message';
+export const RECEIPT_EVENT = 'task.receipt';
 
 const MESSAGE_INCLUDE = {
   sender: { select: { name: true, role: true } },
   version: { select: { fileId: true } },
   file: { select: { id: true, mimeType: true } },
 } as const;
+
+const RECEIPT_SELECT = {
+  id: true,
+  taskId: true,
+  senderId: true,
+  receivedAt: true,
+  seenAt: true,
+} as const;
+
+interface ReceiptRow {
+  id: string;
+  taskId: string;
+  senderId: string;
+  receivedAt: Date | null;
+  seenAt: Date | null;
+}
 
 type ChatTask = Awaited<ReturnType<TaskAccessService['open']>>['task'];
 
@@ -75,6 +92,41 @@ export class ChatService {
     const presented = await this.publish(task, message);
     if (side !== 'CUSTOMER') await this.clearSilence(task.id);
     return presented;
+  }
+
+  /** The reader's browser is on the website, on any page: everything sent to them has arrived. */
+  async markReceived(reader: AuthUser) {
+    const rows = await this.prisma.taskMessage.updateManyAndReturn({
+      where: {
+        receivedAt: null,
+        senderId: { not: reader.id },
+        task: { OR: [{ customerId: reader.id }, { designer: { userId: reader.id } }] },
+      },
+      data: { receivedAt: this.clock.now() },
+      select: RECEIPT_SELECT,
+    });
+    this.announceReceipts(reader, rows);
+  }
+
+  /** The reader has the chat open. A manager only looks on, so their visit marks nothing. */
+  async markSeen(reader: AuthUser, taskId: string) {
+    const { side } = await this.access.open(reader, taskId);
+    if (side === 'ADMIN') throw new ForbiddenException();
+
+    const now = this.clock.now();
+    const sentToReader = { taskId, senderId: { not: reader.id } };
+    const rows = await this.prisma.$transaction(async (tx) => {
+      await tx.taskMessage.updateMany({
+        where: { ...sentToReader, receivedAt: null },
+        data: { receivedAt: now },
+      });
+      return tx.taskMessage.updateManyAndReturn({
+        where: { ...sentToReader, seenAt: null },
+        data: { seenAt: now },
+        select: RECEIPT_SELECT,
+      });
+    });
+    this.announceReceipts(reader, rows);
   }
 
   /** A new sample asks for a new decision, so it cancels "Agree" and any final built on it. */
@@ -211,6 +263,20 @@ export class ChatService {
     });
   }
 
+  /** One event per task, to the people who wrote the messages and the one who got them. */
+  private announceReceipts(reader: AuthUser, rows: ReceiptRow[]) {
+    for (const taskId of new Set(rows.map((row) => row.taskId))) {
+      const ofTask = rows.filter((row) => row.taskId === taskId);
+      const event = {
+        taskId,
+        messages: ofTask.map(({ id, receivedAt, seenAt }) => ({ id, receivedAt, seenAt })),
+      };
+      for (const userId of new Set([reader.id, ...ofTask.map((row) => row.senderId)])) {
+        this.realtime.emitToUser(userId, RECEIPT_EVENT, event);
+      }
+    }
+  }
+
   private assertOpen(task: ChatTask) {
     if (task.status !== 'ASSIGNED') throw new ConflictException('This task is not open');
   }
@@ -233,6 +299,8 @@ export class ChatService {
       text: message.text,
       versionId: message.versionId,
       createdAt: message.createdAt,
+      receivedAt: message.receivedAt,
+      seenAt: message.seenAt,
       imageUrl: message.version ? await link(message.version.fileId) : null,
       attachment: message.file
         ? { url: await link(message.file.id), mimeType: message.file.mimeType }
@@ -256,6 +324,8 @@ interface PresentableMessage {
   text: string | null;
   versionId: string | null;
   createdAt: Date;
+  receivedAt: Date | null;
+  seenAt: Date | null;
   sender: { name: string; role: string };
   version: { fileId: string } | null;
   file: { id: string; mimeType: string } | null;

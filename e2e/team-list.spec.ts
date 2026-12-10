@@ -1,12 +1,12 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
 import { API, auth, open, tokenFor } from './helpers';
-import { CUSTOMER } from './test-data';
+import { createCustomer, CUSTOMER } from './test-data';
 
 const workspace = async (request: APIRequestContext, token: string, id: string) =>
   (await request.get(`${API}/design/sessions/${id}/workspace`, { headers: auth(token) })).json();
 
-/** A football kit printing "Tuấn" and 10 on the back, with its 3 views approved: the start of step 2. */
-async function footballAtStep2(request: APIRequestContext, token: string) {
+/** A football kit with its first AI image, before the front is chosen. */
+async function footballWithImage(request: APIRequestContext, token: string) {
   const headers = auth(token);
   const session = await (
     await request.post(`${API}/design/sessions`, {
@@ -30,8 +30,6 @@ async function footballAtStep2(request: APIRequestContext, token: string) {
     occasion: 'team',
     style: 'bold',
     has_text: 'no',
-    sample_name: 'Tuấn',
-    sample_number: '10',
   };
   expect(
     (
@@ -43,12 +41,25 @@ async function footballAtStep2(request: APIRequestContext, token: string) {
   ).toBe(true);
   expect((await request.post(`${API}/design/sessions/${id}/images`, { headers })).ok()).toBe(true);
   await expect.poll(async () => (await workspace(request, token, id)).versions.length).toBe(1);
+  return id;
+}
+
+/** The kit printing "Tuấn" and 10 on the back, with its 3 views approved: the start of step 2. */
+async function footballAtStep2(request: APIRequestContext, token: string) {
+  const headers = auth(token);
+  const id = await footballWithImage(request, token);
   const { versions } = await workspace(request, token, id);
   const chosen = await request.post(`${API}/design/sessions/${id}/main-image`, {
     headers,
     data: { versionId: versions[0].id },
   });
   expect(chosen.ok()).toBe(true);
+  const back = (await chosen.json()).find((v: { type: string }) => v.type === 'BACK');
+  const made = await request.post(`${API}/design/sessions/${id}/views/${back.id}/generate`, {
+    headers,
+    data: { back: { back_print: 'printed', sample_name: 'Tuấn', sample_number: '10' } },
+  });
+  expect(made.ok()).toBe(true);
   await expect
     .poll(
       async () =>
@@ -68,6 +79,77 @@ async function footballAtStep2(request: APIRequestContext, token: string) {
   }
   return id;
 }
+
+test('a team kit asks for the name and number once the front is chosen', async ({
+  browser,
+  request,
+}) => {
+  // A customer of its own: the shared one has few of its 20 daily images to spare.
+  const person = { email: 'mat-sau@e2e.test' };
+  await createCustomer(person.email, 'Khách Mặt Sau');
+  const token = await tokenFor(request, person.email);
+  const id = await footballWithImage(request, token);
+  const customer = await open(browser, person);
+  await customer.goto(`/design/${id}`);
+
+  // A designer asked from the front makes the back too, so that form asks the same.
+  await customer.getByRole('button', { name: 'Cần designer hỗ trợ' }).click();
+  await expect(customer.getByTestId('task-back').getByLabel('Tên mẫu')).toBeVisible();
+  await customer.getByLabel('Bạn cần designer giúp gì?').fill('Làm logo to hơn');
+  await customer.getByRole('button', { name: 'Gửi cho designer' }).click();
+  await expect(customer.getByText('Còn thiếu: tên mẫu, số áo mẫu (0 đến 999).')).toBeVisible();
+  await customer.screenshot({ path: 'test-results/back-designer-form.png', fullPage: true });
+  await customer.getByRole('button', { name: 'Quay lại', exact: true }).click();
+
+  await customer.getByRole('button', { name: 'Tôi chọn mẫu này' }).click();
+  await customer.getByRole('button', { name: 'Chọn mẫu này', exact: true }).click();
+
+  // The close-up comes by itself; the back waits for its form.
+  await expect(
+    customer.getByTestId('view-CLOSE_UP').getByRole('button', { name: 'Duyệt' }),
+  ).toBeVisible();
+  const back = customer.getByTestId('view-BACK');
+  const form = customer.getByTestId('back-form');
+  await form.getByRole('button', { name: 'Tạo mặt sau' }).click();
+  await expect(form.getByText('Còn thiếu: tên mẫu, số áo mẫu (0 đến 999).')).toBeVisible();
+  await form.getByLabel('Tên mẫu').fill('TIẾN');
+  await form.getByLabel('Số áo mẫu').fill('7');
+  await customer.screenshot({ path: 'test-results/back-form.png', fullPage: true });
+  await form.getByRole('button', { name: 'Tạo mặt sau' }).click();
+  await expect(back.getByAltText('Mặt sau')).toBeVisible();
+
+  // Only the number after all: the back is drawn again, with what was typed still there.
+  const before = await back.getByRole('img').getAttribute('src');
+  await back.getByRole('button', { name: 'Đổi tên, số' }).click();
+  await expect(form.getByLabel('Tên mẫu')).toHaveValue('TIẾN');
+  await form.getByRole('button', { name: 'Chỉ in số' }).click();
+  await form.getByRole('button', { name: 'Vẽ lại mặt sau' }).click();
+  await expect(back.getByRole('img')).not.toHaveAttribute('src', before!);
+  await expect(form).toHaveCount(0);
+  await customer.screenshot({ path: 'test-results/back-made.png', fullPage: true });
+  await customer.setViewportSize({ width: 375, height: 812 });
+  await back.getByRole('button', { name: 'Đổi tên, số' }).click();
+  const overflow = await customer.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+  await customer.screenshot({ path: 'test-results/back-phone.png', fullPage: true });
+  await form.getByRole('button', { name: 'Thôi' }).click();
+  await customer.setViewportSize({ width: 1280, height: 900 });
+
+  for (const view of [back, customer.getByTestId('view-CLOSE_UP')]) {
+    await view.getByRole('button', { name: 'Duyệt' }).click();
+    await expect(view.getByText('Đã duyệt')).toBeVisible();
+  }
+
+  // The team list knows without a reload that the shirts print a number and no name.
+  await customer.getByRole('button', { name: 'Tiếp tục: Số lượng và size' }).click();
+  await customer.getByLabel('Bạn đặt bao nhiêu áo?').fill('2');
+  await customer.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
+  await expect(customer.getByLabel('Size dòng 1')).toBeVisible();
+  await expect(customer.getByRole('columnheader', { name: 'Số áo', exact: true })).toBeVisible();
+  await expect(customer.getByRole('columnheader', { name: 'Tên dài', exact: true })).toHaveCount(0);
+});
 
 test('a team kit asks how many shirts first, and one shirt only picks its size', async ({
   browser,

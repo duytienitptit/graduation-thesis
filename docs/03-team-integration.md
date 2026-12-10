@@ -196,6 +196,7 @@ One gateway (`RealtimeGateway`); a connection joins rooms `user:<id>` and `role:
 | `design.image-job` | Customer | `{ jobId, sessionId, status }` |
 | `design.task` | Customer and the task's designer | `{ sessionId, taskId }` |
 | `task.message` | Customer and the task's designer | The full message, as from `GET /tasks/:id/messages` |
+| `task.receipt` | The writers and the reader of the messages | `{ taskId, messages: [{ id, receivedAt, seenAt }] }` |
 | `task.alert` | Every admin | `{ taskId, kind: 'designer-silent', since }` |
 | `order.changed` | The order's customer, every admin, and production once handed off | `{ orderId, status }` |
 | `ticket.changed` | Every admin for a new ticket; the sender for an answer | `{ ticketId, status }` |
@@ -211,15 +212,16 @@ Design:
 - `POST /design/sessions/:id/images`, `POST /design/sessions/:id/edits` (customer)
 - `POST /design/sessions/:id/text-redraws` (customer): "Vẽ lại chữ". Body: `versionId`. An AI edit (1 credit, `kind: EDIT`, `editRequest: "Vẽ lại chữ"`) whose prompt names every front text from the answers (team name, front number, sponsor, shirt text, quoted crest lettering) with its spelling and asks the AI to redraw only the lettering. 400 when the answers put no text on the front; otherwise the same rules as an edit.
 - `GET /design/sessions/:id/workspace`: everything the design screen needs, including the latest whole-shirt task and each view's latest task. `printedTexts` (`{ front: string[], back: string[] }`) lists the texts the AI prints from the answers, and each view has `source` (`AI`, `DESIGNER` or `null`); the web shows the note "AI có thể vẽ sai chữ hoặc dấu…" on AI images with text, and "Vẽ lại chữ" in the studio.
-- `POST /design/sessions/:id/main-image` (customer)
-- `POST /design/sessions/:id/views/:viewId/generate | regenerate | approve`, `POST /design/sessions/:id/lock` (customer). The extra-view route `POST /design/sessions/:id/views` was removed on 2026-12-09; older drafts may still hold `EXTRA` views, which the locked product leaves out unless approved. `regenerate` takes an optional `note` (up to 1000 characters): with it, the AI edits the view's current image as asked (the job's `parentVersionId` is that image and `editRequest` is the note; a back drawn from the answers also names its texts with their spelling); without it, the view is drawn again from the front. 1 credit either way.
+- `POST /design/sessions/:id/main-image` (customer): starts the close-up only; the back waits for its content
+- `POST /design/sessions/:id/views/:viewId/generate | regenerate | approve`, `POST /design/sessions/:id/lock` (customer). The extra-view route `POST /design/sessions/:id/views` was removed on 2026-12-09; older drafts may still hold `EXTRA` views, which the locked product leaves out unless approved. `regenerate` takes an optional `note` (up to 1000 characters): with it, the AI edits the view's current image as asked (the job's `parentVersionId` is that image and `editRequest` is the note; a back drawn from the answers also names its texts with their spelling); without it, the view is drawn again from the front. 1 credit either way. For the back, `generate` and `regenerate` also take `back`, an object with the answers to the questions marked `atBack` (`back_print`, and `back_description` or `sample_name`, `sample_number`, `name_lines`, `back_font`); it is saved in the session's answers, which the team list reads.
 - `GET /design/locked-products/:id`
 
 Tasks and chat:
 - `POST /design/sessions/:id/tasks` (customer): whole-shirt task
-- `POST /design/sessions/:id/views/:viewId/tasks` (customer): view task
+- `POST /design/sessions/:id/views/:viewId/tasks` (customer): view task. Both task routes take the same optional `back`, since the designer then makes the back
 - `GET /tasks/:id`, `GET /tasks/:id/messages`: the task's customer, its designer, or a manager
-- `POST /tasks/:id/messages`: the task's customer or designer
+- `POST /tasks/:id/messages`, `/seen`: the task's customer or designer
+- `POST /messages/received` (customer, designer): every message sent to the caller has arrived in their browser
 - `POST /tasks/:id/samples`, `/final`, `/done`, `/close` (designer)
 - `POST /tasks/:id/agree`, `/cancel` (customer)
 - `GET /designers/me`, `GET /designers/me/tasks` (current, `waiting` and past tasks) (designer)

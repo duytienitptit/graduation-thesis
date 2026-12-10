@@ -741,3 +741,30 @@ The owner's choices of 2026-12-09 on the open points left after the QA fixes.
 - ✅ Large files split. `lib/api.ts` became `lib/api/` (client, accounts, catalog, design, tasks, files, orders, with `index.ts` so imports stay `@/lib/api`); the shirt canvas left `common.tsx` for `shirt-preview.tsx`; `shell-parts.tsx` (wordmark, phone menu, login dialog), `order-action-dialog.tsx` and `studio/design-setup-parts.tsx` came out of the three largest components.
 - ✅ Prettier (`printWidth` 100, single quotes) with `pnpm format` and `pnpm format:check`, run over the whole repo in a commit of its own. Markdown, generated Prisma code and the AI tool folders are left out.
 - Tests: API 592 pass (3 tests of removed routes went with them). Playwright: 10 pass. `pnpm build` passes.
+
+## Phase 18. Chat receipts and the back asked at the back (2026-12-10)
+
+From the owner's feedback of 2026-12-10. Decisions:
+
+- The back is asked after the front is chosen, for all three shirt types: name, number and lettering on team kits, plain or printed on printed shirts. The questions leave step 1.
+- They are asked inside the "Mặt sau" card. Choosing the front still starts the close-up by itself; the back starts, and uses its credit, only when the customer presses its button.
+- When the customer asks for a designer from the front image, the same questions are in the form sent to the designer, because the designer makes that back. The team list reads the answers as before.
+- Receipts under the last own message: "Đã gửi", "Đã nhận" (the other person has the website open) and "Đã xem" (only while they have the chat page open).
+
+Steps:
+
+- ✅ 18.1 Messages sent twice. A Vietnamese keyboard's Enter arrives twice, once to finish the word and once as a real Enter, and the chat sent on both. The chat now ignores the first one, sends one message at a time, and keeps what was typed while a message was on its way. Playwright `designer-branch.spec.ts` sends with both kinds of double Enter; it failed before the fix (4 messages for 2).
+- ✅ 18.2 Receipts.
+  - `TaskMessage` has `receivedAt` and `seenAt` (migration `20261210100000_message_receipts`). Old messages that got an answer count as seen; the demo seed does the same.
+  - `POST /messages/received` marks everything sent to the caller; `MessageReceipts` in the app shell calls it on connect and on each message, on every customer and designer page. `POST /tasks/:id/seen` marks one chat; the chat calls it only while its tab is in front. Managers mark nothing.
+  - Both send `task.receipt` to the writer and the reader. The chat shows "Đã gửi", "Đã nhận" or "Đã xem" under the last own message.
+  - API tests: 595 pass. Playwright: 10 pass; `designer-branch.spec.ts` goes through the three states.
+- ✅ 18.3 API.
+  - Questions about the back carry `atBack` in `question-sets.ts`. Submitting the first answers no longer needs them; making the back does. Team kits now also have `back_print`, so "Để trống" is a saved answer.
+  - `generate` and `regenerate` of the back, and both designer-task routes, take an optional `back` object: it replaces the saved back answers, keeps all others, and refuses any other question (`design/back-answers.ts`). With `back`, `regenerate` draws the back again from the front.
+  - Choosing the front starts only the close-up (1 credit instead of 2). When the front came from a designer, the back still starts by itself from the designer's content, and `back` is refused with 409 `designer-back`.
+- ✅ 18.4 Web.
+  - `lib/back-answers.ts` and `studio/back-fields.tsx` hold the form. It shows in the "Mặt sau" card until the back is made, in "Cần designer hỗ trợ", and in "Nhờ designer" on the back.
+  - A made back has "Đổi tên, số" (team kits) or "Đổi nội dung" (printed shirts), which draws it again for 1 credit. An approved back does not change, so the team list stays right.
+  - Step 1 says that it is about the front. Answering the questions again keeps the back answers of the design.
+  - API tests: 602 pass. Playwright: 11 pass; `team-list.spec.ts` goes from choosing the front to the team list. Checked on desktop and at 375 px.

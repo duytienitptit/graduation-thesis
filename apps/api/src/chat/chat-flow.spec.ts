@@ -10,7 +10,7 @@ import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeAdapter } from '../realtime/realtime.adapter.js';
 import { TASK_EVENT, TasksService } from '../task/tasks.service.js';
-import { MESSAGE_EVENT } from './chat.service.js';
+import { MESSAGE_EVENT, RECEIPT_EVENT } from './chat.service.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
 
 const SPECS = {
@@ -277,6 +277,89 @@ describe('chat and completion', () => {
       expect(people[1].received[0].text).toBe('Có ai không?');
       expect(people[2].received).toEqual([]);
       people.forEach(({ socket }) => socket.disconnect());
+    });
+  });
+
+  describe('receipts', () => {
+    type Room = Awaited<ReturnType<typeof takenTask>>;
+    const say = (room: Room, who: Person, text: string) => {
+      // The list is in time order, and the test clock stands still.
+      now = new Date(now.getTime() + 1000);
+      return post(who, `/tasks/${room.taskId}/messages`, { text }).expect(201);
+    };
+    const states = async (room: Room) =>
+      (await get(room.customer, `/tasks/${room.taskId}/messages`).expect(200)).body.map(
+        (message: { text: string; receivedAt: string | null; seenAt: string | null }) => [
+          message.text,
+          message.receivedAt ? 'received' : 'sent',
+          message.seenAt ? 'seen' : 'unseen',
+        ],
+      );
+
+    it("marks only the other person's messages, first received and then seen", async () => {
+      const room = await takenTask();
+      const other = await takenTask();
+      await say(room, room.customer, 'từ khách');
+      await say(room, room.designer, 'từ designer');
+      await say(other, other.customer, 'task khác');
+
+      await post(room.designer, '/messages/received').expect(204);
+      expect(await states(room)).toEqual([
+        ['từ khách', 'received', 'unseen'],
+        ['từ designer', 'sent', 'unseen'],
+      ]);
+      expect(await states(other)).toEqual([['task khác', 'sent', 'unseen']]);
+
+      // Opening the chat also counts as received.
+      await post(room.designer, `/tasks/${room.taskId}/seen`).expect(204);
+      await post(room.customer, `/tasks/${room.taskId}/seen`).expect(204);
+      expect(await states(room)).toEqual([
+        ['từ khách', 'received', 'seen'],
+        ['từ designer', 'received', 'seen'],
+      ]);
+    });
+
+    it('keeps the first time, and tells the writer live', async () => {
+      const room = await takenTask();
+      const { body: message } = await say(room, room.customer, 'Xong chưa?');
+      const socket = io(url, {
+        auth: { token: room.customer.token },
+        transports: ['websocket'],
+      });
+      const events: unknown[] = [];
+      socket.on(RECEIPT_EVENT, (event) => events.push(event));
+      await new Promise<void>((resolve) => socket.on('connect', () => resolve()));
+
+      const first = now;
+      await post(room.designer, '/messages/received').expect(204);
+      now = new Date(first.getTime() + 60_000);
+      await post(room.designer, `/tasks/${room.taskId}/seen`).expect(204);
+      await post(room.designer, `/tasks/${room.taskId}/seen`).expect(204);
+
+      await waitFor(async () => events.length >= 2);
+      expect(events).toEqual([
+        {
+          taskId: room.taskId,
+          messages: [{ id: message.id, receivedAt: first.toISOString(), seenAt: null }],
+        },
+        {
+          taskId: room.taskId,
+          messages: [
+            { id: message.id, receivedAt: first.toISOString(), seenAt: now.toISOString() },
+          ],
+        },
+      ]);
+      socket.disconnect();
+    });
+
+    it('marks nothing for a manager or a stranger', async () => {
+      const room = await takenTask();
+      await say(room, room.customer, 'Chào bạn');
+      for (const role of ['ADMIN', 'CUSTOMER'] as const) {
+        await post(await newUser(role), `/tasks/${room.taskId}/seen`).expect(403);
+      }
+      await post(await newUser('ADMIN'), '/messages/received').expect(403);
+      expect(await states(room)).toEqual([['Chào bạn', 'sent', 'unseen']]);
     });
   });
 

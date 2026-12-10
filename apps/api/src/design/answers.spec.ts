@@ -104,6 +104,17 @@ describe('the shopping-style questions', () => {
     expect(fromScratch).toEqual(expect.arrayContaining(['occasion', 'style', 'theme']));
   });
 
+  it('asks about the back only when the back is made', () => {
+    const printed = QUESTION_SETS.PRINTED;
+    const ids = (step?: 'back') =>
+      missingRequired(printed, { template: 'none', back_print: 'printed' }, step).map(
+        (e) => e.questionId,
+      );
+    expect(ids()).not.toContain('back_description');
+    expect(ids('back')).toEqual(['back_description']);
+    expect(missingRequired(FOOTBALL, {}, 'back').map((e) => e.questionId)).toEqual(['back_print']);
+  });
+
   it('needs a description only for the theme "other"', () => {
     const printed = QUESTION_SETS.PRINTED;
     const base = { template: 'none', theme: 'animals' };

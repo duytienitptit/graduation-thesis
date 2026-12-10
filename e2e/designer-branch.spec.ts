@@ -109,6 +109,66 @@ test('a task goes from the customer through a designer to a locked product', asy
     await expect(designer.getByText('Chào bạn, mèo to hơn nhé')).toBeVisible();
   });
 
+  await test.step('Enter sends one message, also from a Vietnamese keyboard', async () => {
+    const box = customer.getByLabel('Tin nhắn', { exact: true }).last();
+    const sent = customer.getByTestId('message-TEXT');
+    const before = await sent.count();
+
+    // The keyboard's Enter arrives twice: once to finish the word, then as a real Enter.
+    await box.fill('Bạn ơi');
+    await box.evaluate((element) => {
+      for (const isComposing of [true, false]) {
+        element.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            key: 'Enter',
+            isComposing,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      }
+    });
+    await expect(box).toHaveValue('');
+
+    // A second Enter before the first message is sent.
+    await box.fill('Mèo đội mũ đỏ nhé');
+    await box.evaluate((element) => {
+      for (let press = 0; press < 2; press++) {
+        element.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }),
+        );
+      }
+    });
+    await expect(box).toHaveValue('');
+
+    await customer.reload();
+    await expect(sent.filter({ hasText: 'Mèo đội mũ đỏ nhé' }).first()).toBeVisible();
+    await expect(sent).toHaveCount(before + 2);
+  });
+
+  await test.step('the last message says sent, received or seen', async () => {
+    const status = customer.getByTestId('message-status');
+    const chat = designer.url();
+    await expect(status).toHaveText('Đã xem');
+
+    // Away from the website, then on another page of it, then back in the chat.
+    await designer.goto('about:blank');
+    await say(customer, 'Bạn còn đó không?');
+    await expect(customer.getByText('Bạn còn đó không?')).toBeVisible();
+    await expect(status).toHaveText('Đã gửi');
+    await designer.goto('/designer');
+    await expect(status).toHaveText('Đã nhận');
+    await say(customer, 'Nhắn mình nhé');
+    await expect(customer.getByText('Nhắn mình nhé')).toBeVisible();
+    await expect(status).toHaveText('Đã nhận');
+    await designer.goto(chat);
+    await expect(status).toHaveText('Đã xem');
+
+    await customer.reload();
+    await expect(status).toHaveText('Đã xem');
+    await customer.screenshot({ path: 'test-results/customer-receipts.png', fullPage: true });
+  });
+
   await test.step('nothing can finish before the customer agrees', async () => {
     await expect(designer.getByTestId('final-hint')).toBeVisible();
     await expect(designer.getByRole('button', { name: 'Hoàn thành', exact: true })).toBeDisabled();
@@ -212,6 +272,12 @@ async function sessionAtViews(request: APIRequestContext, token: string) {
     data: { versionId: versions[0].id },
   });
   expect(chosen.ok()).toBe(true);
+  const back = (await chosen.json()).find((view: { type: string }) => view.type === 'BACK');
+  const made = await request.post(`${API}/design/sessions/${sessionId}/views/${back.id}/generate`, {
+    headers: auth(token),
+    data: { back: { back_print: 'plain' } },
+  });
+  expect(made.ok()).toBe(true);
   await expect
     .poll(async () =>
       (await workspaceOf(request, token, sessionId)).views

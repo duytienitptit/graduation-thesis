@@ -64,6 +64,12 @@ export class ChatController {
     return this.chat.send(user, id, body);
   }
 
+  @Post('seen')
+  @HttpCode(204)
+  seen(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.chat.markSeen(user, id);
+  }
+
   @Roles(Role.DESIGNER)
   @Post('samples')
   sendSample(
@@ -93,5 +99,18 @@ export class ChatController {
     @Body() body: SendFinalDto,
   ) {
     return this.chat.sendFinal(user, id, body);
+  }
+}
+
+/** Not about one task: the browser says once that all messages to this person have arrived. */
+@Controller('messages')
+export class MessageReceiptsController {
+  constructor(private readonly chat: ChatService) {}
+
+  @Roles(Role.CUSTOMER, Role.DESIGNER)
+  @Post('received')
+  @HttpCode(204)
+  received(@CurrentUser() user: AuthUser) {
+    return this.chat.markReceived(user);
   }
 }

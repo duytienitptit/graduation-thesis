@@ -3974,6 +3974,19 @@ async function main() {
     }
   }
 
+  // As in the receipts migration: a message that got an answer was seen.
+  await prisma.$executeRaw`
+    UPDATE "TaskMessage" AS m
+    SET "receivedAt" = answer."at", "seenAt" = answer."at"
+    FROM (
+      SELECT q."id", MIN(a."createdAt") AS "at"
+      FROM "TaskMessage" q
+      JOIN "TaskMessage" a
+        ON a."taskId" = q."taskId" AND a."senderId" <> q."senderId" AND a."createdAt" > q."createdAt"
+      GROUP BY q."id"
+    ) AS answer
+    WHERE m."id" = answer."id"`;
+
   for (const log of auditLogs) {
     await prisma.auditLog.create({
       data: {

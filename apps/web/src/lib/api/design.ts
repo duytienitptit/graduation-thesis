@@ -140,19 +140,25 @@ export const chooseMainImage = (id: string, versionId: string) =>
     body: JSON.stringify({ versionId }),
   });
 
-const viewAction = (action: string) => (id: string, viewId: string) =>
-  api<unknown>(`/design/sessions/${id}/views/${viewId}/${action}`, { method: 'POST' });
+const viewAction = (id: string, viewId: string, action: string, body: object = {}) =>
+  api<unknown>(`/design/sessions/${id}/views/${viewId}/${action}`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
 
-export const generateView = viewAction('generate');
+/** `back` is what the back prints; only the back view takes it. */
+export const generateView = (id: string, viewId: string, back?: Answers) =>
+  viewAction(id, viewId, 'generate', { back });
 
 /** "Tạo lại": with a note, the AI edits the view's image as asked; without, it draws the view again. */
 export const regenerateView = (id: string, viewId: string, note = '') =>
-  api<unknown>(`/design/sessions/${id}/views/${viewId}/regenerate`, {
-    method: 'POST',
-    body: JSON.stringify(note.trim() ? { note: note.trim() } : {}),
-  });
+  viewAction(id, viewId, 'regenerate', note.trim() ? { note: note.trim() } : {});
 
-export const approveView = viewAction('approve');
+/** Draws a made back again with other content. */
+export const changeBack = (id: string, viewId: string, back: Answers) =>
+  viewAction(id, viewId, 'regenerate', { back });
+
+export const approveView = (id: string, viewId: string) => viewAction(id, viewId, 'approve');
 
 export const lockProduct = (id: string) =>
   api<unknown>(`/design/sessions/${id}/lock`, { method: 'POST' });

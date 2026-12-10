@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { Clock } from '../common/clock.js';
 import { isWorkingHours } from '../common/vietnam-time.js';
+import { withBackAnswers } from '../design/back-answers.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { Role } from '../generated/prisma/enums.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
@@ -30,6 +31,12 @@ type SummaryTask = Prisma.TaskGetPayload<{
 export type ClaimResult =
   { ok: true; taskId: string } | { ok: false; reason: 'already-taken' | 'designer-busy' };
 
+export interface TaskRequest {
+  requirement: string;
+  /** Raw answers to the back questions. */
+  back?: Record<string, unknown>;
+}
+
 class ClaimRefused extends Error {
   constructor(readonly reason: 'already-taken' | 'designer-busy') {
     super(reason);
@@ -46,7 +53,12 @@ export class TasksService {
   ) {}
 
   /** Moves the session to the designer branch, which ends AI editing while it waits. */
-  async create(customer: AuthUser, sessionId: string, versionId: string, requirement: string) {
+  async create(
+    customer: AuthUser,
+    sessionId: string,
+    versionId: string,
+    { requirement, back }: TaskRequest,
+  ) {
     const session = await this.prisma.designSession.findUnique({ where: { id: sessionId } });
     if (!session || session.hiddenAt) throw new NotFoundException();
     if (session.customerId !== customer.id) throw new ForbiddenException();
@@ -65,7 +77,11 @@ export class TasksService {
 
       const { count } = await tx.designSession.updateMany({
         where: { id: sessionId, status: 'ANSWERED' },
-        data: { status: 'DESIGNER' },
+        data: {
+          status: 'DESIGNER',
+          // The designer makes the back, so the customer says here what it prints.
+          ...(back ? { answers: withBackAnswers(session, back) as Prisma.InputJsonObject } : {}),
+        },
       });
       if (!count) throw new ConflictException('A task cannot be created now');
 
@@ -89,7 +105,12 @@ export class TasksService {
    * Asks a designer for one view the AI did not get right. The front is the main image,
    * so it is sent along and cannot be the target.
    */
-  async createForView(customer: AuthUser, sessionId: string, viewId: string, requirement: string) {
+  async createForView(
+    customer: AuthUser,
+    sessionId: string,
+    viewId: string,
+    { requirement, back }: TaskRequest,
+  ) {
     const session = await this.prisma.designSession.findUnique({ where: { id: sessionId } });
     if (!session) throw new NotFoundException();
     if (session.customerId !== customer.id) throw new ForbiddenException();
@@ -116,7 +137,19 @@ export class TasksService {
 
       const front = await tx.productView.findFirstOrThrow({
         where: { sessionId, type: 'FRONT' },
+        include: { version: { select: { source: true } } },
       });
+      if (back) {
+        if (view.type !== 'BACK') throw new BadRequestException('Only the back has back answers');
+        // A designer's front came with the designer's own back content, which counts instead.
+        if (front.version?.source === 'DESIGNER') {
+          throw new ConflictException({ code: 'designer-back' });
+        }
+        await tx.designSession.update({
+          where: { id: sessionId },
+          data: { answers: withBackAnswers(current, back) as Prisma.InputJsonObject },
+        });
+      }
       return tx.task.create({
         data: {
           sessionId,

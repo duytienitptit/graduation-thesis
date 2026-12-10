@@ -25,24 +25,20 @@ import {
   type Quote,
 } from '@/lib/api';
 import { homeFor, useApp } from '@/lib/app-context';
+import { savedBackAnswers } from '@/lib/back-answers';
 import { services, type Service } from '@/lib/studio-catalog';
 import {
   applyTemplate,
-  BACK_CHOICES,
   buildAnswers,
   clearLocalDraft,
   effectiveTemplate,
   emptyValues,
-  FONTS,
   IMAGE_STYLES,
   isTeam,
   loadLocalDraft,
   LOGO_POSITIONS,
-  LONG_NAME,
   missingItems,
   PLACEMENTS,
-  printsName,
-  printsNumber,
   saveLocalDraft,
   valuesFromAnswers,
   type StudioFile,
@@ -302,14 +298,16 @@ export function DesignSetup({
       const current = await uploads(values);
       const draft = await draftFor(current);
       const chosen = ofService.find((t) => t.id === effectiveTemplate(current));
-      await saveAnswers(
-        draft.id,
-        buildAnswers(current, chosen, {
+      await saveAnswers(draft.id, {
+        ...buildAnswers(current, chosen, {
           art: current.art?.id,
           logo: current.logoFile?.id,
           reference: current.reference?.id,
         }),
-      );
+        ...(session?.specSnapshot.product.shirtType === current.service
+          ? savedBackAnswers(session.answers)
+          : {}),
+      });
       if (!generate) {
         clearLocalDraft();
         notify('Đã lưu nháp vào tài khoản.');
@@ -462,7 +460,7 @@ export function DesignSetup({
                   />
                 )}
               </Section>
-              <Section title="Chữ và mặt sau">
+              <Section title="Chữ">
                 <FieldLabel>
                   <span>Chữ in kèm hình (không bắt buộc)</span>
                   <Input
@@ -472,29 +470,6 @@ export function DesignSetup({
                     placeholder="Ví dụ: 12A1 - Mãi bên nhau"
                   />
                 </FieldLabel>
-                <div className="space-y-1.5">
-                  <p className="text-sm font-semibold">Mặt sau</p>
-                  <Chips
-                    label="Mặt sau"
-                    value={values.backPrint}
-                    onChange={(v) => set({ backPrint: v })}
-                    options={[
-                      { value: 'plain', label: 'Để trơn' },
-                      { value: 'printed', label: 'Có in' },
-                    ]}
-                  />
-                </div>
-                {values.backPrint === 'printed' && (
-                  <FieldLabel>
-                    <span>Mặt sau in gì?</span>
-                    <Input
-                      maxLength={300}
-                      value={values.backText}
-                      onChange={(e) => set({ backText: e.target.value })}
-                      placeholder="Ví dụ: chữ CLASS OF 2026 nhỏ giữa lưng"
-                    />
-                  </FieldLabel>
-                )}
               </Section>
             </>
           ) : (
@@ -585,78 +560,16 @@ export function DesignSetup({
                   </div>
                 )}
               </Section>
-              <Section
-                title="Tên và số sau lưng"
-                hint="Đây là tên và số để xem thử trên mẫu. Tên và số của từng người bạn nhập ở bước sau."
-              >
-                <Chips
-                  label="In sau lưng"
-                  options={BACK_CHOICES}
-                  value={values.back}
-                  onChange={(v) => set({ back: v })}
-                />
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {printsName(values.back) && (
-                    <FieldLabel>
-                      <span>Tên mẫu</span>
-                      <Input
-                        maxLength={40}
-                        value={values.sampleName}
-                        onChange={(e) => set({ sampleName: e.target.value })}
-                        placeholder="Ví dụ: MINH ANH"
-                      />
-                    </FieldLabel>
-                  )}
-                  {printsNumber(values.back) && (
-                    <FieldLabel>
-                      <span>Số áo mẫu</span>
-                      <Input
-                        inputMode="numeric"
-                        maxLength={3}
-                        value={values.sampleNumber}
-                        onChange={(e) => set({ sampleNumber: e.target.value.replace(/\D/g, '') })}
-                        placeholder="10"
-                      />
-                    </FieldLabel>
-                  )}
-                </div>
-                {printsName(values.back) && [...values.sampleName.trim()].length > LONG_NAME && (
-                  <div className="space-y-1.5">
-                    <p className="text-sm font-semibold">Tên dài: in mấy dòng?</p>
-                    <Chips
-                      label="Số dòng cho tên dài"
-                      value={values.nameLines}
-                      onChange={(v) => set({ nameLines: v })}
-                      options={[
-                        { value: '1', label: 'Một dòng' },
-                        { value: '2', label: 'Hai dòng' },
-                      ]}
-                    />
-                  </div>
-                )}
-                {values.back !== 'none' && (
-                  <div className="space-y-1.5">
-                    <p className="text-sm font-semibold">Kiểu chữ</p>
-                    <Chips
-                      label="Kiểu chữ"
-                      value={FONTS.includes(values.font) ? values.font : ''}
-                      onChange={(v) => set({ font: v })}
-                      options={FONTS.map((f) => ({ value: f, label: f }))}
-                    />
-                    <Input
-                      aria-label="Hoặc nhập tên font"
-                      maxLength={60}
-                      value={FONTS.includes(values.font) ? '' : values.font}
-                      onChange={(e) => set({ font: e.target.value || FONTS[0] })}
-                      placeholder="Hoặc nhập tên font bạn thích"
-                      className="max-w-xs"
-                    />
-                  </div>
-                )}
-              </Section>
             </>
           )}
-          <Section title="Ghi chú">
+          <Section
+            title="Ghi chú"
+            hint={
+              team
+                ? 'Đây là mặt trước. Tên và số sau lưng bạn chọn ở phần Mặt sau, sau khi chọn mẫu.'
+                : 'Đây là mặt trước. Mặt sau bạn thiết kế sau khi chọn mẫu.'
+            }
+          >
             <Textarea
               aria-label="Ghi chú cho thiết kế"
               rows={3}

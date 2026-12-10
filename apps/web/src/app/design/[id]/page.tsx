@@ -281,9 +281,11 @@ export default function DesignSessionPage() {
           <DesignStudio
             sessionId={id}
             printed={spec.product.shirtType === 'PRINTED'}
+            answers={answers}
             hasLogo={answers.has_logo === 'yes'}
             logoPosition={logoPosition}
             onWorkspace={setWorkspace}
+            onAnswers={loadSession}
             onContinue={() => go(1)}
           />
         )}

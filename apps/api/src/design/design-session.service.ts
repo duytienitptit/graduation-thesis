@@ -19,7 +19,8 @@ import {
 import { chooseOptions, quote, rosterQuote } from '../integrations/catalog/pricing.js';
 import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { AnswerError, Answers, cleanAnswers, missingRequired, uploadedFileIds } from './answers.js';
+import { Answers, cleanAnswers, missingRequired, uploadedFileIds } from './answers.js';
+import { invalidAnswers } from './back-answers.js';
 import { QUESTION_SETS } from './question-sets.js';
 import { NO_TEMPLATE } from './templates.js';
 import { TemplatesService } from './templates.service.js';
@@ -291,8 +292,4 @@ export class DesignSessionService {
       quote: quote(product, chosen, specs.quantity),
     };
   }
-}
-
-function invalidAnswers(errors: AnswerError[]) {
-  return new BadRequestException({ message: 'Invalid answers', errors });
 }

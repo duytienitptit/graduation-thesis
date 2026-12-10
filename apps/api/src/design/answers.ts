@@ -108,11 +108,30 @@ const isRequired = (question: Question, answers: Answers) =>
   (!!question.requiredWhen &&
     answers[question.requiredWhen.questionId] === question.requiredWhen.equals);
 
-export function missingRequired(set: QuestionSet, answers: Answers): AnswerError[] {
+/** What one step still needs: the questions before the first image, or the ones about the back. */
+export function missingRequired(
+  set: QuestionSet,
+  answers: Answers,
+  step: 'front' | 'back' = 'front',
+): AnswerError[] {
   return questionsOf(set)
+    .filter((question) => !!question.atBack === (step === 'back'))
     .filter((question) => isRequired(question, answers) && isVisible(question, answers))
     .filter((question) => isEmpty(answers[question.id]))
     .map((question) => ({ questionId: question.id, code: 'required' }));
+}
+
+/** Replaces the answers about the back and keeps all others. `raw` may hold nothing else. */
+export function replaceBackAnswers(set: QuestionSet, saved: Answers, raw: Record<string, unknown>) {
+  const questions = questionsOf(set).filter((question) => question.atBack);
+  const { answers: back, errors } = cleanAnswers({ sections: [{ title: '', questions }] }, raw);
+  const kept = Object.fromEntries(
+    Object.entries(saved).filter(([id]) => !questions.some((question) => question.id === id)),
+  );
+  return {
+    answers: { ...kept, ...back } as Answers,
+    errors: errors.length ? errors : missingRequired(set, back, 'back'),
+  };
 }
 
 /** The uploaded file ids inside a set of answers. */

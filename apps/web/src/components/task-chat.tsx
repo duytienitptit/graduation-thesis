@@ -1,6 +1,14 @@
 'use client';
 
-import { ChangeEvent, FormEvent, KeyboardEvent, useEffect, useRef, useState } from 'react';
+import {
+  ChangeEvent,
+  FormEvent,
+  Fragment,
+  KeyboardEvent,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { ErrorNote } from '@/components/error-note';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -8,6 +16,7 @@ import { Textarea } from '@/components/ui/input';
 import {
   agreeToSample,
   ApiError,
+  markTaskSeen,
   sendSample,
   sendTaskMessage,
   TaskDetail,
@@ -135,6 +144,28 @@ function Bubble({ message, task, busy, onAgree }: BubbleProps) {
   );
 }
 
+const statusText = (message: TaskMessage) =>
+  message.seenAt ? 'Đã xem' : message.receivedAt ? 'Đã nhận' : 'Đã gửi';
+
+/** Marks the other person's messages as seen while this chat is open in the tab in front. */
+function useMarkSeen({ task, messages }: TaskRoom) {
+  const taskId = task?.id;
+  const side = task?.side;
+  const unseen = messages.findLast((message) => message.senderRole !== side && !message.seenAt)?.id;
+
+  useEffect(() => {
+    if (!taskId || side === 'ADMIN' || !unseen) return;
+    const mark = () => {
+      if (document.visibilityState !== 'visible') return;
+      // A failed one is tried again with the next message or visit.
+      void markTaskSeen(taskId).catch(() => undefined);
+    };
+    mark();
+    document.addEventListener('visibilitychange', mark);
+    return () => document.removeEventListener('visibilitychange', mark);
+  }, [taskId, side, unseen]);
+}
+
 const failureText = (e: unknown) => {
   const failure = e as ApiError;
   return failure.status === 409 ? 'Task này đã kết thúc, không gửi được nữa.' : failure.message;
@@ -148,6 +179,8 @@ export function TaskChat({ room }: { room: TaskRoom }) {
   const list = useRef<HTMLOListElement>(null);
   const following = useRef(true);
   const lastTop = useRef(0);
+  // State updates too late to stop a second Enter in the same moment.
+  const sending = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const sampleInput = useRef<HTMLInputElement>(null);
 
@@ -156,24 +189,28 @@ export function TaskChat({ room }: { room: TaskRoom }) {
   };
 
   useEffect(follow, [messages.length]);
+  useMarkSeen(room);
 
   if (!task) return null;
 
   const taskId = task.id;
   const open = task.status === 'ASSIGNED' && task.side !== 'ADMIN';
   const designer = task.side === 'DESIGNER';
+  const lastOwn = messages.findLast((message) => message.senderRole === task.side);
 
   async function run(action: () => Promise<unknown>) {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setError(null);
     try {
       await action();
-      setText('');
-      return true;
+      // Keeps what was typed while this message was on its way.
+      setText((current) => (current === text ? '' : current));
     } catch (e) {
       setError(failureText(e));
-      return false;
     } finally {
+      sending.current = false;
       setBusy(false);
     }
   }
@@ -205,6 +242,8 @@ export function TaskChat({ room }: { room: TaskRoom }) {
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    // A Vietnamese keyboard's Enter first finishes the word, then comes again as a real Enter.
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       submit();
@@ -247,7 +286,17 @@ export function TaskChat({ room }: { room: TaskRoom }) {
           </li>
         )}
         {messages.map((message) => (
-          <Bubble key={message.id} message={message} task={task} busy={busy} onAgree={agree} />
+          <Fragment key={message.id}>
+            <Bubble message={message} task={task} busy={busy} onAgree={agree} />
+            {message === lastOwn && task.side !== 'ADMIN' && (
+              <li
+                data-testid="message-status"
+                className="-mt-2 ml-auto text-xs text-muted-foreground"
+              >
+                {statusText(message)}
+              </li>
+            )}
+          </Fragment>
         ))}
       </ol>
 

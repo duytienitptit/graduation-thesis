@@ -6,11 +6,13 @@ import { io } from 'socket.io-client';
 import { AiTextNote } from '@/components/ai-text-note';
 import { ErrorNote } from '@/components/error-note';
 import { ProductViews } from '@/components/product-views';
+import { BackFields } from '@/components/studio/back-fields';
 import { TaskChatPanel } from '@/components/task-chat';
 import { TaskWaiting } from '@/components/task-waiting';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/input';
 import {
+  type Answers,
   ApiError,
   apiUrl,
   chooseMainImage,
@@ -22,6 +24,7 @@ import {
   getWorkspace,
   Workspace,
 } from '@/lib/api';
+import { backFromAnswers, buildBackAnswers, missingBack } from '@/lib/back-answers';
 import { cn } from '@/lib/utils';
 import { closeUpLabel } from '@/lib/views';
 
@@ -69,10 +72,13 @@ interface StudioProps {
   sessionId: string;
   /** A printed shirt: the edit hint talks about the print, not a logo or collar. */
   printed: boolean;
+  answers: Answers;
   hasLogo: boolean;
   logoPosition?: string;
   /** Told about every workspace the studio loads, so the page knows which steps are open. */
   onWorkspace?: (workspace: Workspace) => void;
+  /** The back content was saved, so the page's copy of the answers is old. */
+  onAnswers?: () => void;
   /** Opens step 2 once the 3 views are approved. */
   onContinue?: () => void;
 }
@@ -80,9 +86,11 @@ interface StudioProps {
 export function DesignStudio({
   sessionId,
   printed,
+  answers,
   hasLogo,
   logoPosition,
   onWorkspace,
+  onAnswers,
   onContinue,
 }: StudioProps) {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
@@ -92,6 +100,9 @@ export function DesignStudio({
   const [confirming, setConfirming] = useState(false);
   const [askingDesigner, setAskingDesigner] = useState(false);
   const [requirement, setRequirement] = useState('');
+  const [back, setBack] = useState(() => backFromAnswers(answers));
+  const [triedTask, setTriedTask] = useState(false);
+  const backMissing = missingBack(!printed, back);
   const [error, setError] = useState<string | null>(null);
 
   const onWorkspaceRef = useRef(onWorkspace);
@@ -150,9 +161,13 @@ export function DesignStudio({
   async function submitTask(event: FormEvent) {
     event.preventDefault();
     if (!selectedId || !requirement.trim()) return;
-    if (await run(() => createTask(sessionId, selectedId, requirement))) {
+    setTriedTask(true);
+    if (backMissing.length) return;
+    const content = buildBackAnswers(!printed, back);
+    if (await run(() => createTask(sessionId, selectedId, requirement, content))) {
       setAskingDesigner(false);
       setRequirement('');
+      onAnswers?.();
     }
   }
 
@@ -172,9 +187,12 @@ export function DesignStudio({
         <ProductViews
           sessionId={sessionId}
           workspace={workspace}
+          team={!printed}
+          answers={answers}
           hasLogo={hasLogo}
           logoPosition={logoPosition}
           reload={reload}
+          onAnswers={onAnswers}
           onContinue={onContinue}
         />
         {workspace.task?.status === 'DONE' && (
@@ -394,6 +412,20 @@ export function DesignStudio({
                 onChange={(event) => setRequirement(event.target.value)}
                 className="mt-3"
               />
+              <div className="mt-4 space-y-3 border-t border-border pt-4" data-testid="task-back">
+                <div>
+                  <p className="text-base font-medium text-foreground">Mặt sau in gì?</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    Designer làm luôn mặt sau cho bạn.
+                  </p>
+                </div>
+                <BackFields team={!printed} values={back} onChange={setBack} />
+                {triedTask && backMissing.length > 0 && (
+                  <p role="alert" className="text-xs font-medium text-destructive">
+                    Còn thiếu: {backMissing.join(', ')}.
+                  </p>
+                )}
+              </div>
               <div className="mt-3.5 flex flex-wrap gap-2">
                 <Button type="submit" size="lg" disabled={sending || !requirement.trim()}>
                   Gửi cho designer
@@ -415,8 +447,9 @@ export function DesignStudio({
               {confirming ? (
                 <div className="rounded-md bg-surface-subtle p-4">
                   <p className="text-sm leading-relaxed text-foreground">
-                    Sau khi chọn, mẫu này không sửa bằng AI được nữa. Hệ thống sẽ tạo mặt sau và{' '}
-                    {closeUpLabel(hasLogo).toLowerCase()}, dùng 2 lượt.
+                    Sau khi chọn, mẫu này không sửa bằng AI được nữa. Hệ thống sẽ tạo{' '}
+                    {closeUpLabel(hasLogo).toLowerCase()}, dùng 1 lượt. Sau đó bạn chọn nội dung{' '}
+                    {printed ? 'in' : 'tên, số'} để tạo mặt sau.
                   </p>
                   <div className="mt-3.5 flex flex-wrap gap-2">
                     <Button

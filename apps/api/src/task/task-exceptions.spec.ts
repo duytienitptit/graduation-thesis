@@ -412,6 +412,41 @@ describe('task exceptions', () => {
     });
   });
 
+  describe('a whole-shirt task', () => {
+    it('carries the back answers of a team kit to the designer', async () => {
+      const customer = await newUser('CUSTOMER');
+      const { sessionId, versionId } = await answeredSession(customer);
+      await prisma.designSession.update({
+        where: { id: sessionId },
+        data: {
+          specSnapshot: {
+            ...SPECS,
+            product: { id: 'football-shirt', name: 'Áo bóng đá', shirtType: 'FOOTBALL' },
+          },
+          answers: { notes: 'Viền cổ trắng' },
+        },
+      });
+      const path = `/design/sessions/${sessionId}/tasks`;
+      const back = { back_print: 'printed', sample_name: 'TIẾN', sample_number: '7' };
+      const body = { versionId, requirement: 'Làm cả áo' };
+      await post(customer, path, { ...body, back: { sample_name: 'TIẾN' } }).expect(400);
+      const { body: created } = await post(customer, path, { ...body, back }).expect(201);
+
+      const session = await prisma.designSession.findUniqueOrThrow({ where: { id: sessionId } });
+      expect(session).toMatchObject({
+        status: 'DESIGNER',
+        answers: { notes: 'Viền cổ trắng', ...back },
+      });
+      const detail = await request(server())
+        .get(`/tasks/${created.id}`)
+        .set(...bearer(customer.token))
+        .expect(200);
+      expect(detail.body.answers.map((answer: { text: string }) => answer.text)).toEqual(
+        expect.arrayContaining(['Có in', 'TIẾN', '7']),
+      );
+    });
+  });
+
   describe('a task for one view', () => {
     const createFor = (room: Awaited<ReturnType<typeof viewsSession>>, viewId: string) =>
       post(room.customer, `/design/sessions/${room.sessionId}/views/${viewId}/tasks`, {
@@ -430,6 +465,42 @@ describe('task exceptions', () => {
       expect((await createFor(room, room.back.id).expect(409)).body.code).toBe(
         'view-with-designer',
       );
+    });
+
+    it('saves what the back prints, and only for the back', async () => {
+      const room = await viewsSession();
+      const ask = (viewId: string, back: object) =>
+        post(room.customer, `/design/sessions/${room.sessionId}/views/${viewId}/tasks`, {
+          requirement: 'Làm mặt sau',
+          back,
+        });
+      await ask(room.back.id, { back_print: 'printed' }).expect(400);
+      const back = { back_print: 'printed', back_description: 'Chữ ĐỘI A' };
+      const closeUp = await prisma.productView.findFirstOrThrow({
+        where: { sessionId: room.sessionId, type: 'CLOSE_UP' },
+      });
+      await prisma.productView.update({ where: { id: closeUp.id }, data: { status: 'READY' } });
+      await ask(closeUp.id, back).expect(400);
+
+      await ask(room.back.id, back).expect(201);
+      const session = await prisma.designSession.findUniqueOrThrow({
+        where: { id: room.sessionId },
+      });
+      expect(session.answers).toMatchObject(back);
+    });
+
+    it('takes no back content when the front came from a designer', async () => {
+      const room = await viewsSession();
+      await prisma.designVersion.update({
+        where: { id: room.front.versionId! },
+        data: { source: 'DESIGNER' },
+      });
+      const res = await post(
+        room.customer,
+        `/design/sessions/${room.sessionId}/views/${room.back.id}/tasks`,
+        { requirement: 'Làm mặt sau', back: { back_print: 'plain' } },
+      ).expect(409);
+      expect(res.body.code).toBe('designer-back');
     });
 
     it('keeps the session at the views step, and blocks only that view and locking', async () => {

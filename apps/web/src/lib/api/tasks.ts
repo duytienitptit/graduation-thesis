@@ -1,5 +1,6 @@
 import { type Role, type TaskStatus } from '@shirt-design/shared';
 import { api } from './client';
+import { type Answers } from './design';
 
 export interface DesignTask {
   id: string;
@@ -14,10 +15,11 @@ export interface DesignTask {
 export const isOpenTask = (task: DesignTask | null | undefined) =>
   task?.status === 'WAITING' || task?.status === 'ASSIGNED';
 
-export const createViewTask = (id: string, viewId: string, requirement: string) =>
+/** `back` is what the back prints, when the designer makes the back. */
+export const createViewTask = (id: string, viewId: string, requirement: string, back?: Answers) =>
   api<unknown>(`/design/sessions/${id}/views/${viewId}/tasks`, {
     method: 'POST',
-    body: JSON.stringify({ requirement }),
+    body: JSON.stringify({ requirement, back }),
   });
 
 export const cancelTask = (id: string) => api<void>(`/tasks/${id}/cancel`, { method: 'POST' });
@@ -25,10 +27,10 @@ export const cancelTask = (id: string) => api<void>(`/tasks/${id}/cancel`, { met
 export const closeTask = (id: string, reason: string) =>
   api<void>(`/tasks/${id}/close`, { method: 'POST', body: JSON.stringify({ reason }) });
 
-export const createTask = (id: string, versionId: string, requirement: string) =>
+export const createTask = (id: string, versionId: string, requirement: string, back: Answers) =>
   api<unknown>(`/design/sessions/${id}/tasks`, {
     method: 'POST',
-    body: JSON.stringify({ versionId, requirement }),
+    body: JSON.stringify({ versionId, requirement, back }),
   });
 
 export interface DesignerSummary {
@@ -93,14 +95,24 @@ export interface TaskDetail {
 export interface TaskMessage {
   id: string;
   taskId: string;
+  senderId: string;
   senderName: string;
   senderRole: Role;
   kind: 'TEXT' | 'FILE' | 'SAMPLE' | 'FINAL';
   text: string | null;
   versionId: string | null;
   createdAt: string;
+  /** When the other person's browser got it, on any page, and when they had the chat open. */
+  receivedAt: string | null;
+  seenAt: string | null;
   imageUrl: string | null;
   attachment: { url: string; mimeType: string } | null;
+}
+
+/** The `task.receipt` event: messages of one task that arrived or were seen. */
+export interface TaskReceipt {
+  taskId: string;
+  messages: Pick<TaskMessage, 'id' | 'receivedAt' | 'seenAt'>[];
 }
 
 export const getTask = (id: string) => api<TaskDetail>(`/tasks/${id}`);
@@ -109,6 +121,11 @@ export const getTaskMessages = (id: string) => api<TaskMessage[]>(`/tasks/${id}/
 
 export const sendTaskMessage = (id: string, message: { text?: string; fileId?: string }) =>
   api<TaskMessage>(`/tasks/${id}/messages`, { method: 'POST', body: JSON.stringify(message) });
+
+/** This browser is on the website, so every message to this person has arrived. */
+export const markMessagesReceived = () => api<void>('/messages/received', { method: 'POST' });
+
+export const markTaskSeen = (id: string) => api<void>(`/tasks/${id}/seen`, { method: 'POST' });
 
 export const sendSample = (id: string, fileId: string, text?: string) =>
   api<TaskMessage>(`/tasks/${id}/samples`, {

@@ -21,6 +21,8 @@ interface BaseQuestion {
   visibleWhen?: { questionId: string; equals: string };
   /** Required only when another question has this answer. */
   requiredWhen?: { questionId: string; equals: string };
+  /** Asked when the back is made, after the front is chosen, so the first image does not wait for it. */
+  atBack?: boolean;
 }
 
 export interface ChoiceQuestion extends BaseQuestion {

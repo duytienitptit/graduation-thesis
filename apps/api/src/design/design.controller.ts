@@ -83,7 +83,14 @@ class RedrawTextDto {
   versionId!: string;
 }
 
-class RegenerateViewDto {
+class GenerateViewDto {
+  /** For the back: the answers to its questions (`atBack` in the question sets). */
+  @IsOptional()
+  @IsObject()
+  back?: Record<string, unknown>;
+}
+
+class RegenerateViewDto extends GenerateViewDto {
   /** What to change on this view; empty draws the view again from the front. */
   @IsOptional()
   @IsString()
@@ -231,8 +238,9 @@ export class DesignController {
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('viewId', ParseUUIDPipe) viewId: string,
+    @Body() body: GenerateViewDto,
   ) {
-    return this.views.generate(user, id, viewId);
+    return this.views.generate(user, id, viewId, body?.back);
   }
 
   @Roles(Role.CUSTOMER)
@@ -243,7 +251,7 @@ export class DesignController {
     @Param('viewId', ParseUUIDPipe) viewId: string,
     @Body() body: RegenerateViewDto,
   ) {
-    return this.views.regenerate(user, id, viewId, body.note);
+    return this.views.regenerate(user, id, viewId, body);
   }
 
   @Roles(Role.CUSTOMER)

@@ -104,16 +104,34 @@ const teamName: Question = {
   required: false,
 };
 
-const sampleNameAndNumber: Question[] = [
-  { id: 'back_font', type: 'text', label: 'Kiểu chữ in', required: false },
-  { id: 'name_lines', type: 'text', label: 'Số dòng cho tên dài', required: false },
-  { id: 'logo_brief', type: 'text', label: 'Mô tả logo', required: false },
+const logoBrief: Question = {
+  id: 'logo_brief',
+  type: 'text',
+  label: 'Mô tả logo',
+  required: false,
+};
+
+const backPrint = choice(
+  'back_print',
+  'Mặt sau để trơn hay có in?',
+  [
+    { value: 'plain', label: 'Để trơn' },
+    { value: 'printed', label: 'Có in' },
+  ],
+  { atBack: true },
+);
+
+const teamBack: Question[] = [
+  backPrint,
+  { id: 'back_font', type: 'text', label: 'Kiểu chữ in', required: false, atBack: true },
+  { id: 'name_lines', type: 'text', label: 'Số dòng cho tên dài', required: false, atBack: true },
   {
     id: 'sample_name',
     type: 'text',
     label: 'Tên in thử trên ảnh mẫu',
     hint: 'Ví dụ: TUẤN. Tên và số thật của từng người sẽ chốt khi cửa hàng gọi cho bạn.',
     required: false,
+    atBack: true,
     placeholder: 'TUẤN',
   },
   {
@@ -121,6 +139,7 @@ const sampleNameAndNumber: Question[] = [
     type: 'text',
     label: 'Số in thử trên ảnh mẫu',
     required: false,
+    atBack: true,
     placeholder: '10',
   },
 ];
@@ -272,15 +291,13 @@ const PRINTED: QuestionSet = {
           { value: 'small-left-chest', label: 'Nhỏ ở ngực trái (người mặc)' },
           { value: 'full-front', label: 'In kín mặt trước' },
         ]),
-        choice('back_print', 'Mặt sau để trơn hay có in?', [
-          { value: 'plain', label: 'Để trơn' },
-          { value: 'printed', label: 'Có in' },
-        ]),
+        backPrint,
         {
           id: 'back_description',
           type: 'text',
           label: 'Mặt sau in gì?',
           required: true,
+          atBack: true,
           visibleWhen: { questionId: 'back_print', equals: 'printed' },
         },
       ],
@@ -311,7 +328,8 @@ const FOOTBALL: QuestionSet = {
         occasion,
         style,
         teamName,
-        ...sampleNameAndNumber,
+        logoBrief,
+        ...teamBack,
         { id: 'sponsor', type: 'text', label: 'Tên nhà tài trợ (nếu có)', required: false },
         ...shirtText,
       ],
@@ -339,7 +357,7 @@ const VOLLEYBALL: QuestionSet = {
     { title: 'Mẫu áo', questions: [template()] },
     {
       title: 'Nội dung in',
-      questions: [occasion, style, teamName, ...sampleNameAndNumber, ...shirtText],
+      questions: [occasion, style, teamName, logoBrief, ...teamBack, ...shirtText],
     },
     colours,
     logo,
