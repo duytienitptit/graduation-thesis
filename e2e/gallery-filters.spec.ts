@@ -13,7 +13,7 @@ test('the gallery finds templates by name without marks and by occasion, and kee
   await search.fill('meo den ramen');
   await expect(ramen).toBeVisible();
   await expect(capybara).toHaveCount(0);
-  await expect(page.getByRole('tab', { name: 'Bộ bóng đá (0)' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Đội tuyển & CLB (0)' })).toBeVisible();
   await expect(page).toHaveURL(/\/gallery\?tim=meo\+den\+ramen$/);
 
   // That template is not for companies.

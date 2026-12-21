@@ -6,6 +6,7 @@ import type { DesignerProfile, User } from '../generated/prisma/client.js';
 import { Role } from '../generated/prisma/enums.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
 import { hashPassword } from '../integrations/auth/password.js';
+import { setPassword } from '../integrations/auth/set-password.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { CreateUserDto, UpdateUserDto } from './admin.dto.js';
@@ -20,8 +21,10 @@ export class AdminUsersService {
     private readonly realtime: RealtimeGateway,
   ) {}
 
-  async list(page: number) {
+  async list(page: number, search?: string) {
+    const part = { contains: search, mode: 'insensitive' } as const;
     const users = await this.prisma.user.findMany({
+      where: search ? { OR: [{ name: part }, { email: part }] } : {},
       orderBy: { createdAt: 'desc' },
       ...pageArgs(page),
       include: { designer: true },
@@ -105,6 +108,21 @@ export class AdminUsersService {
       await tx.session.deleteMany({ where: { userId: id } });
       await audit(tx, admin.id, 'USER_UPDATED', id, { ...body });
       return updated;
+    });
+    this.realtime.disconnectUser(id);
+    return view(user);
+  }
+
+  /** Their own password is changed on the account page, which asks for the current one. */
+  async resetPassword(admin: AuthUser, id: string, password: string) {
+    if (id === admin.id) throw new ConflictException({ code: 'own-password' });
+    const passwordHash = await hashPassword(password);
+    const user = await this.prisma.$transaction(async (tx) => {
+      const current = await tx.user.findUnique({ where: { id }, include: { designer: true } });
+      if (!current) throw new NotFoundException();
+      await setPassword(tx, id, passwordHash);
+      await audit(tx, admin.id, 'PASSWORD_RESET', id, { name: current.name, email: current.email });
+      return current;
     });
     this.realtime.disconnectUser(id);
     return view(user);

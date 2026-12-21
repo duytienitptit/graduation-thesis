@@ -52,6 +52,8 @@ const SIGNATURES: Record<string, number[]> = {
 @Injectable()
 export class MinioFilesService extends FilesPort implements OnModuleInit, OnModuleDestroy {
   private readonly s3;
+  /** Signs the links the browser opens; S3_PUBLIC_ENDPOINT when storage sits behind the site. */
+  private readonly signer;
   private readonly bucket: string;
 
   constructor(
@@ -60,6 +62,8 @@ export class MinioFilesService extends FilesPort implements OnModuleInit, OnModu
   ) {
     super();
     this.s3 = createS3Client(config);
+    const publicEndpoint = config.get<string>('S3_PUBLIC_ENDPOINT');
+    this.signer = publicEndpoint ? createS3Client(config, undefined, publicEndpoint) : this.s3;
     this.bucket = config.getOrThrow<string>('S3_BUCKET');
   }
 
@@ -73,6 +77,7 @@ export class MinioFilesService extends FilesPort implements OnModuleInit, OnModu
 
   onModuleDestroy() {
     this.s3.destroy();
+    if (this.signer !== this.s3) this.signer.destroy();
   }
 
   async createUpload(user: AuthUser, input: CreateUploadInput): Promise<UploadTicket> {
@@ -83,7 +88,7 @@ export class MinioFilesService extends FilesPort implements OnModuleInit, OnModu
     });
 
     const uploadUrl = await getSignedUrl(
-      this.s3,
+      this.signer,
       new PutObjectCommand({
         Bucket: this.bucket,
         Key: storageKey,
@@ -140,7 +145,7 @@ export class MinioFilesService extends FilesPort implements OnModuleInit, OnModu
     if (file.status !== 'READY') throw new ConflictException('File has not been uploaded');
 
     const url = await getSignedUrl(
-      this.s3,
+      this.signer,
       new GetObjectCommand({ Bucket: this.bucket, Key: file.storageKey }),
       { expiresIn: DOWNLOAD_URL_SECONDS },
     );

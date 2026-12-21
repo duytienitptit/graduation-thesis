@@ -61,6 +61,18 @@ describe('cleanAnswers', () => {
     expect(errors).toEqual([]);
     expect(answers).toEqual({ has_text: 'no' });
   });
+
+  it('keeps the logo size only when the team has a logo, and refuses an unknown size', () => {
+    const kept = cleanAnswers(FOOTBALL, { has_logo: 'yes', logo_size: 'large' });
+    expect(kept.errors).toEqual([]);
+    expect(kept.answers).toEqual({ has_logo: 'yes', logo_size: 'large' });
+
+    const dropped = cleanAnswers(FOOTBALL, { has_logo: 'no', logo_size: 'large' });
+    expect(dropped.errors).toEqual([]);
+    expect(dropped.answers).toEqual({ has_logo: 'no' });
+
+    expect(cleanAnswers(FOOTBALL, { has_logo: 'yes', logo_size: 'huge' }).errors).not.toEqual([]);
+  });
 });
 
 describe('the shopping-style questions', () => {
@@ -234,11 +246,11 @@ describe('answer routes', () => {
     app = moduleRef.createNestApplication();
     await app.init();
     prisma = app.get(PrismaService);
-    const session = await login('khach@example.test');
+    const session = await login('minhkhang.nguyen@gmail.com');
     customer = session.token;
     customerId = session.user.id;
-    manager = (await login('quanli@example.test')).token;
-    designerId = (await login('designer@example.test')).user.id;
+    manager = (await login('quanly.anh@faxtech.vn')).token;
+    designerId = (await login('designer.nhi@faxtech.vn')).user.id;
   });
 
   afterAll(async () => {
@@ -307,5 +319,16 @@ describe('answer routes', () => {
       .set(...bearer(customer))
       .send({ answers: 'nope' })
       .expect(400);
+  });
+});
+
+describe('lettering picked before the back is complete', () => {
+  it('is kept in the draft, and the back is still asked', () => {
+    const set = QUESTION_SETS.FOOTBALL;
+    const picked = { team_name_font: 'script', back_font: 'Viết tay', number_font: 'stencil' };
+    const { answers, errors } = cleanAnswers(set, picked);
+    expect(errors).toEqual([]);
+    expect(answers).toEqual(picked);
+    expect(missingRequired(set, answers, 'back').map((e) => e.questionId)).toEqual(['back_print']);
   });
 });

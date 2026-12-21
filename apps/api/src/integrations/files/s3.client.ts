@@ -1,9 +1,9 @@
 import { S3Client } from '@aws-sdk/client-s3';
 import { ConfigService } from '@nestjs/config';
 
-export function createS3Client(config: ConfigService, maxAttempts?: number) {
+export function createS3Client(config: ConfigService, maxAttempts?: number, endpoint?: string) {
   return new S3Client({
-    endpoint: config.getOrThrow<string>('S3_ENDPOINT'),
+    endpoint: endpoint ?? config.getOrThrow<string>('S3_ENDPOINT'),
     region: config.getOrThrow<string>('S3_REGION'),
     forcePathStyle: true,
     maxAttempts,

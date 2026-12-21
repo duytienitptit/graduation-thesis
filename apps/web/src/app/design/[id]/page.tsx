@@ -9,6 +9,7 @@ import { DesignSetup } from '@/components/studio/design-setup';
 import { LockedOrderList, OrderListStep } from '@/components/studio/order-list-step';
 import { ReviewStep } from '@/components/studio/review-step';
 import { StepBar } from '@/components/studio/step-bar';
+import type { SetupGoal } from '@/components/studio/use-send-design';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -77,6 +78,7 @@ export default function DesignSessionPage() {
   const onQuestions = asked === QUESTIONS;
   // Just past the questions: they stay one step back in the history, and the studio opens.
   const justAnswered = onQuestions && searchParams.get('moi') === '1';
+  const withDesigner = searchParams.get('designer') === '1';
   const askedStep = asked && /^[1-3]$/.test(asked) ? Number(asked) - 1 : null;
 
   const loadSession = useCallback(() => {
@@ -120,13 +122,20 @@ export default function DesignSessionPage() {
       opened.current = id;
       // Drops the marker from this entry, then opens the studio on top of it.
       window.history.replaceState(null, '', `/design/${id}?buoc=${QUESTIONS}`);
-      router.push(`/design/${id}?buoc=1`);
+      router.push(`/design/${id}?buoc=1${withDesigner ? '&designer=1' : ''}`);
       return;
     }
     // No step, or one not reached: the furthest step the design has reached.
     if (!session || !workspace || answering || onQuestions || stepOk) return;
     router.replace(`/design/${id}?buoc=${firstStep(workspace) + 1}`, { scroll: false });
-  }, [justAnswered, session, workspace, answering, onQuestions, stepOk, id, router]);
+  }, [justAnswered, session, workspace, answering, onQuestions, stepOk, withDesigner, id, router]);
+
+  // The studio has opened its designer form by now; a reload should not open it again.
+  useEffect(() => {
+    if (withDesigner && !onQuestions && stepOk) {
+      window.history.replaceState(null, '', `/design/${id}?buoc=1`);
+    }
+  }, [withDesigner, onQuestions, stepOk, id]);
 
   const current = stepOk ? askedStep : 0;
 
@@ -137,14 +146,17 @@ export default function DesignSessionPage() {
   /** Back to the questions, filled with this design's answers. Nothing is made until they create. */
   const toQuestions = () => router.push(`/design/${id}?buoc=${QUESTIONS}`);
 
-  /** After the questions: a saved draft stays on its own page; a first image opens the studio. */
-  function answered(next: string, generated: boolean) {
-    if (!generated) {
+  /**
+   * After the questions: a saved draft stays on its own page; a first image, or asking for a
+   * designer, opens the studio.
+   */
+  function answered(next: string, goal: SetupGoal) {
+    if (goal === 'save') {
       if (next === id) loadSession();
       else router.push(`/design/${next}`);
       return;
     }
-    const target = `/design/${next}?buoc=${QUESTIONS}&moi=1`;
+    const target = `/design/${next}?buoc=${QUESTIONS}&moi=1${goal === 'designer' ? '&designer=1' : ''}`;
     if (next === id) {
       router.replace(target);
       loadSession();
@@ -223,7 +235,10 @@ export default function DesignSessionPage() {
   const spec = session.specSnapshot;
   const answers = session.answers;
   const locked = workspace.status === 'LOCKED';
-  const logoPosition = LOGO_POSITIONS.find((p) => p.value === answers.logo_position)?.label;
+  // Only shirts from before the side was dropped have one. A kit's logo sits where its sample did.
+  const logoPosition = workspace.kitGroup
+    ? undefined
+    : LOGO_POSITIONS.find((p) => p.value === answers.logo_position)?.label;
 
   return (
     <div className="mx-auto max-w-5xl pb-20">
@@ -246,13 +261,13 @@ export default function DesignSessionPage() {
             </span>
             <span aria-hidden="true">·</span>
             <span>{spec.material.name}</span>
-            {spec.quantity > 0 && (
+            {(current !== 1 || locked) && spec.quantity > 0 && (
               <>
                 <span aria-hidden="true">·</span>
                 <span>{spec.quantity} áo</span>
               </>
             )}
-            {spec.quote && spec.quantity > 0 && (
+            {(current !== 1 || locked) && spec.quote && spec.quantity > 0 && (
               <>
                 <span aria-hidden="true">·</span>
                 <span>
@@ -284,6 +299,7 @@ export default function DesignSessionPage() {
             answers={answers}
             hasLogo={answers.has_logo === 'yes'}
             logoPosition={logoPosition}
+            startWithDesigner={withDesigner}
             onWorkspace={setWorkspace}
             onAnswers={loadSession}
             onContinue={() => go(1)}
@@ -296,6 +312,10 @@ export default function DesignSessionPage() {
           !locked &&
           (product ? (
             <OrderListStep
+              frontImage={
+                workspace.views.find((view) => view.type === 'FRONT' && view.status === 'APPROVED')
+                  ?.imageUrl
+              }
               session={session}
               product={product}
               onBack={() => go(0)}

@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { standardZones, type KitInk } from '@shirt-design/shared';
 import { ShirtType } from '../generated/prisma/enums.js';
 import { FilesPort, StoredImage } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -14,16 +15,29 @@ import { toTemplateWebp } from './template-image.js';
 import { NewTemplateDto, TemplateChangesDto } from './templates-admin.dto.js';
 import {
   adminTemplateCard,
+  bundledBackPath,
   bundledImagePath,
   DesignTemplate,
   NO_TEMPLATE,
   templateCard,
+  TemplateImages,
+  TemplateSide,
 } from './templates.js';
 
 export interface TemplateFilter {
   shirtType?: ShirtType;
   occasion?: string;
 }
+
+/** The pictures a manager sends with a new template; only team kits use the back. */
+export interface TemplateUploads {
+  front?: Buffer;
+  back?: Buffer;
+}
+
+/** "none" takes the live preview off: the picture is not a blank base in the standard frame. */
+const zonesFor = (ink: KitInk | 'none') =>
+  ink === 'none' ? Prisma.DbNull : (standardZones(ink) as unknown as Prisma.InputJsonObject);
 
 /** Gallery templates, kept in the database so managers can change them. */
 @Injectable()
@@ -43,13 +57,30 @@ export class TemplatesService {
       },
       orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
-    return templates.map((template) => templateCard(template, this.hasImage(template)));
+    return templates.map((template) => this.card(template));
   }
 
   /** Any template, hidden ones too, so drafts made from one keep working. */
   find(id: string | undefined | null): Promise<DesignTemplate | null> {
     if (!id || id === NO_TEMPLATE) return Promise.resolve(null);
     return this.prisma.designTemplate.findUnique({ where: { id } });
+  }
+
+  /** What the gallery shows of one template. */
+  card(template: DesignTemplate) {
+    return templateCard(template, this.images(template));
+  }
+
+  private images(template: DesignTemplate): TemplateImages {
+    return { front: this.hasImage(template), back: this.hasBackImage(template) };
+  }
+
+  /** The back that ships with the API belongs to the front that does: a new front hides it. */
+  hasBackImage(template: DesignTemplate) {
+    if (template.backImageFileId) return true;
+    if (template.imageFileId) return false;
+    const path = bundledBackPath(template.id);
+    return !!path && existsSync(path);
   }
 
   hasImage(template: DesignTemplate) {
@@ -64,12 +95,12 @@ export class TemplatesService {
       where: filter.shirtType ? { shirtType: filter.shirtType } : {},
       orderBy: [{ shirtType: 'asc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
     });
-    return templates.map((template) => adminTemplateCard(template, this.hasImage(template)));
+    return templates.map((template) => adminTemplateCard(template, this.images(template)));
   }
 
   /** A new template needs a picture; without `sortOrder` it goes last in its shirt type. */
-  async create(admin: AuthUser, input: NewTemplateDto, image: Buffer | undefined) {
-    if (!image)
+  async create(admin: AuthUser, input: NewTemplateDto, { front, back }: TemplateUploads) {
+    if (!front)
       throw new BadRequestException({
         code: 'image-required',
         message: 'A template needs an image',
@@ -78,7 +109,9 @@ export class TemplatesService {
       input.shirtType,
       input.defaults ?? USUAL_DEFAULTS[input.shirtType],
     );
-    const imageFileId = await this.storeImage(admin, image);
+    const kit = this.checkKitFields(input.shirtType, input, back);
+    const imageFileId = await this.storeImage(admin, front);
+    const backImageFileId = back ? await this.storeImage(admin, back) : null;
     const last = await this.prisma.designTemplate.findFirst({
       where: { shirtType: input.shirtType },
       orderBy: { sortOrder: 'desc' },
@@ -95,13 +128,15 @@ export class TemplatesService {
       sortOrder: input.sortOrder ?? (last ? last.sortOrder + 10 : 0),
       active: input.active ?? true,
       imageFileId,
+      backImageFileId,
+      ...kit,
     };
     const created = await this.prisma.$transaction(async (tx) => {
       const row = await tx.designTemplate.create({ data });
       await audit(tx, admin.id, 'TEMPLATE_CREATED', row.id, data);
       return row;
     });
-    return adminTemplateCard(created, true);
+    return adminTemplateCard(created, this.images(created));
   }
 
   /** Any of the fields, or `active` alone to hide or show it. The shirt type never changes. */
@@ -119,6 +154,7 @@ export class TemplatesService {
       }),
       ...(input.sortOrder !== undefined && { sortOrder: input.sortOrder }),
       ...(input.active !== undefined && { active: input.active }),
+      ...this.checkKitFields(template.shirtType, input),
     };
     if (!Object.keys(data).length) {
       throw new BadRequestException({
@@ -131,22 +167,49 @@ export class TemplatesService {
       await audit(tx, admin.id, 'TEMPLATE_UPDATED', id, data);
       return row;
     });
-    return adminTemplateCard(updated, this.hasImage(updated));
+    return adminTemplateCard(updated, this.images(updated));
   }
 
   /** A new picture. The old file stays, since AI jobs may still name the template. */
-  async replaceImage(admin: AuthUser, id: string, image: Buffer | undefined) {
+  async replaceImage(
+    admin: AuthUser,
+    id: string,
+    image: Buffer | undefined,
+    side: TemplateSide = 'front',
+  ) {
     if (!image) throw new BadRequestException({ code: 'image-required', message: 'Send an image' });
-    if (!(await this.prisma.designTemplate.findUnique({ where: { id }, select: { id: true } }))) {
-      throw new NotFoundException();
-    }
-    const imageFileId = await this.storeImage(admin, image);
+    const template = await this.prisma.designTemplate.findUnique({
+      where: { id },
+      select: { shirtType: true },
+    });
+    if (!template) throw new NotFoundException();
+    if (side === 'back') this.checkKitFields(template.shirtType, {}, image);
+    const fileId = await this.storeImage(admin, image);
+    const data = side === 'back' ? { backImageFileId: fileId } : { imageFileId: fileId };
     const updated = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.designTemplate.update({ where: { id }, data: { imageFileId } });
-      await audit(tx, admin.id, 'TEMPLATE_UPDATED', id, { imageFileId });
+      const row = await tx.designTemplate.update({ where: { id }, data });
+      await audit(tx, admin.id, 'TEMPLATE_UPDATED', id, data);
       return row;
     });
-    return adminTemplateCard(updated, true);
+    return adminTemplateCard(updated, this.images(updated));
+  }
+
+  /** Colour, cut, sleeve, back picture and live preview belong to team kits only. */
+  private checkKitFields(shirtType: ShirtType, input: TemplateChangesDto, back?: Buffer) {
+    const { colour, cut, sleeve, previewInk } = input;
+    const sent = [colour, cut, sleeve, previewInk, back].some((value) => value !== undefined);
+    if (sent && shirtType === 'PRINTED') {
+      throw new BadRequestException({
+        code: 'kit-fields-only',
+        message: 'Only team kits have a colour, a cut, a sleeve and a back picture',
+      });
+    }
+    return {
+      ...(colour !== undefined && { colour }),
+      ...(cut !== undefined && { cut }),
+      ...(sleeve !== undefined && { sleeve }),
+      ...(previewInk !== undefined && { zones: zonesFor(previewInk) }),
+    };
   }
 
   private async storeImage(admin: AuthUser, image: Buffer) {
@@ -170,6 +233,14 @@ export class TemplatesService {
       });
     }
     return answers;
+  }
+
+  /** The back of a kit, for the gallery and the kit page. */
+  async readBackImage(template: DesignTemplate): Promise<StoredImage> {
+    if (template.backImageFileId) return this.files.readImage(template.backImageFileId);
+    const path = this.hasBackImage(template) && bundledBackPath(template.id);
+    if (!path) throw new Error(`Template ${template.id} has no back image`);
+    return { mimeType: 'image/webp', data: await readFile(path) };
   }
 
   /** The picture the image model starts from. */

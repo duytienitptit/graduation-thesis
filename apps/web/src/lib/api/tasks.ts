@@ -16,10 +16,16 @@ export const isOpenTask = (task: DesignTask | null | undefined) =>
   task?.status === 'WAITING' || task?.status === 'ASSIGNED';
 
 /** `back` is what the back prints, when the designer makes the back. */
-export const createViewTask = (id: string, viewId: string, requirement: string, back?: Answers) =>
+export const createViewTask = (
+  id: string,
+  viewId: string,
+  requirement: string,
+  expectedVersionId: string | null,
+  back?: Answers,
+) =>
   api<unknown>(`/design/sessions/${id}/views/${viewId}/tasks`, {
     method: 'POST',
-    body: JSON.stringify({ requirement, back }),
+    body: JSON.stringify({ requirement, expectedVersionId, back }),
   });
 
 export const cancelTask = (id: string) => api<void>(`/tasks/${id}/cancel`, { method: 'POST' });
@@ -27,10 +33,16 @@ export const cancelTask = (id: string) => api<void>(`/tasks/${id}/cancel`, { met
 export const closeTask = (id: string, reason: string) =>
   api<void>(`/tasks/${id}/close`, { method: 'POST', body: JSON.stringify({ reason }) });
 
-export const createTask = (id: string, versionId: string, requirement: string, back: Answers) =>
+/** Without a version only while the design has no AI image. */
+export const createTask = (
+  id: string,
+  versionId: string | null,
+  requirement: string,
+  back?: Answers,
+) =>
   api<unknown>(`/design/sessions/${id}/tasks`, {
     method: 'POST',
-    body: JSON.stringify({ versionId, requirement, back }),
+    body: JSON.stringify({ versionId: versionId ?? undefined, requirement, back }),
   });
 
 export interface DesignerSummary {
@@ -59,7 +71,11 @@ export interface WaitingTaskRow {
   customerName: string;
   viewLabel: string | null;
   queuedAt: string;
-  imageUrl: string;
+  /** Null when the customer came before any AI image. */
+  imageUrl: string | null;
+  /** The chosen template's picture, a path on the API, when there is no AI image. */
+  templateImage: string | null;
+  templateBackImage?: string | null;
 }
 
 export const getDesignerTasks = () =>
@@ -67,9 +83,11 @@ export const getDesignerTasks = () =>
     '/designers/me/tasks',
   );
 
-/** The task is still waiting and the designer is Free; the first press wins. */
-export const takeTask = (id: string) =>
-  api<{ ok: true; taskId: string }>(`/tasks/${id}/take`, { method: 'POST' });
+export const sendFirstReply = (id: string, text: string) =>
+  api<{ ok: true; taskId: string }>(`/tasks/${id}/take`, {
+    method: 'POST',
+    body: JSON.stringify({ text }),
+  });
 
 export interface TaskDetail {
   id: string;
@@ -82,7 +100,11 @@ export interface TaskDetail {
   closeReason: string | null;
   targetView: { type: string; label: string } | null;
   product: { name: string; colour: string; material: string; size: string; quantity: number };
-  referenceImageUrl: string;
+  /** Null when the customer came before any AI image. */
+  referenceImageUrl: string | null;
+  /** The chosen template's picture, a path on the API. */
+  templateImage: string | null;
+  templateBackImage?: string | null;
   answers: { id: string; label: string; text: string }[];
   uploads: string[];
   agreedVersionId: string | null;

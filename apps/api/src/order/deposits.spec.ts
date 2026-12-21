@@ -16,6 +16,8 @@ import { AppModule } from '../app.module.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Role } from '../generated/prisma/enums.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
+import { waitFor } from '../testing/wait-for.js';
+import { MailPort } from '../integrations/mail/mail.port.js';
 import { ConfigService } from '@nestjs/config';
 import { MomoGateway } from './momo.gateway.js';
 
@@ -308,6 +310,7 @@ describe('MoMo deposit gate (provider calls mocked, no real payments)', () => {
   });
   it('requires a final successful result and makes duplicate IPNs idempotent', async () => {
     fakeFetch();
+    const mail = jest.spyOn(app.get(MailPort), 'send').mockResolvedValue();
     const id = await locked();
     const payment = (await begin(id).expect(201)).body.paymentId;
     await ipn(callback(payment, { resultCode: 9000 })).expect(204);
@@ -340,6 +343,11 @@ describe('MoMo deposit gate (provider calls mocked, no real payments)', () => {
     expect(await db.orderEvent.count({ where: { orderId: created.id, action: 'CREATED' } })).toBe(
       1,
     );
+    // One order check by email, however many IPNs arrive; the customer has a day to answer.
+    expect(created.customerCheck).toBe('WAITING');
+    await waitFor(() => mail.mock.calls.length > 0);
+    expect(mail).toHaveBeenCalledTimes(1);
+    expect(mail.mock.calls[0][0].subject).toBe(`Xác nhận đơn ${automatic.code} — FaxTech`);
     await order(id).expect(409);
     await begin(id).expect(409);
   });

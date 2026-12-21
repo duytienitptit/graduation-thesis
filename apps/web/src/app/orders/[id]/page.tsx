@@ -12,6 +12,7 @@ import { DepositReceipt } from '@/components/deposit-panel';
 import { ProductionProgress } from '@/components/production-progress';
 import { ErrorNote } from '@/components/error-note';
 import { nextStep, orderTone, PriceLine } from '@/components/order-panel';
+import { CustomerOrderCheck } from '@/components/order-check';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -99,6 +100,8 @@ export default function OrderPage() {
               {nextStep(order)}
             </p>
           </section>
+
+          <CustomerOrderCheck order={order} onChange={reload} />
 
           <DepositReceipt
             amount={order.depositAmount}

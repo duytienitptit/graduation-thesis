@@ -33,8 +33,21 @@ export type ClaimResult =
 
 export interface TaskRequest {
   requirement: string;
+  expectedVersionId?: string | null;
   /** Raw answers to the back questions. */
   back?: Record<string, unknown>;
+}
+
+// Pin the attachment to its version, never to a mutable view or an expiring download URL.
+function openingMessage(
+  senderId: string,
+  requirement: string,
+  versionId: string | null,
+  createdAt: Date,
+) {
+  return {
+    create: { senderId, kind: 'TEXT' as const, text: requirement.trim(), versionId, createdAt },
+  };
 }
 
 class ClaimRefused extends Error {
@@ -52,21 +65,28 @@ export class TasksService {
     private readonly clock: Clock,
   ) {}
 
-  /** Moves the session to the designer branch, which ends AI editing while it waits. */
+  /**
+   * Moves the session to the designer branch, which ends AI editing while it waits. The task
+   * carries an AI image, or none while the design has none: the AI failed, or was never asked.
+   */
   async create(
     customer: AuthUser,
     sessionId: string,
-    versionId: string,
+    versionId: string | undefined,
     { requirement, back }: TaskRequest,
   ) {
     const session = await this.prisma.designSession.findUnique({ where: { id: sessionId } });
     if (!session || session.hiddenAt) throw new NotFoundException();
     if (session.customerId !== customer.id) throw new ForbiddenException();
 
-    const version = await this.prisma.designVersion.findFirst({
-      where: { id: versionId, sessionId, source: 'AI' },
-    });
-    if (!version) throw new NotFoundException('An AI image is needed first');
+    if (versionId) {
+      const version = await this.prisma.designVersion.findFirst({
+        where: { id: versionId, sessionId, source: 'AI' },
+      });
+      if (!version) throw new NotFoundException('This design has no such AI image');
+    } else if (await this.prisma.designVersion.count({ where: { sessionId, source: 'AI' } })) {
+      throw new ConflictException({ code: 'image-needed' });
+    }
 
     const now = this.clock.now();
     const task = await this.prisma.$transaction(async (tx) => {
@@ -90,7 +110,8 @@ export class TasksService {
           sessionId,
           customerId: customer.id,
           requirement: requirement.trim(),
-          referenceVersionId: versionId,
+          referenceVersionId: versionId ?? null,
+          messages: openingMessage(customer.id, requirement, versionId ?? null, now),
           createdAt: now,
           queuedAt: now,
         },
@@ -102,14 +123,14 @@ export class TasksService {
   }
 
   /**
-   * Asks a designer for one view the AI did not get right. The front is the main image,
-   * so it is sent along and cannot be the target.
+   * Asks a designer for one view the AI did not get right. The front is sent along; it can be the
+   * target only while it waits for approval, which a custom kit's front does.
    */
   async createForView(
     customer: AuthUser,
     sessionId: string,
     viewId: string,
-    { requirement, back }: TaskRequest,
+    { requirement, back, expectedVersionId }: TaskRequest,
   ) {
     const session = await this.prisma.designSession.findUnique({ where: { id: sessionId } });
     if (!session) throw new NotFoundException();
@@ -123,7 +144,12 @@ export class TasksService {
 
       const view = await tx.productView.findFirst({ where: { id: viewId, sessionId } });
       if (!view) throw new NotFoundException('View not found');
-      if (view.type === 'FRONT') throw new ConflictException({ code: 'front-view' });
+      if (expectedVersionId !== undefined && view.versionId !== expectedVersionId) {
+        throw new ConflictException({ code: 'view-changed' });
+      }
+      if (view.type === 'FRONT' && view.status === 'APPROVED') {
+        throw new ConflictException({ code: 'front-view' });
+      }
       if (view.status === 'APPROVED') throw new ConflictException({ code: 'view-approved' });
 
       const busy = await tx.aiJob.count({
@@ -141,8 +167,12 @@ export class TasksService {
       });
       if (back) {
         if (view.type !== 'BACK') throw new BadRequestException('Only the back has back answers');
-        // A designer's front came with the designer's own back content, which counts instead.
-        if (front.version?.source === 'DESIGNER') {
+        // A designer's front came with the designer's own back content, which counts instead,
+        // unless the designer was asked for the front alone.
+        const frontOnly = await tx.task.count({
+          where: { targetViewId: front.id, finalVersionId: front.versionId },
+        });
+        if (front.version?.source === 'DESIGNER' && !frontOnly) {
           throw new ConflictException({ code: 'designer-back' });
         }
         await tx.designSession.update({
@@ -156,6 +186,13 @@ export class TasksService {
           customerId: customer.id,
           requirement: requirement.trim(),
           referenceVersionId: front.versionId!,
+          // Keep the front for design lineage, but show the requested angle in chat.
+          messages: openingMessage(
+            customer.id,
+            requirement,
+            view.versionId ?? front.versionId,
+            now,
+          ),
           targetViewId: viewId,
           createdAt: now,
           queuedAt: now,
@@ -224,13 +261,12 @@ export class TasksService {
   }
 
   /**
-   * The first press wins. Both conditional updates run in one transaction, so the check
-   * and the assignment cannot be separated by another press.
+   * Keep the assignment and first reply atomic. A competing reply rolls back in full.
    */
-  async claim(designerId: string, taskId: string): Promise<ClaimResult> {
-    let task;
+  async claim(designerId: string, taskId: string, reply?: string): Promise<ClaimResult> {
+    let result;
     try {
-      task = await this.prisma.$transaction(async (tx) => {
+      result = await this.prisma.$transaction(async (tx) => {
         const designer = await tx.designerProfile.updateMany({
           where: { id: designerId, state: 'FREE' },
           data: { state: 'BUSY' },
@@ -244,16 +280,42 @@ export class TasksService {
         // Throwing rolls back the designer, who stays Free.
         if (!assigned.count) throw new ClaimRefused('already-taken');
 
-        return tx.task.findUniqueOrThrow({
+        const task = await tx.task.findUniqueOrThrow({
           where: { id: taskId },
           include: { designer: true },
         });
+        const message = reply
+          ? await tx.taskMessage.create({
+              data: {
+                taskId,
+                senderId: task.designer!.userId,
+                kind: 'TEXT',
+                text: reply,
+                createdAt: this.clock.now(),
+              },
+              include: { sender: { select: { name: true, role: true } } },
+            })
+          : null;
+        return { task, message };
       });
     } catch (error) {
       if (error instanceof ClaimRefused) return { ok: false, reason: error.reason };
       throw error;
     }
 
+    const { task, message } = result;
+    if (message) {
+      const { sender, ...fields } = message;
+      const event = {
+        ...fields,
+        senderName: sender.name,
+        senderRole: sender.role,
+        imageUrl: null,
+        attachment: null,
+      };
+      this.realtime.emitToUser(task.customerId, 'task.message', event);
+      this.realtime.emitToUser(message.senderId, 'task.message', event);
+    }
     this.announce(task);
     return { ok: true, taskId };
   }

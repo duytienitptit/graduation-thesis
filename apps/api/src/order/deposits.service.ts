@@ -23,6 +23,7 @@ import { SepayGateway } from './sepay.gateway.js';
 import { SepayWebhookDto } from './sepay-webhook.dto.js';
 import { DiscountsService } from './discounts.service.js';
 import { orderFromDeposit } from './order-from-deposit.js';
+import { OrderEmailService } from './order-email.service.js';
 import { orderSnapshot, OrderSnapshot } from './order-snapshot.js';
 
 const PENDING_CODES = [1000, 7000, 7002, 9000];
@@ -44,6 +45,7 @@ export class DepositsService {
     private readonly sepay: SepayGateway,
     private readonly config: ConfigService,
     private readonly discounts: DiscountsService,
+    private readonly emails: OrderEmailService,
   ) {}
 
   private provider() {
@@ -493,6 +495,7 @@ export class DepositsService {
       const event = { orderId: result.order.id, status: result.order.status };
       this.realtime.emitToUser(customerId, 'order.changed', event);
       this.realtime.emitToRole(Role.ADMIN, 'order.changed', event);
+      this.emails.sendCheck(result.order.id);
     }
   }
 }

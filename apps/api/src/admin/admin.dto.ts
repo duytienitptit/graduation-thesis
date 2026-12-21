@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsEmail, IsIn, IsString, Length } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, Length, MaxLength } from 'class-validator';
 import { emailCase, trimmed } from '../common/transforms.js';
 import type { Role } from '../generated/prisma/enums.js';
 
@@ -21,6 +21,21 @@ export class CreateUserDto {
 
   @IsIn(ROLES)
   role!: Role;
+}
+
+export class ResetPasswordDto {
+  @IsString()
+  @Length(10, 128)
+  password!: string;
+}
+
+export class UserSearchDto {
+  /** Part of a name or email; empty lists every account. */
+  @IsOptional()
+  @Transform(trimmed)
+  @IsString()
+  @MaxLength(100)
+  q?: string;
 }
 
 /** The whole editable state, as the admin's form shows it. */

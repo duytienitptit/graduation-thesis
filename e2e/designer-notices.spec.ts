@@ -75,7 +75,12 @@ test('a designer on another tab hears about a new task and a customer message', 
 
   // Once taken, a customer message makes a notice too; the designer's own message does not.
   expect(
-    (await request.post(`${API}/tasks/${taskId}/take`, { headers: auth(designerToken) })).ok(),
+    (
+      await request.post(`${API}/tasks/${taskId}/take`, {
+        data: { text: 'Mình sẽ hỗ trợ bạn.' },
+        headers: auth(designerToken),
+      })
+    ).ok(),
   ).toBe(true);
   const say = (token: string, text: string) =>
     request.post(`${API}/tasks/${taskId}/messages`, { headers: auth(token), data: { text } });

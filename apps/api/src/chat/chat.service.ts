@@ -71,7 +71,8 @@ export class ChatService {
   async send(user: AuthUser, taskId: string, input: { text?: string; fileId?: string }) {
     const { task, side } = await this.access.open(user, taskId);
     if (side === 'ADMIN') throw new ForbiddenException();
-    this.assertOpen(task);
+    // The customer may write while the task waits; whoever takes it reads the messages then.
+    if (!(side === 'CUSTOMER' && task.status === 'WAITING')) this.assertOpen(task);
 
     const text = input.text?.trim() || null;
     if (!text && !input.fileId) throw new BadRequestException('Message is empty');

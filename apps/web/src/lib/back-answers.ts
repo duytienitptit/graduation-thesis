@@ -1,5 +1,5 @@
 import type { Answers } from '@/lib/api';
-import { LONG_NAME } from '@shirt-design/shared';
+import { LONG_NAME, NUMBER_STYLES, TEXT_STYLES, type NumberStyle } from '@shirt-design/shared';
 
 export type BackChoice = 'both' | 'name' | 'number' | 'none';
 
@@ -16,7 +16,9 @@ export interface BackValues {
   name: string;
   nameLines: string;
   number: string;
+  /** A label of TEXT_STYLES, or a font the customer typed. */
   font: string;
+  numberFont: NumberStyle;
 }
 
 export const BACK_CHOICES: { value: BackChoice; label: string }[] = [
@@ -26,7 +28,7 @@ export const BACK_CHOICES: { value: BackChoice; label: string }[] = [
   { value: 'none', label: 'Để trống' },
 ];
 
-export const FONTS = ['Thể thao góc cạnh', 'Sans serif đậm', 'Bo tròn'];
+export const FONTS: string[] = TEXT_STYLES.map((style) => style.label);
 
 export const printsName = (choice: BackChoice) => choice === 'both' || choice === 'name';
 export const printsNumber = (choice: BackChoice) => choice === 'both' || choice === 'number';
@@ -37,6 +39,7 @@ const BACK_IDS = [
   'back_print',
   'back_description',
   'back_font',
+  'number_font',
   'name_lines',
   'sample_name',
   'sample_number',
@@ -56,19 +59,19 @@ export function backFromAnswers(answers: Answers): BackValues {
     print: answers.back_print === 'printed' ? 'printed' : 'plain',
     text: one(answers.back_description),
     choice:
-      name && number
-        ? 'both'
-        : name
+      answers.back_print === 'plain'
+        ? 'none'
+        : answers.back_print === 'printed' && name && !number
           ? 'name'
-          : number
+          : answers.back_print === 'printed' && number && !name
             ? 'number'
-            : answers.back_print === 'plain'
-              ? 'none'
-              : 'both',
+            : 'both',
     name,
     nameLines: one(answers.name_lines),
     number,
     font: one(answers.back_font) || FONTS[0],
+    numberFont:
+      NUMBER_STYLES.find((style) => style.value === answers.number_font)?.value ?? 'block',
   };
 }
 
@@ -85,7 +88,8 @@ export function missingBack(team: boolean, values: BackValues): string[] {
   return missing;
 }
 
-export function buildBackAnswers(team: boolean, values: BackValues): Answers {
+/** `ownStyle`: the kit's design has its own lettering, so no font is saved. */
+export function buildBackAnswers(team: boolean, values: BackValues, ownStyle = false): Answers {
   if (!team) {
     return values.print === 'printed'
       ? { back_print: 'printed', back_description: values.text.trim() }
@@ -95,9 +99,24 @@ export function buildBackAnswers(team: boolean, values: BackValues): Answers {
   const name = printsName(values.choice) ? values.name.trim() : '';
   return {
     back_print: 'printed',
-    back_font: values.font.trim(),
+    ...(ownStyle ? {} : { back_font: values.font.trim() }),
     ...(name ? { sample_name: name } : {}),
     ...(isLongName(name) ? { name_lines: values.nameLines } : {}),
-    ...(printsNumber(values.choice) ? { sample_number: values.number.trim() } : {}),
+    ...(printsNumber(values.choice)
+      ? {
+          sample_number: values.number.trim(),
+          ...(ownStyle ? {} : { number_font: values.numberFont }),
+        }
+      : {}),
   };
+}
+
+/**
+ * What the kit page already knows about a team kit's back, for the draft. Until it is complete it
+ * leaves `back_print` out, so the back card still asks, with these choices filled in.
+ */
+export function draftBackAnswers(values: BackValues, ownStyle = false): Answers {
+  const answers = buildBackAnswers(true, values, ownStyle);
+  if (missingBack(true, values).length) delete answers.back_print;
+  return answers;
 }

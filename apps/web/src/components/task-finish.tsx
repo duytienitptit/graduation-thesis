@@ -1,5 +1,7 @@
 'use client';
 
+import { ConfirmDialog } from '@/components/common';
+
 import { FormEvent, useRef, useState } from 'react';
 import { ErrorNote } from '@/components/error-note';
 import { Button } from '@/components/ui/button';
@@ -188,35 +190,31 @@ export function TaskFinish({ task, reload }: { task: TaskDetail; reload: () => P
       )}
 
       <div className="mt-8">
-        {confirming ? (
-          <>
-            <p>
+        <>
+          <Button size="lg" disabled={!agreed || !hasFinal} onClick={() => setConfirming(true)}>
+            Hoàn thành
+          </Button>
+          {(!agreed || !hasFinal) && (
+            <p className="mt-2 text-sm text-muted-foreground">
               {viewTask
-                ? 'Sau khi hoàn thành, chat sẽ đóng và ảnh vào góc này để khách duyệt.'
-                : 'Sau khi hoàn thành, chat sẽ đóng và hệ thống tạo các góc còn lại từ bản cuối.'}
+                ? 'Cần gửi ảnh góc trước.'
+                : 'Cần khách đồng ý một mẫu và bạn đã gửi bản cuối.'}
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button size="lg" disabled={busy} onClick={() => void done()}>
-                Xác nhận hoàn thành
-              </Button>
-              <Button size="lg" variant="outline" onClick={() => setConfirming(false)}>
-                Xem lại
-              </Button>
-            </div>
-          </>
-        ) : (
-          <>
-            <Button size="lg" disabled={!agreed || !hasFinal} onClick={() => setConfirming(true)}>
-              Hoàn thành
-            </Button>
-            {(!agreed || !hasFinal) && (
-              <p className="mt-2 text-sm text-muted-foreground">
-                {viewTask
-                  ? 'Cần gửi ảnh góc trước.'
-                  : 'Cần khách đồng ý một mẫu và bạn đã gửi bản cuối.'}
-              </p>
-            )}
-          </>
+          )}
+        </>
+
+        {confirming && (
+          <ConfirmDialog
+            title="Hoàn thành yêu cầu?"
+            confirmLabel="Xác nhận hoàn thành"
+            busy={busy}
+            onCancel={() => setConfirming(false)}
+            onConfirm={done}
+          >
+            {viewTask
+              ? 'Sau khi hoàn thành, chat sẽ đóng và ảnh sẽ được gửi cho khách duyệt.'
+              : 'Sau khi hoàn thành, chat sẽ đóng và hệ thống tạo các góc còn lại từ bản cuối.'}
+          </ConfirmDialog>
         )}
       </div>
 
@@ -236,24 +234,29 @@ export function TaskFinish({ task, reload }: { task: TaskDetail; reload: () => P
           onChange={(event) => setCloseReason(event.target.value)}
           className="mt-2 max-w-lg"
         />
-        {closing ? (
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="destructive" disabled={busy} onClick={() => void close()}>
-              Xác nhận đóng task
-            </Button>
-            <Button variant="outline" onClick={() => setClosing(false)}>
-              Xem lại
-            </Button>
-          </div>
-        ) : (
-          <Button
-            variant="outline"
-            className="mt-3"
-            disabled={!closeReason.trim()}
-            onClick={() => setClosing(true)}
+        <Button
+          variant="outline"
+          className="mt-3"
+          disabled={!closeReason.trim()}
+          onClick={() => setClosing(true)}
+        >
+          Đóng task
+        </Button>
+
+        {closing && (
+          <ConfirmDialog
+            title="Đóng task?"
+            confirmLabel="Xác nhận đóng task"
+            busy={busy}
+            destructive
+            onCancel={() => setClosing(false)}
+            onConfirm={close}
           >
-            Đóng task
-          </Button>
+            Khách và quản lý sẽ thấy lý do bạn đã nhập.
+            <span className="mt-3 block max-h-40 overflow-y-auto whitespace-pre-wrap break-words">
+              {closeReason}
+            </span>
+          </ConfirmDialog>
         )}
       </details>
     </section>

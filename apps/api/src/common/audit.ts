@@ -3,6 +3,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 export type AuditAction =
   | 'USER_CREATED'
   | 'USER_UPDATED'
+  | 'PASSWORD_RESET'
   | 'PRODUCT_CREATED'
   | 'PRODUCT_UPDATED'
   | 'TICKET_ANSWERED'

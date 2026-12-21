@@ -23,3 +23,7 @@ apps/web/.impeccable/review-gallery/
 .agents/
 .claude/skills/
 .claude/agents/
+
+# Demo deploy (scripts/demo.sh): build and logs.
+apps/api/dist-demo/
+.demo/

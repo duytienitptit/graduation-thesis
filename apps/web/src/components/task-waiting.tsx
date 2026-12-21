@@ -1,16 +1,21 @@
 'use client';
 
+import { ConfirmDialog } from '@/components/common';
+
 import { useState } from 'react';
 import { ErrorNote } from '@/components/error-note';
+import { TaskChatPanel } from '@/components/task-chat';
 import { Button } from '@/components/ui/button';
 import { ApiError, cancelTask, DesignTask } from '@/lib/api';
 
 const WAIT_NOTES: Record<NonNullable<DesignTask['waitReason']>, string> = {
-  'out-of-hours': 'Hiện ngoài giờ làm việc. Yêu cầu của bạn sẽ được gửi lúc 9:00.',
-  'no-free-designer': 'Hiện chưa có designer rảnh. Yêu cầu sẽ được gửi ngay khi có người rảnh.',
+  'out-of-hours':
+    'Hiện ngoài giờ làm việc. Yêu cầu của bạn đã vào hàng chờ để designer xử lý trong giờ làm việc.',
+  'no-free-designer':
+    'Hiện chưa có designer rảnh. Yêu cầu đang nằm trong hàng chờ trên trang designer.',
 };
 
-/** A task nobody has taken yet: why it waits, and the cancel button until a designer takes it. */
+/** A task nobody has taken yet: why it waits, a chat to write in meanwhile, and the cancel button until a designer takes it. */
 export function TaskWaiting({
   task,
   title = 'Đang tìm designer…',
@@ -60,42 +65,35 @@ export function TaskWaiting({
           role="status"
           className="mt-3 rounded-md border border-status-pending-border bg-status-pending-bg px-3.5 py-2.5 text-sm leading-relaxed text-status-pending-fg"
         >
-          Đã hơn 2 giờ làm việc mà chưa designer nào nhận. Yêu cầu vẫn tiếp tục chờ và được gửi lại
-          lúc 9:00 mỗi ngày.
+          Đã hơn 2 giờ làm việc mà chưa designer nào nhận. Yêu cầu vẫn tiếp tục nằm trong hàng chờ
+          để designer nhận ngay khi rảnh.
         </p>
       )}
 
-      <div className="mt-5 rounded-md bg-surface-subtle p-3.5">
-        <p className="text-xs font-medium text-foreground">Yêu cầu của bạn</p>
-        <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-          {task.requirement}
-        </p>
-      </div>
+      <TaskChatPanel taskId={task.id} />
 
       {error && <ErrorNote className="mt-4">{error}</ErrorNote>}
 
       <div className="mt-5">
-        {confirming ? (
-          <div className="rounded-md border border-border bg-surface-subtle p-3.5">
-            <p className="text-sm text-foreground">
-              Hủy yêu cầu này? Bạn có thể quay lại sửa bằng AI hoặc nhờ designer lần nữa.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Button size="sm" disabled={busy} onClick={() => void cancel()}>
-                Hủy yêu cầu
-              </Button>
-              <Button size="sm" variant="outline" onClick={() => setConfirming(false)}>
-                Tiếp tục chờ
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
-              Hủy yêu cầu
-            </Button>
-            <p className="text-xs text-muted-foreground">Hủy được cho đến khi designer nhận.</p>
-          </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
+            Hủy yêu cầu
+          </Button>
+          <p className="text-xs text-muted-foreground">Hủy được cho đến khi designer nhận.</p>
+        </div>
+
+        {confirming && (
+          <ConfirmDialog
+            title="Hủy yêu cầu thiết kế?"
+            confirmLabel="Hủy yêu cầu"
+            cancelLabel="Tiếp tục chờ"
+            busy={busy}
+            destructive
+            onCancel={() => setConfirming(false)}
+            onConfirm={cancel}
+          >
+            Bạn có thể quay lại sửa bằng AI hoặc nhờ designer lần nữa.
+          </ConfirmDialog>
         )}
       </div>
     </div>

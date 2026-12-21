@@ -7,7 +7,9 @@ import request from 'supertest';
 import { AppModule } from '../app.module.js';
 import { Clock } from '../common/clock.js';
 import { FilesPort } from '../integrations/files/files.port.js';
+import { ImageProvider } from '../ai/image-provider.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { StubImageProvider } from '../testing/image-stub.js';
 import { RealtimeAdapter } from '../realtime/realtime.adapter.js';
 import { TASK_EVENT, TasksService } from '../task/tasks.service.js';
 import { MESSAGE_EVENT, RECEIPT_EVENT } from './chat.service.js';
@@ -71,7 +73,7 @@ describe('chat and completion', () => {
   }
 
   /** A task a designer has taken, built directly so these tests stay on the chat. */
-  async function takenTask() {
+  async function takenTask({ withImage = true } = {}) {
     const customer = await newUser('CUSTOMER');
     const designer = await newUser('DESIGNER');
     const session = await prisma.designSession.create({
@@ -82,19 +84,21 @@ describe('chat and completion', () => {
         status: 'DESIGNER',
       },
     });
-    const version = await prisma.designVersion.create({
-      data: {
-        sessionId: session.id,
-        fileId: await storedFile(customer.id),
-        source: 'AI',
-      },
-    });
+    const version =
+      withImage &&
+      (await prisma.designVersion.create({
+        data: {
+          sessionId: session.id,
+          fileId: await storedFile(customer.id),
+          source: 'AI',
+        },
+      }));
     const task = await prisma.task.create({
       data: {
         sessionId: session.id,
         customerId: customer.id,
         requirement: 'Làm lại logo',
-        referenceVersionId: version.id,
+        referenceVersionId: version ? version.id : null,
       },
     });
     const claimed = await tasks.claim(designer.designerId!, task.id);
@@ -148,6 +152,8 @@ describe('chat and completion', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ImageProvider)
+      .useValue(new StubImageProvider())
       .overrideProvider(Clock)
       .useValue({ now: () => now })
       .compile();
@@ -201,6 +207,16 @@ describe('chat and completion', () => {
       const list = await get(room.designer, '/designers/me/tasks').expect(200);
       expect(list.body.current).toMatchObject({ id: room.taskId, productName: 'Áo in' });
       expect(list.body.past).toEqual([]);
+    });
+
+    it('works without an AI image, from the answers to a sample the customer agrees to', async () => {
+      const room = await takenTask({ withImage: false });
+      const res = await get(room.designer, `/tasks/${room.taskId}`).expect(200);
+      expect(res.body).toMatchObject({ referenceImageUrl: null, templateImage: null });
+      expect(res.body.answers).toContainEqual(expect.objectContaining({ text: 'Con mèo' }));
+
+      const versionId = await sample(room);
+      await post(room.customer, `/tasks/${room.taskId}/agree`, { versionId }).expect(204);
     });
 
     it('refuses other customers and designers, and lets a manager read but not write', async () => {
@@ -295,6 +311,34 @@ describe('chat and completion', () => {
           message.seenAt ? 'seen' : 'unseen',
         ],
       );
+
+    it('lets the customer write before anyone takes the task, for the designer who does', async () => {
+      const customer = await newUser('CUSTOMER');
+      const designer = await newUser('DESIGNER');
+      const session = await prisma.designSession.create({
+        data: {
+          customerId: customer.id,
+          specSnapshot: SPECS,
+          answers: ANSWERS,
+          status: 'DESIGNER',
+        },
+      });
+      const task = await prisma.task.create({
+        data: { sessionId: session.id, customerId: customer.id, requirement: 'Vẽ từ đầu' },
+      });
+      const path = `/tasks/${task.id}/messages`;
+      await post(customer, path, { text: 'Mình cần gấp' }).expect(201);
+      // Not theirs until they take it.
+      await post(designer, path, { text: 'x' }).expect(403);
+      await get(designer, path).expect(403);
+
+      expect((await tasks.claim(designer.designerId!, task.id)).ok).toBe(true);
+      const read = await get(designer, path).expect(200);
+      expect(read.body).toMatchObject([{ text: 'Mình cần gấp', receivedAt: null, seenAt: null }]);
+      await post(designer, `/tasks/${task.id}/seen`).expect(204);
+      const seen = await get(customer, path).expect(200);
+      expect(seen.body[0].seenAt).not.toBeNull();
+    });
 
     it("marks only the other person's messages, first received and then seen", async () => {
       const room = await takenTask();

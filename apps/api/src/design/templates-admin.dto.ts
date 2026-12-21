@@ -14,6 +14,15 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import {
+  KIT_COLOURS,
+  KIT_CUTS,
+  KIT_SLEEVES,
+  type KitColour,
+  type KitCut,
+  type KitInk,
+  type KitSleeve,
+} from '@shirt-design/shared';
 
 export const OCCASIONS = ['class', 'team', 'company', 'event', 'friends', 'family'] as const;
 export const STYLES = ['minimal', 'energetic', 'bold', 'cute', 'classic'] as const;
@@ -59,6 +68,11 @@ const Style = () => IsIn(STYLES);
 const PromptHint = () => applyDecorators(IsString(), Length(10, 1000));
 /** Answers the template fills in; checked against the shirt type's questions. */
 const Defaults = () => applyDecorators(IsOptional(), Transform(parseJson), IsObject());
+/** Team kits: the gallery filters, and the live preview's text colour or "none". */
+const KitColourTag = () => applyDecorators(IsOptional(), IsIn(KIT_COLOURS));
+const KitCutTag = () => applyDecorators(IsOptional(), IsIn(KIT_CUTS));
+const KitSleeveTag = () => applyDecorators(IsOptional(), IsIn(KIT_SLEEVES));
+const PreviewInk = () => applyDecorators(IsOptional(), IsIn(['light', 'dark', 'none']));
 const SortOrder = () =>
   applyDecorators(
     IsOptional(),
@@ -82,6 +96,10 @@ export class NewTemplateDto {
   @Defaults() defaults?: Record<string, unknown>;
   @SortOrder() sortOrder?: number;
   @Active() active?: boolean;
+  @KitColourTag() colour?: KitColour;
+  @KitCutTag() cut?: KitCut;
+  @KitSleeveTag() sleeve?: KitSleeve;
+  @PreviewInk() previewInk?: KitInk | 'none';
 }
 
 /** An edit: any of the fields, or `active` alone to hide or show the template. */
@@ -94,6 +112,10 @@ export class TemplateChangesDto {
   @Defaults() defaults?: Record<string, unknown>;
   @SortOrder() sortOrder?: number;
   @Active() active?: boolean;
+  @KitColourTag() colour?: KitColour;
+  @KitCutTag() cut?: KitCut;
+  @KitSleeveTag() sleeve?: KitSleeve;
+  @PreviewInk() previewInk?: KitInk | 'none';
 }
 
 export class TemplateListDto {

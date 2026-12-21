@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   ConflictException,
@@ -28,6 +29,18 @@ class RequirementDto {
   back?: Record<string, unknown>;
 }
 
+class ViewRequestDto extends RequirementDto {
+  @IsOptional()
+  @IsUUID()
+  expectedVersionId?: string | null;
+}
+
+class FirstReplyDto {
+  @IsString()
+  @MaxLength(2000)
+  text!: string;
+}
+
 class CloseTaskDto {
   @IsString()
   @MinLength(1)
@@ -36,8 +49,10 @@ class CloseTaskDto {
 }
 
 class CreateTaskDto extends RequirementDto {
+  /** Left out only while the design has no AI image. */
+  @IsOptional()
   @IsUUID()
-  versionId!: string;
+  versionId?: string;
 }
 
 @Controller()
@@ -54,7 +69,7 @@ export class TasksController {
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('viewId', ParseUUIDPipe) viewId: string,
-    @Body() body: RequirementDto,
+    @Body() body: ViewRequestDto,
   ) {
     return this.tasks.createForView(user, id, viewId, body);
   }
@@ -92,13 +107,20 @@ export class TasksController {
     return this.tasks.create(user, id, body.versionId, body);
   }
 
-  /** Takes a waiting task from the designer area: the task is still waiting and the designer is Free. */
+  /** Only a real first reply can take a conversation from the inbox. */
   @Roles(Role.DESIGNER)
   @Post('tasks/:id/take')
   @HttpCode(200)
-  async take(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+  async take(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: FirstReplyDto,
+  ) {
+    const text = typeof body?.text === 'string' ? body.text.trim() : '';
+    if (!text || text.length > 2000)
+      throw new BadRequestException('Tin nhắn phải có từ 1 đến 2000 ký tự.');
     const designer = await this.designers.getByUser(user.id);
-    const result = await this.tasks.claim(designer.id, id);
+    const result = await this.tasks.claim(designer.id, id, text);
     if (!result.ok) throw new ConflictException({ code: result.reason });
     return result;
   }

@@ -14,8 +14,15 @@ export async function orderAndLock(customer: Page) {
   await customer.goBack();
   await expect(customer.getByLabel('Số áo size M')).toBeVisible();
   await customer.goForward();
-  await customer.getByRole('button', { name: 'Chốt sản phẩm' }).click();
-  await customer.getByRole('button', { name: 'Chốt sản phẩm' }).click();
+  const lock = customer.getByRole('button', { name: 'Chốt sản phẩm' });
+  const dialog = customer.getByRole('dialog', { name: 'Chốt sản phẩm?' });
+  await lock.click();
+  await expect(dialog).toContainText('đặt cọc');
+  await dialog.getByRole('button', { name: 'Xem lại' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(customer).toHaveURL(/\?buoc=3$/);
+  await lock.click();
+  await dialog.getByRole('button', { name: 'Chốt sản phẩm' }).click();
   // Locking opens the deposit page.
   await expect(customer).toHaveURL(/\/design\/[^/]+\/dat-coc$/);
   await expect(customer.getByTestId('order-form')).toBeVisible();
@@ -71,9 +78,29 @@ export async function sessionWithImage(request: APIRequestContext, token: string
     headers,
   });
   expect(submitted.ok()).toBe(true);
-  const created = await request.post(`${API}/design/sessions/${session.id}/images`, { headers });
-  expect(created.ok()).toBe(true);
+  await firstImage(request, token, session.id);
   return session.id as string;
+}
+
+/**
+ * Makes the first image and waits for it. Google sometimes refuses a harmless prompt and takes
+ * the same one a moment later, so a failed image is asked for again, as a customer would.
+ */
+export async function firstImage(request: APIRequestContext, token: string, sessionId: string) {
+  const headers = auth(token);
+  const base = `${API}/design/sessions/${sessionId}`;
+  for (let tries = 1; tries <= 4; tries++) {
+    expect((await request.post(`${base}/images`, { headers })).ok()).toBe(true);
+    let status = '';
+    await expect
+      .poll(async () => {
+        const workspace = await (await request.get(`${base}/workspace`, { headers })).json();
+        return (status = workspace.latestJob.status);
+      })
+      .toMatch(/DONE|FAILED/);
+    if (status === 'DONE') return;
+  }
+  throw new Error('The AI made no first image in 4 tries');
 }
 
 /** Logs in through the real login screen, in a browser of its own. */

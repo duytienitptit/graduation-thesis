@@ -1,5 +1,7 @@
 'use client';
 
+import { ConfirmDialog } from '@/components/common';
+
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { MemberList } from '@/components/kit-roster';
@@ -113,36 +115,36 @@ export function ReviewStep({
         </div>
       ) : (
         <div className="max-w-2xl border-t border-border pt-5">
-          {error && (
-            <p role="alert" className="mb-3 text-sm font-medium text-destructive">
-              {error}
-            </p>
-          )}
-          {confirming ? (
-            <div className="rounded-md border border-border bg-surface-subtle p-4 sm:p-5">
-              <p className="text-sm leading-relaxed">
-                Sau khi chốt, ảnh và danh sách không sửa được nữa. Muốn đổi, bạn phải làm lại từ mẫu
-                này. Bước tiếp theo là trang đặt cọc: để lại thông tin nhận hàng và đặt cọc{' '}
-                {DEPOSIT_PERCENT}%.
-              </p>
-              <div className="mt-3.5 flex flex-wrap gap-2">
-                <Button size="lg" disabled={busy} onClick={() => void lock()}>
-                  Chốt sản phẩm
-                </Button>
-                <Button size="lg" variant="outline" onClick={() => setConfirming(false)}>
-                  Xem lại
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-wrap gap-2">
-              <Button size="lg" variant="outline" onClick={onBack}>
-                Quay lại: Số lượng và size
-              </Button>
-              <Button size="lg" onClick={() => setConfirming(true)}>
-                Chốt sản phẩm
-              </Button>
-            </div>
+          <div className="flex flex-wrap gap-2">
+            <Button size="lg" variant="outline" onClick={onBack}>
+              Quay lại: Số lượng và size
+            </Button>
+            <Button
+              size="lg"
+              onClick={() => {
+                setError('');
+                setConfirming(true);
+              }}
+            >
+              Chốt sản phẩm
+            </Button>
+          </div>
+          {confirming && (
+            <ConfirmDialog
+              title="Chốt sản phẩm?"
+              confirmLabel="Chốt sản phẩm"
+              busy={busy}
+              error={error}
+              onCancel={() => setConfirming(false)}
+              onConfirm={lock}
+            >
+              Sau khi chốt, bạn sẽ không thể sửa ảnh hoặc danh sách áo. Nếu muốn thay đổi, bạn cần
+              làm lại từ mẫu này.
+              <span className="mt-3 block">
+                Ở bước tiếp theo, bạn sẽ nhập thông tin nhận hàng và đặt cọc{' '}
+                <strong>{DEPOSIT_PERCENT}%</strong>.
+              </span>
+            </ConfirmDialog>
           )}
         </div>
       )}

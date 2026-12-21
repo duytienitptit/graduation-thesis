@@ -7,14 +7,16 @@ import {
 } from './image-provider.js';
 
 export const NANO_BANANA_2 = 'gemini-3.1-flash-image';
+export const NANO_BANANA_2_LITE = 'gemini-3.1-flash-lite-image';
 
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
-const TIMEOUT_MS = 120_000;
+// Images take 4 to 15 seconds; a try that hangs gives way to the other model.
+const TIMEOUT_MS = 45_000;
 // Third-party figures per 1K image. Check them against Google's price list.
 const COST_PER_IMAGE_USD: Record<string, number> = {
   [NANO_BANANA_2]: 0.067,
   'gemini-2.5-flash-image': 0.039,
-  'gemini-3.1-flash-lite-image': 0.034,
+  [NANO_BANANA_2_LITE]: 0.034,
 };
 
 interface GeminiPart {
@@ -26,29 +28,40 @@ interface GeminiResponse {
   promptFeedback?: { blockReason?: string };
 }
 
-/** Google's Nano Banana 2. The key goes in a header, so it never appears in a URL or a log. */
+/**
+ * Google's Nano Banana 2. Tries go main, backup, main: one model being overloaded or gone does
+ * not stop the job, and neither does a wrong backup. Both models share the key, so a bad key,
+ * a reached spend cap or all of Google being down still fails. The key goes in a header, so it
+ * never appears in a URL or a log.
+ */
 export class NanoBananaProvider extends ImageProvider {
   constructor(
     private readonly apiKey: string,
     private readonly model = NANO_BANANA_2,
+    private readonly backupModel = model === NANO_BANANA_2_LITE
+      ? NANO_BANANA_2
+      : NANO_BANANA_2_LITE,
   ) {
     super();
   }
 
   async generate(request: ImageRequest): Promise<ImageResult> {
-    const body = await this.call(request);
+    // The rest of the site works without a key, so only the image fails.
+    if (!this.apiKey) throw new ImageProviderError('GEMINI_API_KEY is not set', false);
+    const model = (request.attempt ?? 0) % 2 === 1 ? this.backupModel : this.model;
+    const body = await this.call(model, request);
     const image = this.extractImage(body);
     return {
       image,
-      model: this.model,
-      costUsd: COST_PER_IMAGE_USD[this.model] ?? COST_PER_IMAGE_USD[NANO_BANANA_2],
+      model,
+      costUsd: COST_PER_IMAGE_USD[model] ?? COST_PER_IMAGE_USD[NANO_BANANA_2],
     };
   }
 
-  private async call({ prompt, images }: ImageRequest) {
+  private async call(model: string, { prompt, images }: ImageRequest) {
     let res: Response;
     try {
-      res = await fetch(`${API_URL}/${this.model}:generateContent`, {
+      res = await fetch(`${API_URL}/${model}:generateContent`, {
         method: 'POST',
         signal: AbortSignal.timeout(TIMEOUT_MS),
         headers: { 'content-type': 'application/json', 'x-goog-api-key': this.apiKey },
@@ -82,8 +95,9 @@ export class NanoBananaProvider extends ImageProvider {
       const detail = await errorDetail(res);
       // The project's monthly spend cap also answers 429, but waiting a few seconds will not lift it.
       const capped = res.status === 429 && /spend(ing)? cap/i.test(detail.message);
-      // A rate limit or a server fault may pass; anything else will fail the same way again.
-      const retryable = !capped && (res.status === 429 || res.status >= 500);
+      // A rate limit or a server fault may pass, and a model that is gone (404) leaves the other
+      // one; anything else will fail the same way again.
+      const retryable = !capped && (res.status === 404 || res.status === 429 || res.status >= 500);
       // Only Google's status code goes in the message: its free text could echo the request.
       const reason = capped ? 'monthly spend cap reached' : detail.status;
       throw new ImageProviderError(
@@ -105,7 +119,9 @@ export class NanoBananaProvider extends ImageProvider {
     }
 
     const reason = body.promptFeedback?.blockReason ?? candidate?.finishReason ?? 'unknown';
-    throw new ImageProviderError(`Image API returned no image (${reason})`, false);
+    // Google refuses harmless prompts at random and takes the same one a moment later, so a
+    // refusal goes on to the next try, on the other model.
+    throw new ImageProviderError(`Image API returned no image (${reason})`, true);
   }
 }
 

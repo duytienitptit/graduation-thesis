@@ -7,7 +7,13 @@ export const SESSION_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 function readCookie(header: string | undefined, name: string) {
   for (const part of header?.split(';') ?? []) {
     const [key, ...value] = part.trim().split('=');
-    if (key === name) return decodeURIComponent(value.join('='));
+    if (key === name) {
+      try {
+        return decodeURIComponent(value.join('='));
+      } catch {
+        return null;
+      }
+    }
   }
   return null;
 }

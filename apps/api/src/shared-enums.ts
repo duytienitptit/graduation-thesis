@@ -1,4 +1,4 @@
-import type { OrderStatus, Role, ShirtType, TaskStatus } from '@shirt-design/shared';
+import type { CustomerReply, OrderStatus, Role, ShirtType, TaskStatus } from '@shirt-design/shared';
 import type * as Db from './generated/prisma/enums.js';
 
 /**
@@ -11,4 +11,5 @@ export const SHARED_ENUMS_MATCH_SCHEMA: [
   Same<ShirtType, Db.ShirtType>,
   Same<OrderStatus, Db.OrderStatus>,
   Same<TaskStatus, Db.TaskStatus>,
-] = [true, true, true, true];
+  Same<CustomerReply, Db.CustomerReply>,
+] = [true, true, true, true, true];

@@ -1,3 +1,4 @@
+import type { KitGroup } from '@shirt-design/shared';
 import { type Option, type Quote } from './catalog';
 import { api } from './client';
 import { type DesignTask } from './tasks';
@@ -71,6 +72,7 @@ export interface DesignVersion {
 }
 
 export interface ProductView {
+  versionId: string | null;
   id: string;
   type: 'FRONT' | 'BACK' | 'CLOSE_UP' | 'EXTRA';
   position: number;
@@ -80,6 +82,8 @@ export interface ProductView {
   imageUrl: string | null;
   /** Who made the view's image: the AI or a designer. */
   source: 'AI' | 'DESIGNER' | null;
+  /** Drawn from a front that has changed since, so it may not match any more. */
+  outdated: boolean;
   /** The latest designer task for this view, if any. */
   task: DesignTask | null;
 }
@@ -99,9 +103,13 @@ export interface KitSpecs {
 }
 
 export interface Workspace {
+  /** Set for a kit with lettering of its own, so the back offers no fonts. */
+  kitGroup: KitGroup | null;
   kitSpecs?: KitSpecs | null;
   status: SessionStatus;
   lockedProductId: string | null;
+  /** A designer made the whole shirt and described the back, so the customer is not asked. */
+  designerBack: boolean;
   task: DesignTask | null;
   views: ProductView[];
   versions: DesignVersion[];

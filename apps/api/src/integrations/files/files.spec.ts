@@ -51,9 +51,9 @@ describe('files', () => {
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
-    customer = await login('khach@example.test');
-    designer = await login('designer@example.test');
-    manager = await login('quanli@example.test');
+    customer = await login('minhkhang.nguyen@gmail.com');
+    designer = await login('designer.nhi@faxtech.vn');
+    manager = await login('quanly.anh@faxtech.vn');
   });
 
   afterAll(async () => {

@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { ErrorNote } from '@/components/error-note';
 import { TaskChat } from '@/components/task-chat';
 import { TaskFinish } from '@/components/task-finish';
+import { apiUrl } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { useTaskRoom } from '@/lib/use-task-room';
 
@@ -42,6 +43,17 @@ export default function DesignerTaskPage() {
   const { id } = useParams<{ id: string }>();
   const room = useTaskRoom(id);
   const { task, error } = room;
+  const image =
+    task && (task.referenceImageUrl ?? (task.templateImage && `${apiUrl}${task.templateImage}`));
+  const imageTitle = task?.targetView
+    ? task.targetView.type === 'FRONT'
+      ? 'Mặt trước hiện tại'
+      : 'Mặt trước khách đang dùng'
+    : task?.referenceImageUrl
+      ? 'Ảnh AI khách gửi'
+      : image
+        ? 'Mẫu khách chọn'
+        : 'Chưa có ảnh AI';
 
   return (
     <div className="mx-auto max-w-6xl pb-24">
@@ -87,8 +99,7 @@ export default function DesignerTaskPage() {
                   'border-status-active-border bg-status-active-bg text-status-active-fg',
                 )}
               >
-                Chỉ làm một góc: {task.targetView.label}. Mặt trước khách đã chốt, ảnh của bạn sẽ
-                vào góc này để khách duyệt.
+                Chỉ làm một góc: {task.targetView.label}. Ảnh của bạn sẽ vào góc này để khách duyệt.
               </p>
             )}
             {task.status === 'CLOSED' && (
@@ -115,9 +126,9 @@ export default function DesignerTaskPage() {
             )}
           </header>
 
-          {/* The brief comes first, so a designer on a phone reads it before the chat. */}
+          {/* Keep the conversation in reach on phones. */}
           <div className="mt-6 grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] lg:gap-10">
-            <aside aria-label="Thông tin khách gửi" className="space-y-6">
+            <aside aria-label="Thông tin khách gửi" className="min-w-0 space-y-6 max-md:order-last">
               <section>
                 <h2 className="text-base font-medium text-foreground">Khách cần</h2>
                 <p
@@ -129,21 +140,17 @@ export default function DesignerTaskPage() {
               </section>
 
               <section>
-                <h2 className="text-base font-medium text-foreground">
-                  {task.targetView ? 'Mặt trước khách đã chốt' : 'Ảnh AI khách gửi'}
-                </h2>
-                <a
-                  href={task.referenceImageUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-2 block"
-                >
-                  <RefImage
-                    src={task.referenceImageUrl}
-                    alt={task.targetView ? 'Mặt trước khách đã chốt' : 'Ảnh AI khách gửi'}
-                    className="aspect-square w-full"
-                  />
-                </a>
+                <h2 className="text-base font-medium text-foreground">{imageTitle}</h2>
+                {!task.referenceImageUrl && (
+                  <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+                    Khách này chưa có ảnh AI. Bạn làm mẫu từ câu trả lời bên dưới.
+                  </p>
+                )}
+                {image && (
+                  <a href={image} target="_blank" rel="noreferrer" className="mt-2 block">
+                    <RefImage src={image} alt={imageTitle} className="aspect-square w-full" />
+                  </a>
+                )}
               </section>
 
               {task.uploads.length > 0 && (
@@ -178,7 +185,7 @@ export default function DesignerTaskPage() {
               </section>
             </aside>
 
-            <div>
+            <div className="min-w-0">
               <TaskChat room={room} />
               {task.status === 'ASSIGNED' && task.side === 'DESIGNER' && (
                 <TaskFinish task={task} reload={room.reloadTask} />

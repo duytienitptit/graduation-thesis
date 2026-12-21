@@ -73,11 +73,22 @@ export class TaskDetailsService {
         customer: { select: { name: true } },
         targetView: true,
         referenceVersion: { select: { fileId: true } },
+        // Only the opening design, never later files or private chat history.
+        messages: {
+          where: { kind: 'TEXT', versionId: { not: null } },
+          orderBy: { createdAt: 'asc' },
+          take: 1,
+          select: { version: { select: { fileId: true } } },
+        },
       },
     });
     return Promise.all(
       tasks.map(async (task) => {
         const specs = task.session.specSnapshot as unknown as SpecSnapshot;
+        const template = task.referenceVersion
+          ? null
+          : await this.chosenTemplate(task.session.answers);
+        const attachment = task.messages[0]?.version ?? task.referenceVersion;
         return {
           id: task.id,
           requirement: task.requirement,
@@ -86,10 +97,21 @@ export class TaskDetailsService {
           customerName: task.customer.name,
           viewLabel: task.targetView ? viewLabel(task.targetView) : null,
           queuedAt: task.queuedAt,
-          imageUrl: (await this.files.getLink(task.referenceVersion.fileId)).url,
+          imageUrl: attachment ? (await this.files.getLink(attachment.fileId)).url : null,
+          templateImage: template?.image ?? null,
+          templateBackImage: template?.backImage ?? null,
         };
       }),
     );
+  }
+
+  /** The template the customer picked: its name, and the address of its picture on this API. */
+  private async chosenTemplate(answers: unknown) {
+    const { template } = (answers ?? {}) as Answers;
+    const found = await this.templates.find(String(template ?? ''));
+    if (!found) return null;
+    const { name, image, backImage } = this.templates.card(found);
+    return { name, image, backImage };
   }
 
   async detail(user: AuthUser, taskId: string) {
@@ -110,6 +132,7 @@ export class TaskDetailsService {
     const answers = task.session.answers as unknown as Answers;
     const set = QUESTION_SETS[specs.product.shirtType];
     const link = async (fileId: string) => (await this.files.getLink(fileId)).url;
+    const template = await this.chosenTemplate(answers);
 
     return {
       id: task.id,
@@ -136,12 +159,11 @@ export class TaskDetailsService {
         size: specs.size,
         quantity: specs.quantity,
       },
-      referenceImageUrl: await link(task.referenceVersion.fileId),
-      answers: answerList(
-        set,
-        answers,
-        (await this.templates.find(String(answers.template ?? '')))?.name,
-      ),
+      // Null when the customer came before any AI image; the template's picture stands in.
+      referenceImageUrl: task.referenceVersion ? await link(task.referenceVersion.fileId) : null,
+      templateImage: template?.image ?? null,
+      templateBackImage: template?.backImage ?? null,
+      answers: answerList(set, answers, template?.name),
       uploads: await Promise.all(uploadedFileIds(set, answers).map(link)),
       agreedVersionId: task.agreedVersionId,
       agreedAt: task.agreedAt,

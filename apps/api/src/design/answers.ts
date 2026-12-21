@@ -134,6 +134,18 @@ export function replaceBackAnswers(set: QuestionSet, saved: Answers, raw: Record
   };
 }
 
+/** What the customer typed, as opposed to picked, with each question's label. */
+export function typedAnswers(set: QuestionSet, answers: Answers) {
+  return questionsOf(set)
+    .filter((question) => question.type === 'text' || question.type === 'longText')
+    .filter((question) => typeof answers[question.id] === 'string')
+    .map((question) => ({
+      id: question.id,
+      label: question.label,
+      text: answers[question.id] as string,
+    }));
+}
+
 /** The uploaded file ids inside a set of answers. */
 export function uploadedFileIds(set: QuestionSet, answers: Answers) {
   return questionsOf(set)

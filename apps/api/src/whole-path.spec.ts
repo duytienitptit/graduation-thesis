@@ -6,12 +6,14 @@ import request, { Response } from 'supertest';
 import { AppModule } from './app.module.js';
 import { Role } from './generated/prisma/enums.js';
 import { PrismaService } from './prisma/prisma.service.js';
+import { ImageProvider } from './ai/image-provider.js';
+import { StubImageProvider } from './testing/image-stub.js';
 import { loginAs, NO_PASSWORD } from './testing/login.js';
 
 /**
  * Plan step 10.9 for the backend: one order from sign-up to the workshop, through the merged
  * parts in one app (Person 1's login, catalog and orders, this part's design flow). Images come
- * from the fake provider; each part has its own detailed tests.
+ * from a test stand-in; each part has its own detailed tests.
  */
 describe('the whole path', () => {
   let app: INestApplication;
@@ -42,7 +44,10 @@ describe('the whole path', () => {
   }
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ImageProvider)
+      .useValue(new StubImageProvider())
+      .compile();
     app = moduleRef.createNestApplication();
     await app.init();
     prisma = app.get(PrismaService);
@@ -189,7 +194,7 @@ describe('the whole path', () => {
     });
 
     // The admin sees it, calls, confirms and hands it off.
-    const admin = bearer((await loginAs(app, 'quanli@example.test')).token);
+    const admin = bearer((await loginAs(app, 'quanly.anh@faxtech.vn')).token);
     const listed = (
       await request(server())
         .get('/orders')
@@ -214,7 +219,7 @@ describe('the whole path', () => {
     expect(stats.revenue).toBeGreaterThanOrEqual(1_805_000);
 
     // The workshop sees what to print, with the three views and no price, and receives it.
-    const workshop = bearer((await loginAs(app, 'xuong@example.test')).token);
+    const workshop = bearer((await loginAs(app, 'xuong.cong@faxtech.vn')).token);
     const toPrint = (
       await request(server())
         .get(`/orders/${order.id}`)
@@ -341,9 +346,10 @@ describe('the whole path', () => {
     const silent = await designer();
     await request(server())
       .post(`/tasks/${task.id}/take`)
+      .send({ text: 'Chào bạn' })
       .set(...silent.auth)
       .expect(200);
-    const admin = bearer((await loginAs(app, 'quanli@example.test')).token);
+    const admin = bearer((await loginAs(app, 'quanly.anh@faxtech.vn')).token);
     const taken = (
       await request(server())
         .get('/admin/tasks?status=ASSIGNED')
@@ -374,6 +380,7 @@ describe('the whole path', () => {
     const next = await designer();
     await request(server())
       .post(`/tasks/${task.id}/take`)
+      .send({ text: 'Chào bạn' })
       .set(...next.auth)
       .expect(200);
     const chat = (
@@ -382,7 +389,7 @@ describe('the whole path', () => {
         .set(...next.auth)
         .expect(200)
     ).body;
-    expect(chat.at(-1).text).toContain('Designer im lặng 24 giờ');
+    expect(chat.at(-2).text).toContain('Designer im lặng 24 giờ');
 
     // The customer changes their mind by phone, so the admin cancels it.
     await request(server())

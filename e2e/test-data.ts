@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, scryptSync } from 'node:crypto';
 import pg from 'pg';
 
 export const PASSWORD = 'mat-khau-e2e-123';
@@ -73,4 +73,17 @@ export const createCustomer = (email: string, name: string) =>
       `insert into "User" (id, email, name, role, "passwordHash") values ($1, $2, $3, 'CUSTOMER', $4)`,
       [randomUUID(), email, name, passwordHash(PASSWORD)],
     );
+  });
+
+/** A reset link's token, stored as the API stores it, because the test API sends no email. */
+export const createResetToken = (email: string) =>
+  withDatabase(async (client) => {
+    const token = randomBytes(32).toString('hex');
+    const { rowCount } = await client.query(
+      `insert into "PasswordReset" (hash, "userId", "expiresAt")
+       select $1, id, now() at time zone 'utc' + interval '30 minutes' from "User" where email = $2`,
+      [createHash('sha256').update(token).digest('hex'), email],
+    );
+    if (rowCount !== 1) throw new Error(`No account ${email}`);
+    return token;
   });

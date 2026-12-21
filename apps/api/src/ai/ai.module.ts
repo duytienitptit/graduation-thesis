@@ -4,22 +4,26 @@ import { ConfigService } from '@nestjs/config';
 import { FilesModule } from '../integrations/files/files.module.js';
 import { RealtimeModule } from '../realtime/realtime.module.js';
 import { TemplatesModule } from '../design/templates.module.js';
-import { FakeImageProvider } from './fake-image.provider.js';
 import { IMAGE_QUEUE, ImageJobsService } from './image-jobs.service.js';
 import { ImageProvider } from './image-provider.js';
 import { ImageProcessor } from './image.processor.js';
 import { NanoBananaProvider } from './nano-banana.provider.js';
+import { GeminiPromptChecker } from './gemini-prompt-checker.js';
+import { PromptChecker } from './prompt-checker.js';
 
 export function createImageProvider(config: ConfigService): ImageProvider {
-  const provider = config.get<string>('IMAGE_PROVIDER') ?? 'fake';
-  if (provider === 'fake') return new FakeImageProvider();
-  if (provider === 'nano-banana') {
-    return new NanoBananaProvider(
-      config.getOrThrow<string>('GEMINI_API_KEY'),
-      config.get<string>('IMAGE_MODEL') || undefined,
-    );
-  }
-  throw new Error(`Unknown IMAGE_PROVIDER: ${provider}`);
+  return new NanoBananaProvider(
+    config.get<string>('GEMINI_API_KEY') ?? '',
+    config.get<string>('IMAGE_MODEL') || undefined,
+    config.get<string>('IMAGE_BACKUP_MODEL') || undefined,
+  );
+}
+
+export function createPromptChecker(config: ConfigService): PromptChecker {
+  return new GeminiPromptChecker(
+    config.get<string>('GEMINI_API_KEY') ?? '',
+    config.get<string>('PROMPT_CHECK_MODEL') || undefined,
+  );
 }
 
 @Module({
@@ -42,9 +46,10 @@ export function createImageProvider(config: ConfigService): ImageProvider {
   ],
   providers: [
     { provide: ImageProvider, inject: [ConfigService], useFactory: createImageProvider },
+    { provide: PromptChecker, inject: [ConfigService], useFactory: createPromptChecker },
     ImageJobsService,
     ImageProcessor,
   ],
-  exports: [ImageJobsService],
+  exports: [ImageJobsService, PromptChecker],
 })
 export class AiModule {}

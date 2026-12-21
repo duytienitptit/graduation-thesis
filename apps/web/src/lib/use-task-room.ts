@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { io } from 'socket.io-client';
 import {
   ApiError,
-  apiUrl,
+  socketUrl,
   getTask,
   getTaskMessages,
   TaskDetail,
@@ -44,7 +44,7 @@ export function useTaskRoom(taskId: string) {
 
   useEffect(() => {
     void reload();
-    const socket = io(apiUrl, { withCredentials: true });
+    const socket = io(socketUrl, { withCredentials: true });
     // Reloading on connect also covers anything missed while offline.
     socket.on('connect', () => void reload());
     socket.on('task.message', (message: TaskMessage) => {

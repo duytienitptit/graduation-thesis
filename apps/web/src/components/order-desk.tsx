@@ -38,6 +38,7 @@ import {
 } from '@/lib/api';
 import { isWorkshopStatus } from '@shirt-design/shared';
 import { ActionDialog } from '@/components/order-action-dialog';
+import { CustomerCheckBadge, ManagerCheckPanel } from '@/components/order-check';
 
 const STATUS_TONE: Partial<Record<OrderStatus, 'green' | 'amber' | 'red'>> = {
   WAITING_CONTACT: 'amber',
@@ -64,7 +65,15 @@ const EVENT_LABELS: Record<string, string> = {
   START_PRODUCTION: 'Bắt đầu sản xuất',
   COMPLETE_PRODUCTION: 'Sản xuất hoàn tất',
   SHIP: 'Đã gửi hàng',
+  CUSTOMER_CONFIRMED: 'Khách tự xác nhận đơn',
+  CUSTOMER_CHANGES: 'Khách báo cần sửa',
 };
+
+/** A self-confirmed order is confirmed from the customer's panel, so the call-based button hides. */
+function deskActions(role: Role, order: DeskOrderDetail) {
+  const selfConfirmed = order.customerCheck === 'CONFIRMED' && order.status === 'WAITING_CONTACT';
+  return actionsFor(role, order.status).filter((name) => !(selfConfirmed && name === 'CONFIRM'));
+}
 
 export function OrderBadge({ status }: { status: OrderStatus }) {
   return <Badge tone={STATUS_TONE[status]}>{ORDER_STATUS_LABELS[status]}</Badge>;
@@ -199,6 +208,11 @@ function StaffOrderDeskList({ role, basePath }: { role: Role; basePath: string }
                   )}
                   <td data-label="Trạng thái">
                     <OrderBadge status={o.status} />
+                    {!workshop && o.customerCheck && (
+                      <span className="mt-1.5 block">
+                        <CustomerCheckBadge check={o.customerCheck} />
+                      </span>
+                    )}
                     {o.status === 'CALLBACK' && o.nextContactAt && (
                       <small className="block text-muted-foreground">
                         Gọi lại: {time(o.nextContactAt)}
@@ -307,9 +321,13 @@ export function OrderDeskDetail({
           )}
           <ProductionProgress status={o.status} />
 
-          {!workshop && !!actionsFor(role, o.status).length && (
+          {!workshop && !workshopManagement && (
+            <ManagerCheckPanel order={o} onDone={reload} onStale={reload} />
+          )}
+
+          {!workshop && !!deskActions(role, o).length && (
             <div className="mb-6 flex flex-wrap gap-2">
-              {actionsFor(role, o.status).map((name) => (
+              {deskActions(role, o).map((name) => (
                 <Button
                   key={name}
                   variant={

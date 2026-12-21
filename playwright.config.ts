@@ -4,18 +4,19 @@ export const API_PORT = 4100;
 export const WEB_PORT = 3100;
 
 // Its own API and web, so a running dev server keeps its queue to itself,
-// and images come from the fake provider.
+// and no email is sent. Images are real: a full run makes about 20 and costs money.
 const api = {
   API_PORT: String(API_PORT),
   WEB_ORIGIN: `http://localhost:${WEB_PORT}`,
-  IMAGE_PROVIDER: 'fake',
+  MAIL_PROVIDER: 'log',
   QUEUE_PREFIX: 'e2e',
 };
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 90_000,
-  expect: { timeout: 15_000 },
+  // A real image takes about 10 seconds, and longer when Google is busy.
+  timeout: 360_000,
+  expect: { timeout: 60_000 },
   workers: 1,
   reporter: 'list',
   globalSetup: './e2e/global-setup.ts',

@@ -277,10 +277,10 @@ function Frame({ children }: { children: React.ReactNode }) {
         <div className="bg-surface-subtle">
           <div className="mx-auto flex min-h-9 max-w-[1440px] items-center justify-center gap-4 px-4 py-1.5 text-xs font-medium text-foreground sm:justify-between sm:px-10">
             <span className="hidden truncate sm:inline">
-              Áo in hình · Áo đá bóng · Áo bóng chuyền
+              Áo đội tuyển · Áo bóng đá thiết kế · Áo in hình
             </span>
             <div className="hidden shrink-0 items-center gap-3 sm:flex">
-              <span>Duyệt đủ 3 góc mới in</span>
+              <span>Duyệt mẫu xong mới in</span>
               <span aria-hidden="true" className="text-border-strong">
                 |
               </span>
@@ -288,9 +288,11 @@ function Frame({ children }: { children: React.ReactNode }) {
               <span aria-hidden="true" className="text-border-strong">
                 |
               </span>
-              <span>Gọi điện xác nhận trước khi in</span>
+              <span>Bạn xác nhận đơn trước khi in</span>
             </div>
-            <span className="shrink-0 sm:hidden">Duyệt 3 góc · Cọc {DEPOSIT_PERCENT}%</span>
+            <span className="shrink-0 sm:hidden">
+              Duyệt mẫu xong mới in · Cọc {DEPOSIT_PERCENT}%
+            </span>
           </div>
         </div>
       )}
@@ -334,7 +336,7 @@ function Frame({ children }: { children: React.ReactNode }) {
                   <span className="inline-flex size-6 items-center justify-center rounded-full bg-foreground text-xs font-medium text-background">
                     {user.name.slice(0, 1).toUpperCase()}
                   </span>
-                  <span className="max-w-36 truncate text-sm font-medium text-foreground">
+                  <span className="max-w-36 truncate text-sm font-medium text-foreground lg:max-xl:sr-only">
                     {user.name}
                   </span>
                 </Link>
@@ -379,8 +381,7 @@ function Frame({ children }: { children: React.ReactNode }) {
       <footer className="border-t border-border bg-background pb-[var(--bottom-bar,0px)]">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-10">
           <p>
-            <span className="font-medium text-foreground">FaxTech</span> · Áo in hình, áo đá bóng,
-            áo bóng chuyền
+            <span className="font-medium text-foreground">FaxTech</span> · Áo in hình, áo đá bóng
           </p>
           <nav aria-label="Liên kết cuối trang" className="flex flex-wrap gap-x-5 gap-y-2">
             <Link href="/studio" className="hover:text-foreground">

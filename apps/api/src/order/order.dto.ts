@@ -12,7 +12,13 @@ import {
   Min,
   ValidateBy,
 } from 'class-validator';
-import { ORDER_ACTIONS, type OrderAction, WORKSHOP_STATUSES } from '@shirt-design/shared';
+import {
+  CUSTOMER_REPLIES,
+  type CustomerReply,
+  ORDER_ACTIONS,
+  type OrderAction,
+  WORKSHOP_STATUSES,
+} from '@shirt-design/shared';
 import { trimmed } from '../common/transforms.js';
 
 export { ORDER_ACTIONS, WORKSHOP_STATUSES, type OrderAction };
@@ -128,4 +134,22 @@ export class OrderActionDto {
   @Min(0)
   @Max(100_000_000)
   unitPrice?: number;
+}
+
+/** The customer's answer on the order page: "Đơn đúng, xác nhận" or "Cần sửa". */
+export class OrderReplyDto {
+  @IsIn(CUSTOMER_REPLIES)
+  reply!: CustomerReply;
+
+  /** The revision the customer saw; a newer one means the shop changed the order meanwhile. */
+  @IsInt()
+  @Min(1)
+  revision!: number;
+
+  /** "Cần sửa": what to change, so the manager knows before calling. */
+  @IsOptional()
+  @Transform(trimmed)
+  @IsString()
+  @MaxLength(1000)
+  note?: string;
 }

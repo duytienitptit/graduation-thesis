@@ -5,19 +5,31 @@ import { Suspense, useEffect, useState } from 'react';
 import { AuthForm } from '@/components/auth-form';
 import { homeFor, useApp } from '@/lib/app-context';
 
+function safeLocalPath(next: string | null) {
+  if (!next || !/^\/(?!\/|\\)/.test(next)) return null;
+  try {
+    const parsed = new URL(next, window.location.origin);
+    return parsed.origin === window.location.origin
+      ? `${parsed.pathname}${parsed.search}${parsed.hash}`
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 function LoginPanel() {
   const router = useRouter();
   const params = useSearchParams();
   const next = params.get('next');
   const changed = params.get('doi-mat-khau') === '1';
+  const forgot = params.get('quen-mat-khau') === '1';
   const { user, setUser } = useApp();
   const [signingUp, setSigningUp] = useState(false);
 
   useEffect(() => {
     if (!user) return;
     // Only paths on this site, so a link cannot send someone elsewhere after login.
-    const local = next && next.startsWith('/') && !next.startsWith('//') ? next : null;
-    router.replace(local ?? homeFor(user.role));
+    router.replace(safeLocalPath(next) ?? homeFor(user.role));
   }, [user, next, router]);
 
   return (
@@ -34,7 +46,7 @@ function LoginPanel() {
         </p>
       )}
       <div className="mt-3">
-        <AuthForm onDone={setUser} onModeChange={setSigningUp} />
+        <AuthForm onDone={setUser} onModeChange={setSigningUp} forgotFirst={forgot} />
       </div>
     </div>
   );

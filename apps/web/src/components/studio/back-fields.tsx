@@ -9,6 +9,8 @@ import {
   printsNumber,
   type BackValues,
 } from '@/lib/back-answers';
+import { StylePick } from '@/components/kit/kit-choices';
+import { NUMBER_STYLES, TEXT_STYLES } from '@shirt-design/shared';
 import { Chips } from './design-setup-parts';
 
 /** What the back prints: name, number and lettering on a team kit, plain or a print otherwise. */
@@ -16,10 +18,13 @@ export function BackFields({
   team,
   values,
   onChange,
+  ownStyle = false,
 }: {
   team: boolean;
   values: BackValues;
   onChange: (values: BackValues) => void;
+  /** The kit's design has its own lettering, so there is no font to pick. */
+  ownStyle?: boolean;
 }) {
   const set = (patch: Partial<BackValues>) => onChange({ ...values, ...patch });
 
@@ -58,6 +63,13 @@ export function BackFields({
         value={values.choice}
         onChange={(choice) => set({ choice })}
       />
+      {values.choice !== 'none' && (
+        <p className="text-sm leading-relaxed">
+          {values.choice === 'number'
+            ? 'Hãy chọn 1 số bất kì để xem trước mặt sau nhé.'
+            : 'Hãy chọn 1 tên bất kì để xem trước mặt sau nhé.'}
+        </p>
+      )}
       {printsName(values.choice) && (
         <FieldLabel>
           <span>Tên mẫu</span>
@@ -95,14 +107,16 @@ export function BackFields({
           />
         </FieldLabel>
       )}
-      {values.choice !== 'none' && (
+      {!ownStyle && printsName(values.choice) && (
         <div className="space-y-1.5">
-          <p className="text-sm font-semibold">Kiểu chữ</p>
-          <Chips
-            label="Kiểu chữ"
-            value={FONTS.includes(values.font) ? values.font : ''}
-            onChange={(font) => set({ font })}
-            options={FONTS.map((font) => ({ value: font, label: font }))}
+          <StylePick
+            label="Kiểu chữ tên"
+            options={TEXT_STYLES}
+            value={TEXT_STYLES.find((style) => style.label === values.font)?.value ?? ''}
+            onChange={(font) =>
+              set({ font: TEXT_STYLES.find((style) => style.value === font)!.label })
+            }
+            sample="Minh"
           />
           <Input
             aria-label="Hoặc nhập tên font"
@@ -113,10 +127,18 @@ export function BackFields({
           />
         </div>
       )}
+      {!ownStyle && printsNumber(values.choice) && (
+        <StylePick
+          label="Kiểu số"
+          options={NUMBER_STYLES}
+          value={values.numberFont}
+          onChange={(numberFont) => set({ numberFont })}
+          sample={values.number || '10'}
+        />
+      )}
       {values.choice !== 'none' && (
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Đây là tên và số để xem thử trên mẫu. Tên và số của từng người bạn nhập ở bước Số lượng và
-          size.
+          Tên và số của từng người bạn nhập ở bước Số lượng và size.
         </p>
       )}
     </div>

@@ -12,6 +12,7 @@ import { AuthModule } from './integrations/auth/auth.module.js';
 import { CatalogModule } from './integrations/catalog/catalog.module.js';
 import { FilesModule } from './integrations/files/files.module.js';
 import { OrderModule } from './order/order.module.js';
+import { PasswordResetModule } from './integrations/password-reset/password-reset.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
 import { SupportModule } from './support/support.module.js';
@@ -25,6 +26,7 @@ import { TaskModule } from './task/task.module.js';
     ClockModule,
     AiModule,
     AuthModule,
+    PasswordResetModule,
     CatalogModule,
     FilesModule,
     RealtimeModule,

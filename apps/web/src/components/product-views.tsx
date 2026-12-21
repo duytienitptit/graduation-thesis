@@ -1,5 +1,7 @@
 'use client';
 
+import { MessageComposer } from '@/components/message-composer';
+
 import { FormEvent, useState } from 'react';
 import { AiTextNote } from '@/components/ai-text-note';
 import { closeUpLabel, viewLabel } from '@/lib/views';
@@ -23,6 +25,43 @@ import {
   Workspace,
 } from '@/lib/api';
 import { backFromAnswers, buildBackAnswers, missingBack } from '@/lib/back-answers';
+import { cn } from '@/lib/utils';
+
+const PLATE =
+  'relative flex aspect-square items-center justify-center overflow-hidden rounded-sm bg-surface-stone';
+const PLATE_STATUS =
+  'absolute inset-x-2.5 bottom-2.5 rounded-xs bg-foreground px-3 py-2 text-center text-xs font-medium text-background';
+
+/** The 3 pictures of a kit while its front is being made: the other two start by themselves. */
+export function KitFilling({ hasLogo }: { hasLogo: boolean }) {
+  return (
+    <section aria-label="Các góc của sản phẩm" className="mt-8" data-testid="kit-filling">
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        AI đang làm 3 ảnh của bộ áo, mỗi ảnh khoảng 10 giây. Bạn không cần bấm gì thêm.
+      </p>
+      <ul className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        {(['FRONT', 'BACK', 'CLOSE_UP'] as const).map((type) => (
+          <li key={type} className="flex flex-col">
+            <div className={PLATE}>
+              {type === 'FRONT' ? (
+                <p role="status" className={cn(PLATE_STATUS, 'motion-safe:animate-pulse')}>
+                  Đang tạo ảnh…
+                </p>
+              ) : (
+                <p className="px-4 text-center text-sm text-muted-foreground">
+                  Tự chạy khi có mặt trước.
+                </p>
+              )}
+            </div>
+            <h3 className="mt-3 text-base font-medium text-foreground">
+              {viewLabel({ type }, hasLogo)}
+            </h3>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 interface Props {
   sessionId: string;
@@ -70,10 +109,13 @@ export function ProductViews({
   const required = views.filter((view) => view.type !== 'EXTRA');
   const allApproved = required.length === 3 && required.every((view) => view.status === 'APPROVED');
   const working = views.some((view) => view.jobStatus === 'QUEUED' || view.jobStatus === 'RUNNING');
+  const frontRunning = views.some(
+    (view) => view.type === 'FRONT' && ['QUEUED', 'RUNNING'].includes(view.jobStatus ?? ''),
+  );
   const noCredits = usage.remaining === 0;
   const withDesigner = views.filter((view) => isOpenTask(view.task));
-  // A designer's front came with the designer's own back content, so the customer is not asked.
-  const asksBack = views.some((view) => view.type === 'FRONT' && view.source !== 'DESIGNER');
+  // A designer who made the whole shirt gave the back content too, so the customer is not asked.
+  const asksBack = !workspace.designerBack;
   const backMissing = missingBack(team, back);
   // Only the front and back carry the answers' texts.
   const hasText = (view: ProductView) =>
@@ -93,9 +135,11 @@ export function ProductViews({
       setError(
         failure.code === 'daily-limit'
           ? 'Bạn đã hết lượt hôm nay. Hãy quay lại sau 00:00.'
-          : failure.code === 'view-with-designer'
-            ? 'Góc này đang có designer làm. Hãy chờ designer xong.'
-            : failure.message,
+          : failure.code === 'view-changed'
+            ? 'Ảnh đã thay đổi. Tải lại trang để kiểm tra trước khi gửi.'
+            : failure.code === 'view-with-designer'
+              ? 'Góc này đang có designer làm. Hãy chờ designer xong.'
+              : failure.message,
       );
       return false;
     } finally {
@@ -114,7 +158,7 @@ export function ProductViews({
   /** The back answers to send, or null after showing what is missing. */
   function checkedBack() {
     setTriedBack(true);
-    return backMissing.length ? null : buildBackAnswers(team, back);
+    return backMissing.length ? null : buildBackAnswers(team, back, !!workspace.kitGroup);
   }
 
   async function submitBack(event: FormEvent, view: ProductView) {
@@ -134,7 +178,7 @@ export function ProductViews({
     const withBack = view.type === 'BACK' && asksBack;
     const content = withBack ? checkedBack() : undefined;
     if (content === null) return;
-    if (await run(() => createViewTask(sessionId, view.id, requirement, content))) {
+    if (await run(() => createViewTask(sessionId, view.id, requirement, view.versionId, content))) {
       setAskingFor(null);
       setRequirement('');
       if (withBack) onAnswers?.();
@@ -143,7 +187,7 @@ export function ProductViews({
 
   const backFields = (
     <>
-      <BackFields team={team} values={back} onChange={setBack} />
+      <BackFields ownStyle={!!workspace.kitGroup} team={team} values={back} onChange={setBack} />
       {triedBack && backMissing.length > 0 && (
         <p role="alert" className="text-xs font-medium text-destructive">
           Còn thiếu: {backMissing.join(', ')}.
@@ -187,8 +231,8 @@ export function ProductViews({
           const failed = view.jobStatus === 'FAILED';
           const label = viewLabel(view, hasLogo);
           const designerOpen = isOpenTask(view.task);
-          const canAskDesigner =
-            view.type !== 'FRONT' && view.status !== 'APPROVED' && !generating && !designerOpen;
+          const front = view.type === 'FRONT';
+          const canAskDesigner = view.status !== 'APPROVED' && !generating && !designerOpen;
           const backHere = view.type === 'BACK' && asksBack;
           const pending = view.status === 'PENDING';
           const showBackForm =
@@ -226,7 +270,7 @@ export function ProductViews({
           );
           return (
             <li key={view.id} data-testid={`view-${view.type}`} className="flex flex-col">
-              <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-sm bg-surface-stone">
+              <div className={PLATE}>
                 {view.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element -- expiring storage link
                   <img src={view.imageUrl} alt={label} className="size-full object-contain" />
@@ -238,18 +282,12 @@ export function ProductViews({
                   )
                 )}
                 {generating && (
-                  <p
-                    role="status"
-                    className="absolute inset-x-2.5 bottom-2.5 rounded-xs bg-foreground px-3 py-2 text-center text-xs font-medium text-background motion-safe:animate-pulse"
-                  >
+                  <p role="status" className={cn(PLATE_STATUS, 'motion-safe:animate-pulse')}>
                     Đang tạo ảnh…
                   </p>
                 )}
                 {designerOpen && (
-                  <p
-                    role="status"
-                    className="absolute inset-x-2.5 bottom-2.5 rounded-xs bg-foreground px-3 py-2 text-center text-xs font-medium text-background"
-                  >
+                  <p role="status" className={PLATE_STATUS}>
                     {view.task!.status === 'ASSIGNED'
                       ? 'Designer đang làm góc này'
                       : 'Đang tìm designer'}
@@ -271,6 +309,27 @@ export function ProductViews({
                 <p className="mt-1.5 text-xs text-muted-foreground">
                   Designer đã đóng yêu cầu: {view.task.closeReason}
                 </p>
+              )}
+
+              {view.outdated && !locked && !generating && !designerOpen && (
+                <div
+                  role="status"
+                  data-testid={`view-outdated-${view.type}`}
+                  className="mt-2 rounded-md border border-status-pending-border bg-status-pending-bg p-3 text-xs leading-relaxed text-status-pending-fg"
+                >
+                  <p>Mặt trước đã đổi sau khi ảnh này được vẽ, nên ảnh có thể không còn khớp.</p>
+                  {view.status === 'READY' && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="mt-2"
+                      disabled={busy || noCredits || frontRunning}
+                      onClick={() => void run(() => regenerateView(sessionId, view.id))}
+                    >
+                      Vẽ lại theo mặt trước mới
+                    </Button>
+                  )}
+                </div>
               )}
 
               {pending && backForm}
@@ -363,8 +422,10 @@ export function ProductViews({
                       Góc này cần sửa gì?
                     </label>
                     <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                      Không bắt buộc. Có mô tả thì AI sửa ngay trên ảnh này; để trống thì AI vẽ lại
-                      góc này từ mặt trước. Dùng 1 lượt.
+                      Không bắt buộc. Có mô tả thì AI sửa ngay trên ảnh này; để trống thì AI vẽ lại{' '}
+                      {front ? 'mặt trước từ mẫu áo' : 'góc này từ mặt trước'}. Dùng 1 lượt.
+                      {front &&
+                        ' Mặt sau và ảnh cận không tự đổi theo; bạn vẽ lại chúng sau nếu cần.'}
                     </p>
                     <Textarea
                       id={`view-redo-${view.id}`}
@@ -372,7 +433,11 @@ export function ProductViews({
                       maxLength={1000}
                       value={note}
                       onChange={(event) => setNote(event.target.value)}
-                      placeholder="Ví dụ: chữ Tiến bị sai dấu, số 7 to hơn"
+                      placeholder={
+                        front
+                          ? 'Ví dụ: làm logo to hơn, tên đội màu trắng'
+                          : 'Ví dụ: chữ Tiến bị sai dấu, số 7 to hơn'
+                      }
                       className="mt-2.5 bg-background"
                     />
                     <div className="mt-2.5 flex flex-wrap gap-2">
@@ -394,7 +459,7 @@ export function ProductViews({
               {!locked && askingFor === view.id && canAskDesigner && (
                 <form
                   onSubmit={(event) => void submitViewTask(event, view)}
-                  className="mt-3 rounded-md border border-border bg-surface-subtle p-3.5"
+                  className="mt-3 rounded-xl border border-border bg-background p-3"
                 >
                   {backHere && (
                     <div className="mb-4 space-y-3 border-b border-border pb-4">
@@ -402,36 +467,40 @@ export function ProductViews({
                       {backFields}
                     </div>
                   )}
-                  <label
-                    htmlFor={`view-task-${view.id}`}
-                    className="block text-sm font-medium text-foreground"
-                  >
+                  <p className="mb-3 w-fit rounded-2xl rounded-bl-sm bg-background px-3 py-2 text-sm">
                     {pending ? 'Designer cần làm gì?' : 'Góc này cần sửa gì?'}
-                  </label>
-                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                    Miễn phí. Designer nhận mặt trước đã chọn và câu trả lời của bạn.
                   </p>
-                  <Textarea
-                    id={`view-task-${view.id}`}
-                    rows={3}
-                    maxLength={2000}
-                    value={requirement}
-                    onChange={(event) => setRequirement(event.target.value)}
-                    className="mt-2.5 bg-background"
-                  />
-                  <div className="mt-2.5 flex flex-wrap gap-2">
-                    <Button size="sm" type="submit" disabled={busy || !requirement.trim()}>
-                      Gửi cho designer
-                    </Button>
-                    <Button
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                      onClick={() => setAskingFor(null)}
+                  {view.imageUrl && (
+                    <a
+                      href={view.imageUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mb-3 flex items-center gap-2 text-xs text-muted-foreground"
                     >
-                      Thôi
-                    </Button>
-                  </div>
+                      <img
+                        src={view.imageUrl}
+                        alt={`Ảnh đính kèm ${label}`}
+                        className="size-14 rounded-lg bg-surface-stone object-contain"
+                      />
+                      Đính kèm ảnh {label.toLowerCase()}
+                    </a>
+                  )}
+                  <MessageComposer
+                    label={pending ? 'Designer cần làm gì?' : 'Góc này cần sửa gì?'}
+                    placeholder="Nhắn cho designer…"
+                    value={requirement}
+                    onChange={setRequirement}
+                    disabled={busy}
+                    sendLabel="Gửi cho designer"
+                  />
+                  <Button
+                    size="sm"
+                    type="button"
+                    variant="ghost"
+                    onClick={() => setAskingFor(null)}
+                  >
+                    Thôi
+                  </Button>
                 </form>
               )}
             </li>

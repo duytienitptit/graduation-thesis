@@ -1,4 +1,11 @@
-import { type Occasion } from '@shirt-design/shared';
+import type {
+  KitColour,
+  KitCut,
+  KitSleeve,
+  KitGroup,
+  KitZones,
+  Occasion,
+} from '@shirt-design/shared';
 import { api, apiUrl } from './client';
 import { type Answers } from './design';
 
@@ -69,6 +76,15 @@ export interface DesignTemplate {
   defaults: Answers;
   /** The API path of the preview image, or null while it does not exist. */
   image: string | null;
+  /** Team kits: the back's picture, or null when only the front has one. */
+  backImage: string | null;
+  colour: KitColour | null;
+  cut: KitCut | null;
+  sleeve: KitSleeve | null;
+  /** Where the logo and the team name go; null when the picture is not a blank base. */
+  zones: KitZones | null;
+  /** Set when the pictures already show a sample name and number: only those change, not the lettering. */
+  kitGroup: KitGroup | null;
 }
 
 export const listTemplates = () => api<DesignTemplate[]>('/design/templates');
@@ -76,3 +92,6 @@ export const listTemplates = () => api<DesignTemplate[]>('/design/templates');
 /** Template images are served by the API, so their path needs the API's address. */
 export const templateImageUrl = (template: DesignTemplate) =>
   template.image ? `${apiUrl}${template.image}` : null;
+
+export const templateBackUrl = (template: DesignTemplate) =>
+  template.backImage ? `${apiUrl}${template.backImage}` : null;

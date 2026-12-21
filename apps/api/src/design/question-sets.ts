@@ -1,3 +1,4 @@
+import { NUMBER_STYLES, TEXT_STYLES, type Lettering, type PrintSize } from '@shirt-design/shared';
 import { ShirtType } from '../integrations/catalog/catalog.port.js';
 import {
   ChoiceQuestion,
@@ -97,12 +98,27 @@ const shirtText: Question[] = [
   },
 ];
 
-const teamName: Question = {
-  id: 'team_name',
-  type: 'text',
-  label: 'Tên đội (nếu cần in)',
-  required: false,
-};
+/** The three print sizes the kit page offers; packages/shared says how large each one is. */
+const PRINT_SIZE_OPTIONS: (QuestionOption & { value: PrintSize })[] = [
+  { value: 'small', label: 'Nhỏ' },
+  { value: 'medium', label: 'Vừa' },
+  { value: 'large', label: 'Lớn' },
+];
+
+const styleOptions = (styles: readonly Lettering[]): QuestionOption[] =>
+  styles.map(({ value, label }) => ({ value, label }));
+
+// Optional: drafts from before the kit page have no sizes, and the prompt then names none.
+const teamName: Question[] = [
+  {
+    id: 'team_name',
+    type: 'text',
+    label: 'Tên đội (nếu cần in)',
+    required: false,
+  },
+  choice('team_name_size', 'Cỡ chữ tên đội', PRINT_SIZE_OPTIONS, { required: false }),
+  choice('team_name_font', 'Kiểu chữ tên đội', styleOptions(TEXT_STYLES), { required: false }),
+];
 
 const logoBrief: Question = {
   id: 'logo_brief',
@@ -123,7 +139,12 @@ const backPrint = choice(
 
 const teamBack: Question[] = [
   backPrint,
-  { id: 'back_font', type: 'text', label: 'Kiểu chữ in', required: false, atBack: true },
+  // One of TEXT_STYLES by its label, or a font the customer typed.
+  { id: 'back_font', type: 'text', label: 'Kiểu chữ tên sau lưng', required: false, atBack: true },
+  choice('number_font', 'Kiểu số', styleOptions(NUMBER_STYLES), {
+    required: false,
+    atBack: true,
+  }),
   { id: 'name_lines', type: 'text', label: 'Số dòng cho tên dài', required: false, atBack: true },
   {
     id: 'sample_name',
@@ -169,6 +190,8 @@ const logo: QuestionSection = {
       required: true,
       options: YES_NO,
     },
+    // Optional since 2026-12-21: football no longer asks the side or the size, and the logo takes the
+    // place of the kit's sample logo. Older drafts still carry both.
     choice(
       'logo_position',
       'Logo đặt ở đâu?',
@@ -177,8 +200,12 @@ const logo: QuestionSection = {
         { value: 'right-chest', label: 'Ngực phải (người mặc)' },
         { value: 'centre-chest', label: 'Giữa ngực' },
       ],
-      { visibleWhen: { questionId: 'has_logo', equals: 'yes' } },
+      { required: false, visibleWhen: { questionId: 'has_logo', equals: 'yes' } },
     ),
+    choice('logo_size', 'Cỡ logo', PRINT_SIZE_OPTIONS, {
+      required: false,
+      visibleWhen: { questionId: 'has_logo', equals: 'yes' },
+    }),
     {
       id: 'logo_upload',
       type: 'upload',
@@ -327,7 +354,7 @@ const FOOTBALL: QuestionSet = {
       questions: [
         occasion,
         style,
-        teamName,
+        ...teamName,
         logoBrief,
         ...teamBack,
         { id: 'sponsor', type: 'text', label: 'Tên nhà tài trợ (nếu có)', required: false },
@@ -357,7 +384,7 @@ const VOLLEYBALL: QuestionSet = {
     { title: 'Mẫu áo', questions: [template()] },
     {
       title: 'Nội dung in',
-      questions: [occasion, style, teamName, logoBrief, ...teamBack, ...shirtText],
+      questions: [occasion, style, ...teamName, logoBrief, ...teamBack, ...shirtText],
     },
     colours,
     logo,

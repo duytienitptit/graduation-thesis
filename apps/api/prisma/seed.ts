@@ -4,16 +4,17 @@ import { config } from 'dotenv';
 import { Prisma, PrismaClient, Role } from '../src/generated/prisma/client.js';
 import { hashPassword } from '../src/integrations/auth/password.js';
 import { TEMPLATES } from '../src/design/templates.data.js';
+import { standardZones } from '@shirt-design/shared';
 import { PRODUCTS } from './catalog.data.js';
 
 config({ path: resolve(import.meta.dirname, '../../../.env'), quiet: true });
 
 const users = [
-  { email: 'khach@example.test', name: 'Khách Mẫu', role: Role.CUSTOMER },
-  { email: 'designer@example.test', name: 'Designer Mẫu', role: Role.DESIGNER },
-  { email: 'designer2@example.test', name: 'Designer Thứ Hai', role: Role.DESIGNER },
-  { email: 'quanli@example.test', name: 'Quản Lí Mẫu', role: Role.ADMIN },
-  { email: 'xuong@example.test', name: 'Xưởng Mẫu', role: Role.PRODUCTION },
+  { email: 'minhkhang.nguyen@gmail.com', name: 'Nguyễn Minh Khang', role: Role.CUSTOMER },
+  { email: 'designer.nhi@faxtech.vn', name: 'Trần Thảo Nhi', role: Role.DESIGNER },
+  { email: 'designer.bao@faxtech.vn', name: 'Lê Quốc Bảo', role: Role.DESIGNER },
+  { email: 'quanly.anh@faxtech.vn', name: 'Phạm Hoàng Anh', role: Role.ADMIN },
+  { email: 'xuong.cong@faxtech.vn', name: 'Võ Thành Công', role: Role.PRODUCTION },
 ];
 
 // Development accounts share one password; production must set its own.
@@ -56,24 +57,15 @@ try {
       create: product as unknown as Prisma.ProductCreateInput,
     });
   }
-  for (const [
-    index,
-    { id, shirtType, name, detail, occasions, style, defaults, promptHint },
-  ] of TEMPLATES.entries()) {
+  for (const [index, { ink, sortOrder, ...template }] of TEMPLATES.entries()) {
     // Empty update: templates a manager edited or hid are kept.
     await prisma.designTemplate.upsert({
-      where: { id },
+      where: { id: template.id },
       update: {},
       create: {
-        id,
-        shirtType,
-        name,
-        detail,
-        occasions,
-        style,
-        defaults,
-        promptHint,
-        sortOrder: index * 10,
+        ...template,
+        ...(ink && { zones: standardZones(ink) as unknown as Prisma.InputJsonObject }),
+        sortOrder: sortOrder ?? index * 10,
       },
     });
   }

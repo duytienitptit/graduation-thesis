@@ -6,22 +6,23 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import request from 'supertest';
 import { AppModule } from '../app.module.js';
-import { FakeImageProvider } from '../ai/fake-image.provider.js';
 import { ImageProvider, ImageRequest } from '../ai/image-provider.js';
 import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { StubImageProvider } from '../testing/image-stub.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
-import { bundledImagePath } from './templates.js';
+import { KIT_COLOURS, KIT_CUTS, KIT_GROUPS, KIT_SLEEVES } from '@shirt-design/shared';
+import { bundledBackPath, bundledImagePath } from './templates.js';
 import { TEMPLATES } from './templates.data.js';
 
-/** Remembers what the worker sent, then answers like the fake provider. */
+/** Remembers what the worker sent, then answers with a test picture. */
 class RecordingProvider extends ImageProvider {
   readonly requests: ImageRequest[] = [];
-  private readonly fake = new FakeImageProvider();
+  private readonly stub = new StubImageProvider();
 
   generate(request: ImageRequest) {
     this.requests.push(request);
-    return this.fake.generate(request);
+    return this.stub.generate(request);
   }
 }
 
@@ -134,6 +135,35 @@ describe('design templates', () => {
 
     await request(server()).get('/design/templates/no-such-template/image').expect(404);
     await request(server()).get('/design/templates/..%2F..%2Fpackage.json/image').expect(404);
+  });
+
+  it('tags every seeded team kit with a colour, a cut and a sleeve from the shared lists', () => {
+    const kits = TEMPLATES.filter((t) => t.shirtType !== 'PRINTED');
+    expect(kits.length).toBeGreaterThan(0);
+    for (const kit of kits) {
+      expect(KIT_COLOURS).toContain(kit.colour);
+      // Kits with a sample name and number are filtered by group instead.
+      if (kit.kitGroup) expect(KIT_GROUPS).toContain(kit.kitGroup);
+      else {
+        expect(KIT_CUTS).toContain(kit.cut);
+        expect(KIT_SLEEVES).toContain(kit.sleeve);
+      }
+    }
+  });
+
+  it('ships both pictures of every seeded kit that has a live preview or a group', () => {
+    for (const kit of TEMPLATES.filter((t) => t.ink || t.kitGroup)) {
+      expect(existsSync(bundledImagePath(kit.id)!)).toBe(true);
+      expect(existsSync(bundledBackPath(kit.id)!)).toBe(true);
+    }
+  });
+
+  it('has no back picture for a kit without one', async () => {
+    const card = (
+      await request(server()).get('/design/templates?shirtType=FOOTBALL').expect(200)
+    ).body.find((t: { id: string }) => t.id === 'football-01-yellow-blue');
+    if (card) expect(card.backImage).toBeNull();
+    await request(server()).get('/design/templates/football-01-yellow-blue/back-image').expect(404);
   });
 
   it('starts a session with the template answers filled in', async () => {

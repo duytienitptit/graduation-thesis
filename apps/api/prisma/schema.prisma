@@ -27,18 +27,19 @@ model User {
   active       Boolean  @default(true)
   createdAt    DateTime @default(now())
 
-  sessions       Session[]
-  files          FileObject[]
-  designSessions DesignSession[]
-  aiJobs         AiJob[]
-  designer       DesignerProfile?
-  tasks          Task[]
-  taskMessages   TaskMessage[]
-  orders         Order[]
-  depositPayments DepositPayment[]
-  orderEvents    OrderEvent[]
-  auditLogs      AuditLog[]
-  tickets        Ticket[]
+  sessions             Session[]
+  passwordResets       PasswordReset[]
+  files                FileObject[]
+  designSessions       DesignSession[]
+  aiJobs               AiJob[]
+  designer             DesignerProfile?
+  tasks                Task[]
+  taskMessages         TaskMessage[]
+  orders               Order[]
+  depositPayments      DepositPayment[]
+  orderEvents          OrderEvent[]
+  auditLogs            AuditLog[]
+  tickets              Ticket[]
   createdDiscountCodes DiscountCode[]
   discountReservations DiscountReservation[]
 }
@@ -84,6 +85,18 @@ model Session {
   @@index([expiresAt])
 }
 
+// Forgotten-password links, only as SHA-256. Using one deletes all of the account's.
+model PasswordReset {
+  hash      String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
 enum FilePurpose {
   AI_IMAGE
   REFERENCE
@@ -108,10 +121,11 @@ model FileObject {
   status     FileStatus  @default(PENDING)
   createdAt  DateTime    @default(now())
 
-  versions     DesignVersion[]
-  messages     TaskMessage[]
-  backForTasks Task[]
-  templates    DesignTemplate[]
+  versions      DesignVersion[]
+  messages      TaskMessage[]
+  backForTasks  Task[]
+  templates     DesignTemplate[] @relation("TemplateFront")
+  templateBacks DesignTemplate[] @relation("TemplateBack")
 
   @@index([ownerId])
 }
@@ -120,29 +134,41 @@ model FileObject {
 // changes the next image of those drafts, while images already made keep the prompt they were made with.
 model DesignTemplate {
   /// Seeded templates keep their old key, such as "printed-01-capybara-chill"; new ones get a uuid.
-  id          String      @id @default(uuid())
-  shirtType   ShirtType
+  id              String      @id @default(uuid())
+  shirtType       ShirtType
   /// Vietnamese card title.
-  name        String
+  name            String
   /// The card's second line, such as "Meme hài · Minh họa giữa ngực"; may be empty.
-  detail      String      @default("")
+  detail          String      @default("")
   /// Gallery filter tags: class, team, company, event, friends, family.
-  occasions   String[]
+  occasions       String[]
   /// One of the style question's values: minimal, energetic, bold, cute, classic.
-  style       String
+  style           String
   /// Answers the template fills in; the customer can change any of them.
-  defaults    Json        @default("{}")
+  defaults        Json        @default("{}")
   /// English description of the design for the image model; never sent to the gallery.
-  promptHint  String
+  promptHint      String
   /// An image a manager uploaded. Empty: the file that ships with the API, assets/templates/<id>.webp.
-  imageFileId String?
-  imageFile   FileObject? @relation(fields: [imageFileId], references: [id])
+  imageFileId     String?
+  imageFile       FileObject? @relation("TemplateFront", fields: [imageFileId], references: [id])
+  /// The back picture a manager uploaded. Empty: assets/templates/<id>-back.webp, if it ships with the API.
+  backImageFileId String?
+  backImageFile   FileObject? @relation("TemplateBack", fields: [backImageFileId], references: [id])
+  /// Team kits only: gallery filters. Values are KIT_COLOURS, KIT_CUTS and KIT_SLEEVES in packages/shared.
+  colour          String?
+  cut             String?
+  sleeve          String?
+  /// KIT_GROUPS in packages/shared: "national" or "custom" when the pictures carry a sample name and number.
+  kitGroup        String?
+  /// Where the logo, team name, name and number go on the pictures (KitZones in packages/shared).
+  /// Empty when the picture is not a blank base; then no logo or text is placed on it.
+  zones           Json?
   /// Off: hidden from the gallery and refused for new drafts.
-  active      Boolean     @default(true)
+  active          Boolean     @default(true)
   /// Gallery order, smallest first.
-  sortOrder   Int         @default(0)
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  sortOrder       Int         @default(0)
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
 
   @@index([shirtType, active, sortOrder])
 }
@@ -291,10 +317,10 @@ model LockedProduct {
   session   DesignSession @relation(fields: [sessionId], references: [id])
   lockedAt  DateTime      @default(now())
 
-  order Order?
-  depositPayments DepositPayment[]
-  discountCodeId String?
-  discountCode DiscountCode? @relation(fields: [discountCodeId], references: [id], onDelete: SetNull)
+  order               Order?
+  depositPayments     DepositPayment[]
+  discountCodeId      String?
+  discountCode        DiscountCode?        @relation(fields: [discountCodeId], references: [id], onDelete: SetNull)
   discountReservation DiscountReservation?
 }
 
@@ -311,36 +337,48 @@ enum OrderStatus {
   SHIPPED
 }
 
+// The customer's own answer to the order email or the order page.
+enum CustomerReply {
+  CONFIRMED
+  CHANGES
+}
+
 // One order per locked product, automatically created after verified deposit; an admin confirms it.
 model Order {
-  id                String        @id @default(uuid())
+  id                String          @id @default(uuid())
   // Assigned by the database insert trigger, including webhook and seed inserts.
-  code              String        @unique @default(dbgenerated())
-  lockedProductId   String        @unique
-  lockedProduct     LockedProduct @relation(fields: [lockedProductId], references: [id])
+  code              String          @unique @default(dbgenerated())
+  lockedProductId   String          @unique
+  lockedProduct     LockedProduct   @relation(fields: [lockedProductId], references: [id])
   customerId        String
-  customer          User          @relation(fields: [customerId], references: [id])
+  customer          User            @relation(fields: [customerId], references: [id])
   phone             String
-  contactName       String        @default("")
-  deliveryAddress   String        @default("")
-  depositId         String?       @unique
+  contactName       String          @default("")
+  deliveryAddress   String          @default("")
+  depositId         String?         @unique
   deposit           DepositPayment? @relation(fields: [depositId], references: [id])
-  depositAmount     Int           @default(0)
+  depositAmount     Int             @default(0)
   depositPaidAt     DateTime?
   depositTransId    String?
-  note              String        @default("")
-  status            OrderStatus   @default(WAITING_CONTACT)
+  note              String          @default("")
+  status            OrderStatus     @default(WAITING_CONTACT)
   // Specs and price when ordered, and as they stand after the admin's changes.
   originalSnapshot  Json
   snapshot          Json
   // Raised by every change; an action names the revision it saw, so two admins never overwrite each other.
-  revision          Int           @default(1)
+  revision          Int             @default(1)
   // The revision the customer agreed to on the phone; handing off needs it to be the current one.
   confirmedRevision Int?
   nextContactAt     DateTime?
+  // The customer checks the order themself: "Đơn đúng" spares the call, "Cần sửa" asks for one.
+  // Orders made before this feature have no due time and are phoned as before.
+  customerReply     CustomerReply?
+  customerRepliedAt DateTime?
+  // A day after the order: with no answer by then, the manager phones.
+  confirmDueAt      DateTime?
   handoffNote       String?
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
   events OrderEvent[]
 
@@ -378,7 +416,7 @@ model DesignerProfile {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
 
-  tasks     Task[]
+  tasks Task[]
 
   @@index([state])
 }
@@ -401,8 +439,9 @@ model Task {
   customer           User             @relation(fields: [customerId], references: [id])
   requirement        String
   /// The AI image the customer was looking at. Answers come from the session.
-  referenceVersionId String
-  referenceVersion   DesignVersion    @relation("TaskReference", fields: [referenceVersionId], references: [id])
+  /// Null when the customer asked a designer before the AI had made an image.
+  referenceVersionId String?
+  referenceVersion   DesignVersion?   @relation("TaskReference", fields: [referenceVersionId], references: [id], onDelete: Restrict)
   status             TaskStatus       @default(WAITING)
   designerId         String?
   designer           DesignerProfile? @relation(fields: [designerId], references: [id])
@@ -477,7 +516,7 @@ model AuditLog {
   id        String   @id @default(uuid())
   actorId   String
   actor     User     @relation(fields: [actorId], references: [id])
-  // USER_CREATED, USER_UPDATED, PRODUCT_CREATED, PRODUCT_UPDATED or TICKET_ANSWERED
+  // USER_CREATED, USER_UPDATED, PASSWORD_RESET, PRODUCT_CREATED, PRODUCT_UPDATED or TICKET_ANSWERED
   action    String
   entityId  String?
   data      Json?
@@ -507,7 +546,6 @@ model Ticket {
   @@index([status, createdAt])
 }
 
-
 enum DepositStatus {
   CREATING
   PENDING
@@ -516,28 +554,28 @@ enum DepositStatus {
 }
 
 model DepositPayment {
-  id              String @id @default(uuid())
+  id              String        @id @default(uuid())
   lockedProductId String
   lockedProduct   LockedProduct @relation(fields: [lockedProductId], references: [id], onDelete: Cascade)
   customerId      String
-  customer        User @relation(fields: [customerId], references: [id])
+  customer        User          @relation(fields: [customerId], references: [id])
   status          DepositStatus @default(CREATING)
   amount          Int
   total           Int
   snapshot        Json
-  provider        String @default("MOMO")
+  provider        String        @default("MOMO")
   checkoutDetails Json?
-  paymentCode     String? @unique
+  paymentCode     String?       @unique
   bankDetails     Json?
   qrUrl           String?
   partnerCode     String
   environment     String
   payUrl          String?
   resultCode      Int?
-  transId         String? @unique
+  transId         String?       @unique
   paidAt          DateTime?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
   order           Order?
 
   @@index([lockedProductId, createdAt])
@@ -546,13 +584,14 @@ model DepositPayment {
 
 // Signed incoming transfers are retained, including unmatched or incorrect amounts.
 model BankWebhookReceipt {
-  id          String @id
+  id          String   @id
   fingerprint String
   payload     Json
   outcome     String
   reason      String?
   paymentId   String?
   createdAt   DateTime @default(now())
+
   @@index([outcome, createdAt])
 }
 
@@ -562,37 +601,38 @@ enum DiscountKind {
 }
 
 model DiscountCode {
-  id String @id @default(uuid())
-  code String @unique
-  kind DiscountKind
-  value Int
-  minimumTotal Int @default(0)
-  maxUses Int @default(1)
-  expiresAt DateTime?
-  active Boolean @default(true)
-  note String @default("")
-  createdById String
-  createdBy User @relation(fields: [createdById], references: [id])
-  createdAt DateTime @default(now())
-  selections LockedProduct[]
+  id           String                @id @default(uuid())
+  code         String                @unique
+  kind         DiscountKind
+  value        Int
+  minimumTotal Int                   @default(0)
+  maxUses      Int                   @default(1)
+  expiresAt    DateTime?
+  active       Boolean               @default(true)
+  note         String                @default("")
+  createdById  String
+  createdBy    User                  @relation(fields: [createdById], references: [id])
+  createdAt    DateTime              @default(now())
+  selections   LockedProduct[]
   reservations DiscountReservation[]
 }
 
 model DiscountReservation {
-  id String @id @default(uuid())
-  discountCodeId String
-  discountCode DiscountCode @relation(fields: [discountCodeId], references: [id], onDelete: Cascade)
-  lockedProductId String @unique
-  lockedProduct LockedProduct @relation(fields: [lockedProductId], references: [id], onDelete: Cascade)
-  customerId String
-  customer User @relation(fields: [customerId], references: [id])
-  createdAt DateTime @default(now())
-  redeemedAt DateTime?
+  id              String        @id @default(uuid())
+  discountCodeId  String
+  discountCode    DiscountCode  @relation(fields: [discountCodeId], references: [id], onDelete: Cascade)
+  lockedProductId String        @unique
+  lockedProduct   LockedProduct @relation(fields: [lockedProductId], references: [id], onDelete: Cascade)
+  customerId      String
+  customer        User          @relation(fields: [customerId], references: [id])
+  createdAt       DateTime      @default(now())
+  redeemedAt      DateTime?
+
   @@unique([discountCodeId, customerId])
 }
 
 // Atomic daily counter for internal order codes, using Vietnam business dates.
 model OrderCodeCounter {
-  day String @id
+  day       String @id
   lastValue Int
 }

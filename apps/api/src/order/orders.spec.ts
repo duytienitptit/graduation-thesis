@@ -9,6 +9,8 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
 import { recordTestDeposit } from '../testing/paid-deposit.js';
+import { waitFor } from '../testing/wait-for.js';
+import { MailPort } from '../integrations/mail/mail.port.js';
 import { CatalogPort } from '../integrations/catalog/catalog.port.js';
 import { FilesPort } from '../integrations/files/files.port.js';
 import { orderSnapshot } from './order-snapshot.js';
@@ -900,6 +902,171 @@ describe('orders', () => {
       }
       const phone = (await get(admin, '/orders/workshop?search=0912%20345%20678').expect(200)).body;
       expect(phone.items.map((row: { id: string }) => row.id)).toContain(created.id);
+    });
+  });
+
+  describe("the customer's own check", () => {
+    const reply = (who: Person, id: string, body: object) => post(who, `/orders/${id}/reply`, body);
+
+    it('emails the order with a link to its page and gives the customer a day', async () => {
+      const mail = jest.spyOn(app.get(MailPort), 'send').mockResolvedValue();
+      const before = Date.now();
+      const created = await order();
+      await waitFor(() => mail.mock.calls.length > 0);
+      expect(mail).toHaveBeenCalledTimes(1);
+      const sent = mail.mock.calls[0][0];
+      const email = (await prisma.user.findUniqueOrThrow({ where: { id: customer.id } })).email;
+      expect(sent.to).toBe(email);
+      expect(sent.subject).toBe(`Xác nhận đơn ${created.code} — FaxTech`);
+      expect(sent.text).toContain(`/orders/${created.id}#xac-nhan`);
+      expect(sent.text).toContain('Đã cọc');
+      expect(sent.html).toContain('Đơn đúng, xác nhận');
+      expect(sent.html).toContain('Cần sửa');
+      expect(sent.html).not.toContain('<script');
+
+      const due = new Date(created.confirmDueAt).getTime();
+      expect(due - before).toBeGreaterThanOrEqual(86_400_000 - 1000);
+      expect(due - Date.now()).toBeLessThanOrEqual(86_400_000);
+      expect(created).toMatchObject({ customerCheck: 'WAITING', customerReply: null });
+    });
+
+    it('lets the manager confirm a self-confirmed order without a call', async () => {
+      const created = await order();
+      const confirmed = (
+        await reply(customer, created.id, { reply: 'CONFIRMED', revision: 1 }).expect(200)
+      ).body;
+      expect(confirmed).toMatchObject({
+        status: 'WAITING_CONTACT',
+        revision: 2,
+        customerReply: 'CONFIRMED',
+        customerCheck: 'CONFIRMED',
+      });
+      expect(confirmed.customerRepliedAt).toEqual(expect.any(String));
+      await reply(customer, created.id, { reply: 'CONFIRMED', revision: 2 })
+        .expect(409)
+        .expect(({ body }) => expect(body.code).toBe('already-replied'));
+
+      const seen = (await get(admin, `/orders/${created.id}`).expect(200)).body;
+      expect(seen.customerCheck).toBe('CONFIRMED');
+      expect(seen.events.at(-1)).toMatchObject({
+        action: 'CUSTOMER_CONFIRMED',
+        note: 'Khách tự xác nhận đơn đúng.',
+      });
+      const done = (
+        await act(admin, created.id, {
+          action: 'CONFIRM',
+          note: 'Khách đã tự xác nhận qua email',
+          revision: 2,
+        }).expect(200)
+      ).body;
+      expect(done).toMatchObject({
+        status: 'CONFIRMED',
+        confirmedRevision: 3,
+        customerCheck: null,
+      });
+      await reply(customer, created.id, { reply: 'CHANGES', revision: 3 }).expect(409);
+    });
+
+    it('puts the order on the phone path when the customer asks for changes', async () => {
+      const created = await order();
+      await reply(customer, created.id, { reply: 'CONFIRMED', revision: 1 }).expect(200);
+      // Still possible after "Đơn đúng", until the manager confirms.
+      const changed = (
+        await reply(customer, created.id, {
+          reply: 'CHANGES',
+          revision: 2,
+          note: '  Đổi sang size L  ',
+        }).expect(200)
+      ).body;
+      expect(changed).toMatchObject({
+        status: 'NEGOTIATING',
+        customerReply: 'CHANGES',
+        customerCheck: 'CHANGES',
+      });
+      const seen = (await get(admin, `/orders/${created.id}`).expect(200)).body;
+      expect(seen.events.at(-1)).toMatchObject({
+        action: 'CUSTOMER_CHANGES',
+        note: 'Đổi sang size L',
+      });
+      // The customer sees what happened, not the notes.
+      const own = (await get(customer, `/orders/${created.id}`).expect(200)).body;
+      expect(own.events.at(-1)).toEqual({
+        id: expect.any(String),
+        action: 'CUSTOMER_CHANGES',
+        createdAt: expect.any(String),
+      });
+      await reply(customer, created.id, { reply: 'CONFIRMED', revision: 3 })
+        .expect(409)
+        .expect(({ body }) => expect(body.code).toBe('wrong-status'));
+
+      // The manager's change after the call replaces the customer's answer.
+      const adjusted = (
+        await act(admin, created.id, {
+          action: 'ADJUST',
+          note: 'Đã gọi, đổi size L',
+          revision: 3,
+          size: 'L',
+        }).expect(200)
+      ).body;
+      expect(adjusted).toMatchObject({ customerReply: null, customerCheck: null });
+    });
+
+    it('lets only the owner answer the order they saw', async () => {
+      const created = await order();
+      await reply(otherCustomer, created.id, { reply: 'CONFIRMED', revision: 1 }).expect(404);
+      await reply(admin, created.id, { reply: 'CONFIRMED', revision: 1 }).expect(403);
+      await reply(customer, created.id, { reply: 'MAYBE', revision: 1 }).expect(400);
+      await reply(customer, created.id, {
+        reply: 'CHANGES',
+        revision: 1,
+        note: 'x'.repeat(1001),
+      }).expect(400);
+      await act(admin, created.id, {
+        action: 'CALLBACK',
+        note: 'Khách bận',
+        revision: 1,
+        nextContactAt: tomorrow(),
+      }).expect(200);
+      // Once the shop has called, the answer goes by phone.
+      await reply(customer, created.id, { reply: 'CONFIRMED', revision: 2 })
+        .expect(409)
+        .expect(({ body }) => expect(body.code).toBe('wrong-status'));
+
+      const fresh = await order();
+      await act(admin, fresh.id, {
+        action: 'ADJUST',
+        note: 'Sửa địa chỉ',
+        revision: 1,
+        deliveryAddress: 'Số 34, đường Kiểm Thử, phường Mẫu, TP. Hồ Chí Minh',
+      }).expect(200);
+      await reply(customer, fresh.id, { reply: 'CONFIRMED', revision: 1 }).expect(409);
+
+      // Orders from before this step have no due time: phoned as before.
+      const legacy = await order(customer, SPECS, true);
+      expect(legacy).toMatchObject({ confirmDueAt: null, customerCheck: null });
+      await reply(customer, legacy.id, { reply: 'CONFIRMED', revision: 1 })
+        .expect(409)
+        .expect(({ body }) => expect(body.code).toBe('wrong-status'));
+    });
+
+    it('asks the manager to phone after a day without an answer', async () => {
+      const created = await order();
+      await prisma.order.update({
+        where: { id: created.id },
+        data: { confirmDueAt: new Date(Date.now() - 1000) },
+      });
+      expect((await get(admin, `/orders/${created.id}`).expect(200)).body.customerCheck).toBe(
+        'OVERDUE',
+      );
+      const listed = (await get(admin, '/orders').expect(200)).body.find(
+        (row: { id: string }) => row.id === created.id,
+      );
+      expect(listed?.customerCheck).toBe('OVERDUE');
+      // A late answer still counts.
+      const late = (
+        await reply(customer, created.id, { reply: 'CONFIRMED', revision: 1 }).expect(200)
+      ).body;
+      expect(late.customerCheck).toBe('CONFIRMED');
     });
   });
 });

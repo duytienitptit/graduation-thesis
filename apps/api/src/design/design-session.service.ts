@@ -19,7 +19,14 @@ import {
 import { chooseOptions, quote, rosterQuote } from '../integrations/catalog/pricing.js';
 import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { Answers, cleanAnswers, missingRequired, uploadedFileIds } from './answers.js';
+import { PromptChecker, promptRejected } from '../ai/prompt-checker.js';
+import {
+  Answers,
+  cleanAnswers,
+  missingRequired,
+  typedAnswers,
+  uploadedFileIds,
+} from './answers.js';
 import { invalidAnswers } from './back-answers.js';
 import { QUESTION_SETS } from './question-sets.js';
 import { NO_TEMPLATE } from './templates.js';
@@ -52,6 +59,7 @@ export class DesignSessionService {
     private readonly catalog: CatalogPort,
     private readonly files: FilesPort,
     private readonly templates: TemplatesService,
+    private readonly promptChecker: PromptChecker,
   ) {}
 
   /** With a template, its answers fill the draft, so the customer only changes what they want. */
@@ -248,12 +256,23 @@ export class DesignSessionService {
     }
   }
 
+  /**
+   * What the customer typed is checked here, while the answers can still change: a refused text
+   * points at its question, so the customer fixes that answer and sends again.
+   */
   async submitAnswers(customer: AuthUser, id: string) {
     const session = await this.getOwn(customer, id);
     const set = QUESTION_SETS[(session.specSnapshot as unknown as SpecSnapshot).product.shirtType];
+    const answers = session.answers as unknown as Answers;
 
-    const errors = missingRequired(set, session.answers as unknown as Answers);
+    const errors = missingRequired(set, answers);
     if (errors.length) throw invalidAnswers(errors);
+    if (session.status !== 'ANSWERING') {
+      throw new ConflictException('Answers have already been submitted');
+    }
+
+    const verdict = await this.promptChecker.check(typedAnswers(set, answers));
+    if (!verdict.ok) throw promptRejected(verdict);
 
     await this.updateWhileAnswering(id, { status: 'ANSWERED' });
     return this.getOwn(customer, id);

@@ -1,24 +1,23 @@
+import type { Metadata } from 'next';
 import { GalleryBrowser } from '@/components/print-gallery';
 import { ErrorNote } from '@/components/error-note';
-import { loadTemplates } from '@/lib/templates-server';
+import { startingPrices } from '@/lib/starting-prices';
+import { loadProducts, loadTemplates } from '@/lib/templates-server';
+
+export const metadata: Metadata = { title: 'Thư viện mẫu · FaxTech' };
 
 export default async function Gallery() {
-  const templates = await loadTemplates();
+  const [templates, products] = await Promise.all([loadTemplates(), loadProducts()]);
   return (
-    <div className="space-y-10 py-8 sm:py-12">
+    <div className="space-y-8 py-6 sm:py-10">
       <div>
-        <h1 className="font-display text-4xl sm:text-6xl">Thư viện mẫu</h1>
-        <p className="mt-3 text-muted-foreground">
-          Chọn mẫu có sẵn để bắt đầu thiết kế nhanh.
-          {/* Touch screens have no hover, so there the kits already show in full. */}
-          <span className="[@media(hover:none)]:hidden">
-            {' '}
-            Di chuột vào ảnh bộ thể thao để xem trọn bộ áo, quần và dáng người mặc.
-          </span>
+        <h1 className="text-3xl font-medium tracking-tight sm:text-4xl">Thư viện mẫu</h1>
+        <p className="mt-2 max-w-2xl text-muted-foreground">
+          Chọn mẫu bạn thích, thêm logo và tên đội, rồi nhờ AI hoặc designer làm tiếp.
         </p>
       </div>
       {templates ? (
-        <GalleryBrowser templates={templates} />
+        <GalleryBrowser templates={templates} prices={startingPrices(products)} />
       ) : (
         <ErrorNote>Chưa tải được thư viện mẫu. Hãy tải lại trang sau ít phút.</ErrorNote>
       )}

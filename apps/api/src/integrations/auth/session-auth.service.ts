@@ -6,6 +6,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuthPort, AuthUser } from './auth.port.js';
 import { hashPassword, UNUSABLE_PASSWORD, verifyPassword } from './password.js';
 import { SESSION_MAX_AGE_MS } from './session-token.js';
+import { setPassword } from './set-password.js';
 
 const USER_FIELDS = { id: true, email: true, name: true, role: true } as const;
 
@@ -78,13 +79,8 @@ export class SessionAuthService extends AuthPort {
   async changePassword(userId: string, current: string, next: string) {
     const { passwordHash } = await this.prisma.user.findUniqueOrThrow({ where: { id: userId } });
     if (!(await verifyPassword(current, passwordHash))) return false;
-    await this.prisma.$transaction([
-      this.prisma.user.update({
-        where: { id: userId },
-        data: { passwordHash: await hashPassword(next) },
-      }),
-      this.prisma.session.deleteMany({ where: { userId } }),
-    ]);
+    const nextHash = await hashPassword(next);
+    await this.prisma.$transaction((tx) => setPassword(tx, userId, nextHash));
     return true;
   }
 }

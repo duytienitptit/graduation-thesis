@@ -408,7 +408,7 @@ describe('task exceptions', () => {
       await post(room.designer, `/tasks/${room.taskId}/close`, { reason: 'Khách im lặng' }).expect(
         204,
       );
-      await post(room.designer, `/tasks/${waiting.taskId}/take`).expect(200);
+      await post(room.designer, `/tasks/${waiting.taskId}/take`, { text: 'Chào bạn' }).expect(200);
     });
   });
 
@@ -501,6 +501,36 @@ describe('task exceptions', () => {
         { requirement: 'Làm mặt sau', back: { back_print: 'plain' } },
       ).expect(409);
       expect(res.body.code).toBe('designer-back');
+    });
+
+    it('pins the requested angle in the inbox and chat while retaining the front', async () => {
+      const room = await viewsSession();
+      const path = `/design/sessions/${room.sessionId}/views/${room.back.id}/tasks`;
+      await post(room.customer, path, {
+        requirement: 'Sửa mặt sau',
+        expectedVersionId: room.front.versionId,
+      }).expect(409);
+      const { body: created } = await post(room.customer, path, {
+        requirement: 'Sửa mặt sau',
+        expectedVersionId: room.back.versionId,
+      }).expect(201);
+      const designer = await newUser('DESIGNER');
+      const inbox = await request(server())
+        .get('/designers/me/tasks')
+        .set(...bearer(designer.token))
+        .expect(200);
+      const preview = inbox.body.waiting.find((t: { id: string }) => t.id === created.id);
+      await post(designer, `/tasks/${created.id}/take`, { text: 'Chào bạn' }).expect(200);
+      for (const who of [room.customer, designer]) {
+        const { body: messages } = await request(server())
+          .get(`/tasks/${created.id}/messages`)
+          .set(...bearer(who.token))
+          .expect(200);
+        const opening = messages.find((m: { versionId: string | null }) => m.versionId);
+        expect(opening.versionId).toBe(room.back.versionId);
+        expect(new URL(preview.imageUrl).pathname).toBe(new URL(opening.imageUrl).pathname);
+      }
+      expect(created.referenceVersionId).toBe(room.front.versionId);
     });
 
     it('keeps the session at the views step, and blocks only that view and locking', async () => {

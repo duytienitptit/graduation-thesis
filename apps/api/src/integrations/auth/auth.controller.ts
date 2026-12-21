@@ -11,10 +11,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { ModuleRef } from '@nestjs/core';
 import { Transform } from 'class-transformer';
 import { IsEmail, IsString, Length, MaxLength } from 'class-validator';
 import type { Request, Response } from 'express';
 import { emailCase, trimmed } from '../../common/transforms.js';
+import { RealtimeGateway } from '../../realtime/realtime.gateway.js';
 import { CurrentUser, Public } from './auth.decorators.js';
 import { LoginRateLimitGuard } from './auth.guards.js';
 import { AuthUser } from './auth.port.js';
@@ -62,6 +64,7 @@ export class AuthController {
 
   constructor(
     private readonly auth: SessionAuthService,
+    private readonly moduleRef: ModuleRef,
     config: ConfigService,
   ) {
     this.production = config.get('NODE_ENV') === 'production';
@@ -112,6 +115,11 @@ export class AuthController {
   ) {
     if (!(await this.auth.changePassword(user.id, body.currentPassword, body.password))) {
       throw new ForbiddenException({ code: 'wrong-password' });
+    }
+    try {
+      this.moduleRef.get(RealtimeGateway, { strict: false }).disconnectUser(user.id);
+    } catch {
+      /* Standalone AuthModule tests without RealtimeModule have no live sockets. */
     }
     clearSessionCookie(res, this.production);
     return { ok: true };

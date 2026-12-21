@@ -1,6 +1,13 @@
 import { ShirtType } from '../integrations/catalog/catalog.port.js';
 
-import type { Occasion } from '@shirt-design/shared';
+import type {
+  KitColour,
+  KitCut,
+  KitGroup,
+  KitInk,
+  KitSleeve,
+  Occasion,
+} from '@shirt-design/shared';
 export type { Occasion };
 
 export interface TemplateSeed {
@@ -14,17 +21,32 @@ export interface TemplateSeed {
   occasions: Occasion[];
   /** One of the `style` question's values. */
   style: 'minimal' | 'energetic' | 'bold' | 'cute' | 'classic';
+  /** Team kits only: the gallery filters. */
+  colour?: KitColour;
+  cut?: KitCut;
+  sleeve?: KitSleeve;
+  /**
+   * Team kits whose pictures are blank bases (`<id>.webp` and `<id>-back.webp`, one frame, no
+   * model): the sample text colour that reads on them. It switches the live preview on.
+   */
+  ink?: KitInk;
+  /** Kits whose pictures carry a sample name and number, as KIT_GROUPS explains. */
+  kitGroup?: KitGroup;
+  /** Gallery place, smallest first. Without it, the place in this list. */
+  sortOrder?: number;
   /** Answers the template fills in; the customer can change any of them. */
   defaults: Record<string, string | string[]>;
   /** English description of the design for the image model. */
   promptHint: string;
+  /** `false` seeds the template hidden: its picture points at a real club or player. */
+  active?: boolean;
 }
 
 /**
  * The first templates, seeded into the DesignTemplate table once (prisma/seed.ts). After that the
  * table is the source: managers edit templates there, and this list only seeds a new database.
  */
-export const TEMPLATES: TemplateSeed[] = [
+const ALL: TemplateSeed[] = [
   {
     id: 'printed-01-capybara-chill',
     shirtType: 'PRINTED',
@@ -81,8 +103,8 @@ export const TEMPLATES: TemplateSeed[] = [
   {
     id: 'printed-04-mu-vao-hang',
     shirtType: 'PRINTED',
-    name: 'Fan MU Vào Hang',
-    detail: 'Meme MU · Minh họa giữa ngực',
+    name: 'Quỷ Nhỏ Vào Hang',
+    detail: 'Meme bóng đá · Minh họa giữa ngực',
     occasions: ['friends', 'team', 'event'],
     style: 'bold',
     defaults: {
@@ -100,7 +122,7 @@ export const TEMPLATES: TemplateSeed[] = [
     id: 'printed-05-mu-hen-mua-sau',
     shirtType: 'PRINTED',
     name: 'Hẹn Mùa Sau',
-    detail: 'Meme MU · Varsity giữa ngực',
+    detail: 'Meme bóng đá · Varsity giữa ngực',
     occasions: ['friends', 'team', 'class'],
     style: 'classic',
     defaults: {
@@ -134,9 +156,10 @@ export const TEMPLATES: TemplateSeed[] = [
   },
   {
     id: 'printed-07-mu-hang-5-sao',
+    active: false,
     shirtType: 'PRINTED',
     name: 'Hang Động 5 Sao',
-    detail: 'Meme MU · Poster giữa ngực',
+    detail: 'Meme hài · Poster giữa ngực',
     occasions: ['friends', 'team', 'family'],
     style: 'cute',
     defaults: {
@@ -148,13 +171,13 @@ export const TEMPLATES: TemplateSeed[] = [
       accent_colours: ['red', 'yellow', 'black'],
     },
     promptHint:
-      'A cute retro cartoon graphic of a cozy 5-star cave resort interior with five golden stars, sofa, TV, snacks, Wi-Fi icon, and a little red devil chilling in a red jersey under bold text "HANG 5 SAO".',
+      'A cute retro cartoon graphic of a cozy 5-star cave resort interior with five golden stars, sofa, TV, snacks, Wi-Fi icon, and a little red devil chilling in a plain red T-shirt with no logos under bold text "HANG 5 SAO".',
   },
   {
     id: 'printed-08-mu-van-tin',
     shirtType: 'PRINTED',
-    name: 'Vẫn Tin Quỷ Đỏ',
-    detail: 'Meme MU · Minh họa giữa ngực',
+    name: 'Vẫn Tin',
+    detail: 'Meme bóng đá · Minh họa giữa ngực',
     occasions: ['friends', 'team', 'event'],
     style: 'bold',
     defaults: {
@@ -172,7 +195,7 @@ export const TEMPLATES: TemplateSeed[] = [
     id: 'printed-09-mu-chien-thuat',
     shirtType: 'PRINTED',
     name: 'Chiến Thuật 4-0-6',
-    detail: 'Meme MU · Bảng phấn giữa ngực',
+    detail: 'Meme bóng đá · Bảng phấn giữa ngực',
     occasions: ['team', 'friends', 'class'],
     style: 'energetic',
     defaults: {
@@ -190,7 +213,7 @@ export const TEMPLATES: TemplateSeed[] = [
     id: 'printed-10-mu-dung-goi',
     shirtType: 'PRINTED',
     name: 'Đừng Gọi Sau Trận',
-    detail: 'Meme MU · Hoạt hình giữa ngực',
+    detail: 'Meme bóng đá · Hoạt hình giữa ngực',
     occasions: ['friends', 'team'],
     style: 'cute',
     defaults: {
@@ -206,9 +229,10 @@ export const TEMPLATES: TemplateSeed[] = [
   },
   {
     id: 'printed-11-cr7-siuuu',
+    active: false,
     shirtType: 'PRINTED',
-    name: 'CR7 SIUUU!',
-    detail: 'Meme Ronaldo · Halftone giữa ngực',
+    name: 'Bật Nhảy Ăn Mừng',
+    detail: 'Bóng đá · Halftone giữa ngực',
     occasions: ['team', 'friends', 'event'],
     style: 'energetic',
     defaults: {
@@ -216,17 +240,17 @@ export const TEMPLATES: TemplateSeed[] = [
       print_placement: 'large-centre-chest',
       back_print: 'plain',
       has_text: 'yes',
-      text_content: 'SIUUU!',
+      text_content: 'VÀO!!!',
       accent_colours: ['yellow', 'red', 'white'],
     },
     promptHint:
-      'A dynamic gold-and-red halftone streetwear graphic of a leaping football player silhouette with arms spread wide in comic speed-lines above huge distressed gold typography "SIUUU!".',
+      'A dynamic gold-and-red halftone streetwear graphic of a leaping football player silhouette punching the air in comic speed-lines above huge distressed gold typography "VÀO!!!".',
   },
   {
     id: 'printed-12-cr7-bicycle',
     shirtType: 'PRINTED',
-    name: 'Xe Đạp Chổng Ngược Legend 7',
-    detail: 'Meme Ronaldo · Halftone giữa ngực',
+    name: 'Xe Đạp Chổng Ngược',
+    detail: 'Bóng đá · Halftone giữa ngực',
     occasions: ['team', 'friends', 'event'],
     style: 'bold',
     defaults: {
@@ -243,8 +267,8 @@ export const TEMPLATES: TemplateSeed[] = [
   {
     id: 'printed-13-cr7-goat-7',
     shirtType: 'PRINTED',
-    name: 'GOAT Số 7',
-    detail: 'Meme Ronaldo · Huy hiệu giữa ngực',
+    name: 'Dê Ngầu Số 7',
+    detail: 'Meme bóng đá · Huy hiệu giữa ngực',
     occasions: ['team', 'friends', 'event'],
     style: 'bold',
     defaults: {
@@ -260,8 +284,9 @@ export const TEMPLATES: TemplateSeed[] = [
   },
   {
     id: 'printed-14-el-mago-m10',
+    active: false,
     shirtType: 'PRINTED',
-    name: 'GOAT El Mago',
+    name: 'Dê Vàng Vô Địch',
     detail: 'Meme bóng đá · Minh họa giữa ngực',
     occasions: ['team', 'friends', 'event'],
     style: 'cute',
@@ -270,11 +295,11 @@ export const TEMPLATES: TemplateSeed[] = [
       print_placement: 'large-centre-chest',
       back_print: 'plain',
       has_text: 'yes',
-      text_content: 'EL MAGO',
+      text_content: 'VÔ ĐỊCH',
       accent_colours: ['blue', 'yellow'],
     },
     promptHint:
-      'A charming streetwear mascot illustration of a relaxed cartoon golden goat wearing a sky-blue-and-white striped scarf holding a golden star trophy and steaming mate gourd above bold blue-and-gold text "EL MAGO".',
+      'A charming streetwear mascot illustration of a relaxed cartoon golden goat wearing a plain blue scarf and holding a golden star trophy above bold blue-and-gold text "VÔ ĐỊCH".',
   },
   {
     id: 'printed-15-chay-deadline',
@@ -387,8 +412,8 @@ export const TEMPLATES: TemplateSeed[] = [
   {
     id: 'printed-21-antony-xoay',
     shirtType: 'PRINTED',
-    name: 'Compa Xoay 360°',
-    detail: 'Meme MU · Hoạt hình giữa ngực',
+    name: 'Xoay 360°',
+    detail: 'Meme bóng đá · Hoạt hình giữa ngực',
     occasions: ['team', 'friends', 'event'],
     style: 'energetic',
     defaults: {
@@ -922,6 +947,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần xanh',
     occasions: ['team'],
     style: 'classic',
+    colour: 'yellow',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       pattern_description: 'Phối vai và viền tay tương phản, thân có vân chìm nhẹ.',
@@ -937,6 +965,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Họa tiết vai · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'orange',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       pattern_description:
@@ -953,6 +984,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần đồng bộ',
     occasions: ['team'],
     style: 'bold',
+    colour: 'teal',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       pattern_description:
@@ -969,6 +1003,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần xanh than',
     occasions: ['team'],
     style: 'bold',
+    colour: 'red',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       pattern_description:
@@ -985,6 +1022,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần đỏ',
     occasions: ['team', 'class'],
     style: 'classic',
+    colour: 'white',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       pattern_description:
@@ -1001,6 +1041,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần đen cam',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       pattern_description:
@@ -1017,6 +1060,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần tím',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'purple',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'round',
@@ -1033,6 +1079,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần cam',
     occasions: ['team'],
     style: 'bold',
+    colour: 'orange',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'round',
@@ -1049,6 +1098,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần xanh ya',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', collar: 'round' },
     promptHint:
       'Short-sleeve football jersey with a smooth vertical gradient from sky blue at the chest to deep royal blue toward the hem overlaid with a subtle geometric crackle texture, light grey and white shoulder accents, white and royal blue side panels, a royal blue round crew-neck collar, and royal blue sleeve cuffs. The matching shorts are solid bright sky blue with subtle white side-seam piping.',
@@ -1060,6 +1112,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần xanh ngọc',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'teal',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'round',
@@ -1076,6 +1131,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần xanh đen',
     occasions: ['team'],
     style: 'bold',
+    colour: 'white',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'round',
@@ -1092,6 +1150,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần xanh đen',
     occasions: ['team', 'company'],
     style: 'bold',
+    colour: 'pink',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'round',
@@ -1108,6 +1169,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần xanh ya',
     occasions: ['team', 'class'],
     style: 'bold',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'round',
@@ -1124,6 +1188,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo vàng quần xanh lá',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'yellow',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1140,6 +1207,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần xanh bích',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1156,6 +1226,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo xanh ya quần đen',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1172,6 +1245,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo tím quần xanh đen',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'purple',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1188,6 +1264,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo vàng be quần đen',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'beige',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1204,6 +1283,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần xanh dương',
     occasions: ['team', 'class'],
     style: 'bold',
+    colour: 'navy',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'round',
@@ -1220,6 +1302,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo vàng be quần đỏ đô',
     occasions: ['team'],
     style: 'bold',
+    colour: 'beige',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'round',
@@ -1236,6 +1321,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần xanh bích',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'round',
@@ -1252,6 +1340,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần xanh rêu',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'green',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'round',
@@ -1268,6 +1359,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'bold',
+    colour: 'grey',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1284,6 +1378,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'bold',
+    colour: 'pink',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1300,6 +1397,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ chữ V · Bộ áo & quần xanh rêu',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'green',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1316,6 +1416,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ chữ V · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'bold',
+    colour: 'white',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1332,6 +1435,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần xanh navy',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'green',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'round',
@@ -1348,6 +1454,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'classic',
+    colour: 'white',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'round',
@@ -1364,6 +1473,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'pink',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'round',
@@ -1380,6 +1492,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'classic',
+    colour: 'beige',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'round',
@@ -1395,6 +1510,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tròn · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'round',
@@ -1411,6 +1529,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'bold',
+    colour: 'green',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1427,6 +1548,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần xanh đậm',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'beige',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1443,6 +1567,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1459,6 +1586,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'white',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1475,6 +1605,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1491,6 +1624,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo be & quần xanh',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'beige',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1507,6 +1643,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo xanh & quần đen',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1523,6 +1662,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần xanh rêu',
     occasions: ['team', 'company'],
     style: 'bold',
+    colour: 'green',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1539,6 +1681,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo hồng & quần xanh than',
     occasions: ['team', 'class'],
     style: 'classic',
+    colour: 'pink',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1555,6 +1700,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'classic',
+    colour: 'beige',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1571,6 +1719,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'orange',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1587,6 +1738,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần xanh than',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'yellow',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1603,6 +1757,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần xanh dương',
     occasions: ['team'],
     style: 'bold',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1619,6 +1776,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'bold',
+    colour: 'red',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1635,6 +1795,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'classic',
+    colour: 'orange',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1651,6 +1814,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'bold',
+    colour: 'white',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1667,6 +1833,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'bold',
+    colour: 'beige',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1683,6 +1852,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần xanh rêu',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'pink',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1699,6 +1871,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Cổ tim · Bộ áo & quần xanh than',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'red',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       collar: 'v-neck',
@@ -1715,6 +1890,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'teal',
+    cut: 'men',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'A dark-to-light gradient down the shirt body, with slim contrast details near the shoulders and sides.',
@@ -1726,6 +1904,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'bold',
+    colour: 'red',
+    cut: 'women',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'A tonal gradient through the shirt body, with subtle vertical lines and slim light panels on the sides.',
@@ -1737,6 +1918,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'classic',
+    colour: 'beige',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       pattern_description:
@@ -1753,6 +1937,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'minimal',
+    colour: 'white',
+    cut: 'women',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       pattern_description:
@@ -1769,6 +1956,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần navy',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
     defaults: { pattern: 'diagonal-stripes', sleeve: 'short' },
     promptHint:
       'Sky-blue and icy-white volleyball jersey with bold angled diagonal geometric blocks and parallel speed lines across the chest, cyan V-neck, paired with navy-black shorts.',
@@ -1780,6 +1970,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Bộ áo & quần đen',
     occasions: ['team', 'event'],
     style: 'bold',
+    colour: 'yellow',
+    cut: 'women',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'Energetic yellow, white and royal-blue brushed-motion gradient volleyball jersey with asymmetric royal-blue and yellow sleeves, white inner V-neck, paired with black shorts.',
@@ -1791,6 +1984,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'yellow',
+    cut: 'men',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'A short-sleeve volleyball jersey featuring a smooth gradient from dark charcoal grey across the upper chest down to vibrant golden yellow on the lower torso, overlaid with a fine geometric honeycomb mesh pattern at the transition. It has a crisp white-trimmed V-neck collar, dark charcoal raglan shoulders with bright yellow diagonal accents at the collar and sleeve cuffs, and charcoal side panels. Paired with solid black athletic shorts.',
@@ -1802,6 +1998,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'teal',
+    cut: 'women',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -1818,6 +2017,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'white',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -1834,6 +2036,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'bold',
+    colour: 'blue',
+    cut: 'women',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -1850,6 +2055,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'white',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -1866,6 +2074,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần xanh đen',
     occasions: ['team', 'company'],
     style: 'bold',
+    colour: 'navy',
+    cut: 'women',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -1882,6 +2093,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'classic',
+    colour: 'teal',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -1898,6 +2112,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'women',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -1914,6 +2131,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'teal',
+    cut: 'men',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'Short-sleeve volleyball jersey featuring a smooth gradient transitioning from pale mint-white on the upper chest to vibrant turquoise-cyan at the lower torso, paired with an asymmetric sleeve design of bright cyan on the right sleeve and pale aqua on the left sleeve. It has a cyan V-neck collar with a white inner insert and dark teal side panels edged with crisp white piping. Paired with black athletic shorts accented by cyan triangular side panels at the outer hems.',
@@ -1925,6 +2145,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'women',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'Short-sleeve volleyball jersey with a smooth gradient from pale ice-blue at the chest to medium sky blue at the hem on the front, and a solid medium blue back. It features asymmetric raglan sleeves with deeper cobalt blue on the right sleeve and light sky blue on the left sleeve, a blue V-neck collar with a white inner insert, and navy side panels outlined with thin white piping. Paired with solid black shorts featuring subtle blue side hem accents.',
@@ -1936,6 +2159,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'bold',
+    colour: 'beige',
+    cut: 'men',
+    sleeve: 'short',
     defaults: { pattern: 'diagonal-stripes', sleeve: 'short' },
     promptHint:
       'Short-sleeve cream volleyball jersey featuring dark navy raglan sleeves, a solid navy upper back, and a navy V-neck collar with a bright red inner V-insert. The front chest displays a dynamic pattern of angled diagonal geometric stripes fading smoothly from navy into the cream lower torso, complemented by pointed cream sleeve flares and red side panels under the arms. Paired with plain solid black athletic shorts.',
@@ -1947,6 +2173,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'bold',
+    colour: 'pink',
+    cut: 'women',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'Short-sleeve volleyball jersey featuring a smooth vertical gradient from vibrant magenta-pink across the upper chest to deep navy blue at the lower torso and hem. It has an asymmetric sleeve design with a dark navy right sleeve and a bright magenta-pink left sleeve, a navy V-neck collar with a white inner insert, and dark navy side panels edged with thin white piping. Paired with black athletic shorts with dark navy side hem panels.',
@@ -1958,6 +2187,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'teal',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -1974,6 +2206,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'teal',
+    cut: 'women',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -1990,6 +2225,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2006,6 +2244,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'bold',
+    colour: 'beige',
+    cut: 'women',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2022,6 +2263,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'navy',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2038,6 +2282,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'bold',
+    colour: 'red',
+    cut: 'women',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2054,6 +2301,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'white',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2070,6 +2320,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Sát nách · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'minimal',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'sleeveless',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'sleeveless',
@@ -2086,6 +2339,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Sát nách · Bộ áo trắng & quần đen',
     occasions: ['team', 'company'],
     style: 'minimal',
+    colour: 'white',
+    cut: 'men',
+    sleeve: 'sleeveless',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'sleeveless',
@@ -2102,6 +2358,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo xanh hồng & quần đen',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'navy',
+    cut: 'women',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'A short-sleeve volleyball jersey in deep navy blue on the upper chest and raglan sleeves that transitions through royal blue into a halftone dot gradient of pastel pink at the bottom hem. It features a navy V-neck collar with a white center V-trim, light sky-blue and lavender shoulder panels with dark streaked accents, and curved sky-blue side panels. The matching black athletic shorts include light sky-blue angled trim panels at the lower outer sides.',
@@ -2113,6 +2372,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'white',
+    cut: 'men',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'A short-sleeve athletic volleyball jersey featuring a crisp white upper torso that transitions downward through a geometric halftone dot gradient into vibrant cyan and deep navy at the bottom hem. It has a white V-neck collar with navy trim at the base, navy and light blue graphic accents along the shoulders, and curved navy side panels. Paired with solid black athletic shorts accented by a crisp white triangular panel at the lower outer left thigh.',
@@ -2124,6 +2386,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'red',
+    cut: 'women',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'A short-sleeve athletic volleyball jersey in vibrant red that fades downward through a halftone dot gradient into orange and bright yellow at the hem. It features a red and white V-neck collar, black shoulder panels with subtle orange-yellow graphic streaks, and curved black side panels. Paired with black athletic shorts featuring a red triangular accent panel at the lower outer left thigh.',
@@ -2135,6 +2400,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'classic',
+    colour: 'navy',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2151,6 +2419,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'white',
+    cut: 'women',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'A fitted short-sleeve volleyball jersey featuring a white upper body and sleeves accented by bright red-orange V-neck trim and sleeve cuffs, paired with dark teal shoulder inserts and red upper-shoulder stripes. From mid-torso down, a geometric pattern of small red-orange triangles creates a gradient fade into a solid red-orange hem, framed by curved dark teal and red side panels. Paired with solid black athletic shorts.',
@@ -2162,6 +2433,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'A fitted short-sleeve volleyball jersey in bright sky blue with vibrant yellow V-neck collar trim, sleeve cuffs, and shoulder stripes accented by dark navy shoulder and underarm side panels. The lower torso transitions through a repeating geometric triangle gradient into a solid bright yellow hem, bordered by thin navy curved piping along the lower sides. Paired with solid black athletic shorts.',
@@ -2173,6 +2447,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'bold',
+    colour: 'navy',
+    cut: 'women',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'A fitted short-sleeve volleyball jersey with a deep navy upper torso and sleeves, highlighted by bright red V-neck trim, sleeve cuffs, and shoulder stripes alongside crisp white shoulder wedges. The lower half fades through a geometric triangle gradient into a solid red hem, framed by curved white and red side panels along the waist. Paired with solid black athletic shorts.',
@@ -2184,6 +2461,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'bold',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'A fitted short-sleeve volleyball jersey in rich royal blue with bright golden-yellow V-neck collar trim, sleeve cuffs, and shoulder stripes complemented by white shoulder inserts. The lower body fades through a repeating geometric triangle gradient into a solid golden-yellow hem, edged by curved white side panels. Paired with solid black athletic shorts.',
@@ -2195,6 +2475,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'classic',
+    colour: 'navy',
+    cut: 'women',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2211,6 +2494,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'white',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2226,6 +2512,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'red',
+    cut: 'women',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2241,6 +2530,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'white',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2257,6 +2549,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'bold',
+    colour: 'purple',
+    cut: 'women',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2272,6 +2567,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần xám',
     occasions: ['team'],
     style: 'minimal',
+    colour: 'white',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2287,6 +2585,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'women',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2303,6 +2604,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'bold',
+    colour: 'navy',
+    cut: 'men',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'Short-sleeve volleyball jersey featuring a smooth gradient from deep navy blue across the chest and sleeves down to vibrant red at the lower torso, accented with a navy V-neck collar, a small white throat insert, red shoulder piping, red triangular sleeve accents, and navy-and-red side panels. Paired with solid black athletic shorts.',
@@ -2314,6 +2618,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'navy',
+    cut: 'women',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'Short-sleeve volleyball jersey featuring a smooth gradient from dark navy across the shoulders and upper chest through vibrant sky blue to crisp white at the lower torso, overlaid with subtle dotted wave textures. It has a V-neck collar with red front trim, white accent stripes on the dark navy raglan shoulders and sleeve panels, and dark navy-to-white curved side panels. Paired with solid black athletic shorts with clean lines.',
@@ -2325,6 +2632,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'bold',
+    colour: 'teal',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2341,6 +2651,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần xanh bích',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'women',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2357,6 +2670,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team'],
     style: 'energetic',
+    colour: 'pink',
+    cut: 'men',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2373,6 +2689,9 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Form nữ · Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'company'],
     style: 'classic',
+    colour: 'green',
+    cut: 'women',
+    sleeve: 'short',
     defaults: {
       pattern: 'custom-description',
       sleeve: 'short',
@@ -2389,8 +2708,1041 @@ export const TEMPLATES: TemplateSeed[] = [
     detail: 'Tay ngắn · Bộ áo & quần đen',
     occasions: ['team', 'class'],
     style: 'energetic',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
     defaults: { pattern: 'gradient', sleeve: 'short' },
     promptHint:
       'Short-sleeve V-neck volleyball jersey transitioning from sky blue on the chest to lime green at the lower hem via a subtle halftone gradient, with a dark navy V-neck trim, navy-and-lime graphic shoulder panels, and curved navy side inserts. Paired with black athletic shorts featuring sky-blue angled side panels at the lower thighs.',
   },
+  {
+    id: 'football-51-emerald-white',
+    shirtType: 'FOOTBALL',
+    name: 'Lục bảo viền trắng',
+    detail: 'Cổ tim · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'classic',
+    colour: 'green',
+    cut: 'men',
+    sleeve: 'short',
+    ink: 'light',
+    // Before the older kits, which only show a front.
+    sortOrder: -1000,
+    defaults: {
+      pattern: 'custom-description',
+      collar: 'v-neck',
+      pattern_description:
+        'Áo xanh lục bảo, cổ tim và viền tay trắng, sọc chìm hai bên sườn; quần trắng sọc xanh.',
+    },
+    promptHint:
+      'Emerald green jersey with white V-neck collar and cuffs, tone-on-tone diagonal pinstripes at the sides and sleeves only; white shorts with a green side stripe. The centre of the chest and the upper back stay plain.',
+  },
+  {
+    id: 'football-55-crimson-burgundy',
+    shirtType: 'FOOTBALL',
+    name: 'Đỏ vệt cọ',
+    detail: 'Cổ tròn · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'bold',
+    colour: 'red',
+    cut: 'men',
+    sleeve: 'short',
+    ink: 'light',
+    // Before the older kits, which only show a front.
+    sortOrder: -960,
+    defaults: {
+      pattern: 'custom-description',
+      collar: 'round',
+      pattern_description: 'Áo đỏ tươi, cổ tròn đỏ đô, vệt cọ đỏ đô trên vai và tay; quần đỏ đô.',
+    },
+    promptHint:
+      'Bright crimson jersey with a burgundy round collar and dry-brush burgundy strokes over the shoulders and sleeves only; burgundy shorts. The centre of the chest and the upper back stay plain.',
+  },
+  {
+    id: 'football-56-orange-charcoal',
+    shirtType: 'FOOTBALL',
+    name: 'Cam than chấm',
+    detail: 'Cổ tim · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'energetic',
+    colour: 'orange',
+    cut: 'men',
+    sleeve: 'short',
+    ink: 'dark',
+    // Before the older kits, which only show a front.
+    sortOrder: -950,
+    defaults: {
+      pattern: 'custom-description',
+      collar: 'v-neck',
+      pattern_description:
+        'Áo cam, cổ tim xám than, chấm bi xám than mờ dần từ gấu; quần xám than sọc cam.',
+    },
+    promptHint:
+      'Vivid orange jersey with a charcoal V-neck collar and charcoal halftone dots fading upward from the hem; charcoal shorts with an orange side stripe. The centre of the chest and the upper back stay plain.',
+  },
+  {
+    id: 'football-57-royal-white',
+    shirtType: 'FOOTBALL',
+    name: 'Xanh sóng chìm',
+    detail: 'Cổ tròn · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'classic',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
+    ink: 'light',
+    // Before the older kits, which only show a front.
+    sortOrder: -940,
+    defaults: {
+      pattern: 'custom-description',
+      collar: 'round',
+      pattern_description:
+        'Áo xanh dương, cổ tròn trắng, sườn trắng, sóng chìm ở phần gấu; quần trắng sườn xanh.',
+    },
+    promptHint:
+      'Royal blue jersey with a white round collar, narrow curved white side panels and faint tonal waves in the bottom third; white shorts with royal-blue side panels. The centre of the chest and the upper back stay plain.',
+  },
+  {
+    id: 'football-58-yellow-green',
+    shirtType: 'FOOTBALL',
+    name: 'Vàng cổ lá',
+    detail: 'Cổ polo · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'classic',
+    colour: 'yellow',
+    cut: 'men',
+    sleeve: 'short',
+    ink: 'dark',
+    // Before the older kits, which only show a front.
+    sortOrder: -930,
+    defaults: {
+      pattern: 'custom-description',
+      collar: 'polo',
+      pattern_description:
+        'Áo vàng, cổ polo và viền tay xanh lá đậm, họa tiết lá nhỏ ở tay; quần xanh lá đậm.',
+    },
+    promptHint:
+      'Sunny yellow jersey with a dark green polo collar and cuffs, small geometric leaf shapes on the sleeves only; dark green shorts. The centre of the chest and the upper back stay plain.',
+  },
+  {
+    id: 'football-59-purple-pink',
+    shirtType: 'FOOTBALL',
+    name: 'Tím chuyển hồng',
+    detail: 'Cổ tim · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'energetic',
+    colour: 'purple',
+    cut: 'men',
+    sleeve: 'short',
+    ink: 'light',
+    // Before the older kits, which only show a front.
+    sortOrder: -920,
+    defaults: {
+      pattern: 'custom-description',
+      collar: 'v-neck',
+      pattern_description:
+        'Áo tím, tay áo chuyển từ tím sang hồng, viền sườn hồng; quần tím gấu hồng.',
+    },
+    promptHint:
+      'Rich purple jersey with a purple V-neck collar, sleeves blending from purple to hot pink at the cuff, thin pink side piping; purple shorts with a pink hem. The centre of the chest and the upper back stay plain.',
+  },
+  {
+    id: 'football-60-teal-cream',
+    shirtType: 'FOOTBALL',
+    name: 'Xanh ngọc tay kem',
+    detail: 'Cổ tròn · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'classic',
+    colour: 'teal',
+    cut: 'men',
+    sleeve: 'short',
+    ink: 'light',
+    // Before the older kits, which only show a front.
+    sortOrder: -910,
+    defaults: {
+      pattern: 'custom-description',
+      collar: 'round',
+      pattern_description:
+        'Thân xanh ngọc đậm, tay raglan và cổ tròn màu kem, hai sọc xanh ở viền tay; quần kem sọc xanh.',
+    },
+    promptHint:
+      'Teal body with cream raglan sleeves and a cream round collar, a fine teal stripe pair near each cuff; cream shorts with a teal side stripe. The centre of the chest and the upper back stay plain.',
+  },
+  {
+    id: 'football-61-silver-red',
+    shirtType: 'FOOTBALL',
+    name: 'Bạc lưỡi đỏ',
+    detail: 'Cổ tim · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'bold',
+    colour: 'grey',
+    cut: 'men',
+    sleeve: 'short',
+    ink: 'dark',
+    // Before the older kits, which only show a front.
+    sortOrder: -900,
+    defaults: {
+      pattern: 'custom-description',
+      collar: 'v-neck',
+      pattern_description:
+        'Áo xám bạc, cổ tim và viền tay đỏ, vệt xéo đỏ và xám hai bên sườn; quần xám đậm.',
+    },
+    promptHint:
+      'Light silver-grey jersey with a red V-neck collar and cuffs, slanted red and dark-grey blades on the outer sides only; dark grey shorts with a red blade at each side. The centre of the chest and the upper back stay plain.',
+  },
+  {
+    id: 'football-62-pink-navy-check',
+    shirtType: 'FOOTBALL',
+    name: 'Hồng ca rô navy',
+    detail: 'Cổ tròn · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'cute',
+    colour: 'pink',
+    cut: 'men',
+    sleeve: 'short',
+    ink: 'dark',
+    // Before the older kits, which only show a front.
+    sortOrder: -890,
+    defaults: {
+      pattern: 'custom-description',
+      collar: 'round',
+      pattern_description:
+        'Áo hồng nhạt, cổ tròn và viền tay navy, ca rô navy mờ dần ở gấu; quần navy.',
+    },
+    promptHint:
+      'Soft pink jersey with a navy round collar and cuffs, a small navy and pink checkerboard along the hem fading upward; navy shorts. The centre of the chest and the upper back stay plain.',
+  },
+  {
+    id: 'volleyball-52-lilac-purple',
+    shirtType: 'VOLLEYBALL',
+    name: 'Tím cánh hoa',
+    detail: 'Form nữ · Tay ngắn · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'cute',
+    colour: 'purple',
+    cut: 'women',
+    sleeve: 'short',
+    ink: 'dark',
+    // Before the older kits, which only show a front.
+    sortOrder: -860,
+    defaults: {
+      pattern: 'custom-description',
+      sleeve: 'short',
+      pattern_description:
+        'Áo tím nhạt dáng nữ, cổ trụ khoét V tím đậm, cánh hoa tím từ gấu lên một bên; quần tím đậm.',
+    },
+    promptHint:
+      "Women's pale lilac jersey with a deep purple low stand collar and V notch, deep purple brush petals rising from the hem on one side to the waist; deep purple shorts. The centre of the chest and the upper back stay plain.",
+  },
+  {
+    id: 'volleyball-53-black-gold',
+    shirtType: 'VOLLEYBALL',
+    name: 'Đen kẻ vàng sát nách',
+    detail: 'Form nam · Sát nách · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'bold',
+    colour: 'black',
+    cut: 'men',
+    sleeve: 'sleeveless',
+    ink: 'light',
+    // Before the older kits, which only show a front.
+    sortOrder: -850,
+    defaults: {
+      pattern: 'custom-description',
+      sleeve: 'sleeveless',
+      pattern_description:
+        'Áo sát nách đen, viền cổ và nách vàng, kẻ xéo vàng mảnh hai bên sườn; quần đen viền vàng.',
+    },
+    promptHint:
+      "Men's sleeveless black jersey with gold V-neck and armhole trim, thin gold diagonal lines on the outer sides only; black shorts with gold side piping. The centre of the chest and the upper back stay plain.",
+  },
+  {
+    id: 'volleyball-54-teal-mint',
+    shirtType: 'VOLLEYBALL',
+    name: 'Xanh ngọc sương bạc hà',
+    detail: 'Form nữ · Tay ngắn · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'energetic',
+    colour: 'teal',
+    cut: 'women',
+    sleeve: 'short',
+    ink: 'light',
+    // Before the older kits, which only show a front.
+    sortOrder: -840,
+    defaults: {
+      pattern: 'custom-description',
+      sleeve: 'short',
+      pattern_description:
+        'Áo xanh ngọc đậm dáng nữ, cổ tim bạc hà, tay và gấu loang bạc hà; quần bạc hà.',
+    },
+    promptHint:
+      "Women's dark teal jersey with a mint V-neck collar and a mint gradient mist on the sleeves and along the hem; mint shorts with teal side panels. The centre of the chest and the upper back stay plain.",
+  },
+  {
+    id: 'volleyball-55-red-white-curve',
+    shirtType: 'VOLLEYBALL',
+    name: 'Đỏ sườn lượn trắng',
+    detail: 'Form nam · Tay ngắn · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'classic',
+    colour: 'red',
+    cut: 'men',
+    sleeve: 'short',
+    ink: 'light',
+    // Before the older kits, which only show a front.
+    sortOrder: -830,
+    defaults: {
+      pattern: 'custom-description',
+      sleeve: 'short',
+      pattern_description:
+        'Áo đỏ, cổ tim trắng, đường lượn trắng dọc hai bên sườn; quần trắng đường lượn đỏ.',
+    },
+    promptHint:
+      'Clean red jersey with a white V-neck collar and white swooping curves along the side seams only; white shorts with a red side curve. The centre of the chest and the upper back stay plain.',
+  },
+  {
+    id: 'football-52-navy-gold',
+    shirtType: 'FOOTBALL',
+    name: 'Đêm ánh kim',
+    detail: 'Cổ tròn · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'classic',
+    colour: 'navy',
+    cut: 'men',
+    sleeve: 'short',
+    ink: 'light',
+    // Before the older kits, which only show a front.
+    sortOrder: -990,
+    defaults: {
+      pattern: 'custom-description',
+      collar: 'round',
+      pattern_description:
+        'Áo xanh navy, cổ tròn và đường chỉ vai màu vàng đồng, họa tiết chữ V chìm ở gấu; quần navy viền vàng đồng.',
+    },
+    promptHint:
+      'Deep navy jersey with a muted gold round collar and gold piping along the shoulder seams, tone-on-tone chevrons in the bottom quarter; navy shorts with gold piping. The centre of the chest and the upper back stay plain.',
+  },
+  {
+    id: 'football-53-white-sky',
+    shirtType: 'FOOTBALL',
+    name: 'Trắng mảnh trời',
+    detail: 'Cổ tim · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'energetic',
+    colour: 'white',
+    cut: 'men',
+    sleeve: 'short',
+    ink: 'dark',
+    // Before the older kits, which only show a front.
+    sortOrder: -980,
+    defaults: {
+      pattern: 'custom-description',
+      collar: 'v-neck',
+      pattern_description:
+        'Áo trắng, cổ và viền tay xanh da trời, mảng hình học xanh từ gấu lên; quần xanh da trời.',
+    },
+    promptHint:
+      'White jersey with sky-blue V-neck collar and cuffs, angular sky-blue shards rising from the hem and ending below the chest; sky-blue shorts. The centre of the chest and the upper back stay plain.',
+  },
+  {
+    id: 'football-54-black-lime',
+    shirtType: 'FOOTBALL',
+    name: 'Đen vân chanh',
+    detail: 'Cổ tim · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'bold',
+    colour: 'black',
+    cut: 'men',
+    sleeve: 'short',
+    ink: 'light',
+    // Before the older kits, which only show a front.
+    sortOrder: -970,
+    defaults: {
+      pattern: 'custom-description',
+      collar: 'v-neck',
+      pattern_description:
+        'Áo đen, cổ viền xanh chanh, vân đường đồng mức xanh chanh ở tay và sườn; quần đen vân chanh ở gấu.',
+    },
+    promptHint:
+      'Black jersey with lime V-neck trim, thin lime topographic contour lines on the sleeves and outer sides only; black shorts with lime contour lines at the hem. The centre of the chest and the upper back stay plain.',
+  },
+  {
+    id: 'volleyball-50-white-coral',
+    shirtType: 'VOLLEYBALL',
+    name: 'Trắng dải san hô',
+    detail: 'Form nữ · Tay ngắn · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'energetic',
+    colour: 'white',
+    cut: 'women',
+    sleeve: 'short',
+    ink: 'dark',
+    // Before the older kits, which only show a front.
+    sortOrder: -880,
+    defaults: {
+      pattern: 'custom-description',
+      sleeve: 'short',
+      pattern_description:
+        'Áo trắng dáng nữ, cổ trụ khoét V và dải lượn màu san hô ở tay, eo; quần san hô.',
+    },
+    promptHint:
+      "Women's white jersey with a coral low stand collar and V notch, flowing coral and peach ribbons on the sleeves and at the waist sides; coral shorts. The centre of the chest and the upper back stay plain.",
+  },
+  {
+    id: 'volleyball-51-cobalt-ice',
+    shirtType: 'VOLLEYBALL',
+    name: 'Xanh pha lê',
+    detail: 'Form nam · Tay ngắn · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'energetic',
+    colour: 'blue',
+    cut: 'men',
+    sleeve: 'short',
+    ink: 'light',
+    // Before the older kits, which only show a front.
+    sortOrder: -870,
+    defaults: {
+      pattern: 'custom-description',
+      sleeve: 'short',
+      pattern_description:
+        'Áo xanh cobalt, cổ tim trắng, mảng tinh thể xanh băng ở vai và tay; quần cobalt.',
+    },
+    promptHint:
+      'Cobalt blue jersey with a white V-neck collar and icy-blue crystal facets on the shoulders and sleeves only; cobalt shorts with an icy-blue facet at each side. The centre of the chest and the upper back stay plain.',
+  },
+  {
+    id: 'volleyball-56-white-navy-bars',
+    shirtType: 'VOLLEYBALL',
+    name: 'Trắng vạch navy sát nách',
+    detail: 'Form nam · Sát nách · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'minimal',
+    colour: 'white',
+    cut: 'men',
+    sleeve: 'sleeveless',
+    ink: 'dark',
+    // Before the older kits, which only show a front.
+    sortOrder: -820,
+    defaults: {
+      pattern: 'custom-description',
+      sleeve: 'sleeveless',
+      pattern_description:
+        'Áo sát nách trắng, viền cổ và nách navy, vạch xéo navy và xanh trời ở gấu; quần navy.',
+    },
+    promptHint:
+      "Men's sleeveless white jersey with navy V-neck and armhole trim, slanted navy and sky-blue bars stacked in the bottom quarter only; navy shorts. The centre of the chest and the upper back stay plain.",
+  },
+  {
+    id: 'volleyball-57-navy-rose',
+    shirtType: 'VOLLEYBALL',
+    name: 'Navy bụi hồng',
+    detail: 'Form nữ · Tay ngắn · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'cute',
+    colour: 'navy',
+    cut: 'women',
+    sleeve: 'short',
+    ink: 'light',
+    // Before the older kits, which only show a front.
+    sortOrder: -810,
+    defaults: {
+      pattern: 'custom-description',
+      sleeve: 'short',
+      pattern_description:
+        'Áo navy dáng nữ, cổ trụ khoét V hồng, tay và vai loang đốm hồng; quần navy gấu hồng.',
+    },
+    promptHint:
+      "Women's navy jersey with a rose-pink low stand collar and V notch, a rose-pink speckled gradient on the sleeves and shoulders only; navy shorts with a rose-pink hem. The centre of the chest and the upper back stay plain.",
+  },
+  {
+    id: 'volleyball-58-green-lime',
+    shirtType: 'VOLLEYBALL',
+    name: 'Xanh nhịp đập',
+    detail: 'Form nam · Tay ngắn · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'energetic',
+    colour: 'green',
+    cut: 'men',
+    sleeve: 'short',
+    ink: 'light',
+    // Before the older kits, which only show a front.
+    sortOrder: -800,
+    defaults: {
+      pattern: 'custom-description',
+      sleeve: 'short',
+      pattern_description:
+        'Áo xanh lá, cổ tròn xanh đậm, đường nhịp xanh chanh ở tay và gấu; quần xanh đậm.',
+    },
+    promptHint:
+      'Fresh green jersey with a dark green round collar, lime zigzag pulse lines on the sleeves and at the hem only; dark green shorts with lime side piping. The centre of the chest and the upper back stay plain.',
+  },
+  {
+    id: 'volleyball-59-apricot-white',
+    shirtType: 'VOLLEYBALL',
+    name: 'Cam mơ sát nách nữ',
+    detail: 'Form nữ · Sát nách · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'energetic',
+    colour: 'orange',
+    cut: 'women',
+    sleeve: 'sleeveless',
+    ink: 'dark',
+    // Before the older kits, which only show a front.
+    sortOrder: -790,
+    defaults: {
+      pattern: 'custom-description',
+      sleeve: 'sleeveless',
+      pattern_description:
+        'Áo sát nách cam mơ dáng nữ, viền cổ và nách trắng, loang màu đào ở gấu; quần trắng sọc cam.',
+    },
+    promptHint:
+      "Women's sleeveless apricot orange jersey with white V-neck and armhole trim, a pale peach dapple gradient in the bottom third only; white shorts with an orange side stripe. The centre of the chest and the upper back stay plain.",
+  },
+  {
+    id: 'volleyball-60-beige-brown',
+    shirtType: 'VOLLEYBALL',
+    name: 'Be vai đan',
+    detail: 'Form nam · Tay ngắn · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'classic',
+    colour: 'beige',
+    cut: 'men',
+    sleeve: 'short',
+    ink: 'dark',
+    // Before the older kits, which only show a front.
+    sortOrder: -780,
+    defaults: {
+      pattern: 'custom-description',
+      sleeve: 'short',
+      pattern_description:
+        'Áo be, cổ polo và viền tay nâu đậm, vân đan nâu trên vai; quần nâu đậm.',
+    },
+    promptHint:
+      'Warm beige jersey with a dark brown polo collar and cuffs, a fine dark-brown woven texture on the shoulders only; dark brown shorts. The centre of the chest and the upper back stay plain.',
+  },
+  {
+    id: 'volleyball-61-sky-royal',
+    shirtType: 'VOLLEYBALL',
+    name: 'Trời loang biển',
+    detail: 'Form nữ · Tay ngắn · Bộ áo & quần',
+    occasions: ['team', 'class', 'company'],
+    style: 'minimal',
+    colour: 'blue',
+    cut: 'women',
+    sleeve: 'short',
+    ink: 'dark',
+    // Before the older kits, which only show a front.
+    sortOrder: -770,
+    defaults: {
+      pattern: 'custom-description',
+      sleeve: 'short',
+      pattern_description:
+        'Áo xanh da trời dáng nữ, cổ tim xanh dương, loang xanh dương ở phần gấu; quần xanh dương.',
+    },
+    promptHint:
+      "Women's sky blue jersey with a royal blue V-neck collar, blending softly to royal blue in the bottom third, thin white side piping; royal blue shorts. The centre of the chest and the upper back stay plain.",
+  },
+  {
+    id: 'national-01-japan-blue',
+    shirtType: 'FOOTBALL',
+    name: 'Nhật Bản xanh tia trắng',
+    detail: 'Đội tuyển · Thay tên và số',
+    occasions: ['team', 'friends', 'event'],
+    style: 'energetic',
+    colour: 'blue',
+    kitGroup: 'national',
+    sortOrder: -2000,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description:
+        'Áo đội tuyển Nhật Bản xanh dương, tia trắng cong trước ngực, cổ trắng viền đỏ; quần trắng sọc xanh.',
+      collar: 'polo',
+      has_logo: 'yes',
+      logo_position: 'centre-chest',
+    },
+    promptHint:
+      'Royal blue national team jersey with fine white curved rays across the chest, a white collar with red trim and white shoulder stripes; the crest is in the centre of the chest. White shorts with navy side stripes.',
+  },
+  {
+    id: 'national-02-argentina-rays',
+    shirtType: 'FOOTBALL',
+    name: 'Argentina tia xanh trắng',
+    detail: 'Đội tuyển · Thay tên và số',
+    occasions: ['team', 'friends', 'event'],
+    style: 'bold',
+    colour: 'white',
+    kitGroup: 'national',
+    sortOrder: -1990,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description:
+        'Áo đội tuyển Argentina trắng, tia xanh da trời và navy tỏa từ cổ, tay navy; quần navy.',
+      collar: 'round',
+      has_logo: 'yes',
+      logo_position: 'centre-chest',
+    },
+    promptHint:
+      'White national team jersey with sky blue and navy rays spreading from the collar and navy sleeves; the crest is in the centre of the chest. Navy shorts with sky blue side stripes.',
+  },
+  {
+    id: 'custom-01-sun-group',
+    shirtType: 'FOOTBALL',
+    name: 'Vàng đen Sun Group',
+    detail: 'Tự thiết kế · Đổi logo, tên đội, tên và số',
+    occasions: ['company', 'team', 'event'],
+    style: 'bold',
+    colour: 'yellow',
+    kitGroup: 'custom',
+    sortOrder: -1980,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description:
+        'Áo vàng họa tiết hình thoi chìm, vai và sườn đen, viền cong trắng, cổ đen.',
+      collar: 'v-neck',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      'Yellow jersey with a tone-on-tone diamond pattern, black collar, shoulder and side panels and white curved piping. The front shows a diamond logo on the wearer\'s left chest and the sample words "SUN GROUP" in outlined block letters across the chest.',
+  },
+  {
+    id: 'custom-02-novaland',
+    shirtType: 'FOOTBALL',
+    name: 'Xanh lá navy Novaland',
+    detail: 'Tự thiết kế · Đổi logo, tên đội, tên và số',
+    occasions: ['company', 'team', 'event'],
+    style: 'energetic',
+    colour: 'green',
+    kitGroup: 'custom',
+    sortOrder: -1970,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description:
+        'Áo xanh lá nhạt họa tiết xoáy, tay và sườn navy, cổ và viền tay xanh lá.',
+      collar: 'v-neck',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Light green jersey with a fine swirl pattern, navy sleeves and side panels, and a bright green collar and cuffs. The front shows a green cube logo on the wearer's left chest and a navy sample number in the centre of the chest, with no words.",
+  },
+  {
+    id: 'national-03-spain-red',
+    shirtType: 'FOOTBALL',
+    name: 'Tây Ban Nha đỏ tay navy',
+    detail: 'Đội tuyển · Thay tên và số',
+    occasions: ['team', 'friends', 'event'],
+    style: 'bold',
+    colour: 'red',
+    kitGroup: 'national',
+    sortOrder: -1955,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description:
+        'Áo đội tuyển Tây Ban Nha đỏ, sọc vàng mảnh, tay navy, vai sọc vàng; quần navy.',
+      collar: 'v-neck',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Red national team jersey with thin vertical yellow pinstripes, navy sleeves with yellow shoulder stripes and a navy collar with a yellow V; the crest is on the wearer's left chest. Navy shorts with red and yellow side stripes.",
+  },
+  {
+    id: 'national-04-japan-white',
+    shirtType: 'FOOTBALL',
+    name: 'Nhật Bản trắng sọc màu',
+    detail: 'Đội tuyển · Thay tên và số',
+    occasions: ['team', 'friends', 'event'],
+    style: 'minimal',
+    colour: 'white',
+    kitGroup: 'national',
+    sortOrder: -1950,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description:
+        'Áo đội tuyển Nhật Bản trắng kem, sọc dọc mảnh nhiều màu, cổ và viền tay đen; quần đen.',
+      collar: 'v-neck',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Off-white national team jersey with thin vertical multicolour pinstripes, black collar, cuffs and shoulder stripes; the black crest is on the wearer's left chest. Black shorts with white side stripes.",
+  },
+  {
+    id: 'national-05-argentina-black',
+    shirtType: 'FOOTBALL',
+    name: 'Argentina đen hoa văn xanh',
+    detail: 'Đội tuyển · Thay tên và số',
+    occasions: ['team', 'friends', 'event'],
+    style: 'bold',
+    colour: 'black',
+    kitGroup: 'national',
+    sortOrder: -1945,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description:
+        'Áo đội tuyển Argentina đen, hoa văn dây lá xanh dương, cổ và viền tay trắng; quần đen.',
+      collar: 'round',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Black national team jersey with large blue and sky blue scrolling leaf ornaments, white trim on the collar and cuffs; the crest is on the wearer's left chest. Black shorts with white side stripes.",
+  },
+  {
+    id: 'club-01-real-madrid-white',
+    shirtType: 'FOOTBALL',
+    name: 'Real Madrid trắng viền xanh lá',
+    detail: 'Câu lạc bộ · Thay tên và số',
+    occasions: ['team', 'friends', 'event'],
+    style: 'classic',
+    colour: 'white',
+    kitGroup: 'national',
+    sortOrder: -1940,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description:
+        'Áo CLB Real Madrid trắng, cổ và viền tay xanh lá đậm, vai sọc hồng; quần xanh lá đậm.',
+      collar: 'round',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "White club jersey with a dark green collar and cuffs and pink shoulder stripes; the club crest is on the wearer's left chest and the sponsor words are across the chest. Three pink stripes run down the lower back. Dark green shorts.",
+  },
+  {
+    id: 'club-02-barcelona-stripes',
+    shirtType: 'FOOTBALL',
+    name: 'Barcelona sọc xanh đỏ',
+    detail: 'Câu lạc bộ · Thay tên và số',
+    occasions: ['team', 'friends', 'event'],
+    style: 'classic',
+    colour: 'blue',
+    kitGroup: 'national',
+    sortOrder: -1935,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description: 'Áo CLB Barcelona sọc dọc xanh dương và đỏ đô, chi tiết vàng; quần đen.',
+      collar: 'round',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Club jersey with wide vertical royal blue and dark red stripes and yellow details; the club crest is on the wearer's left chest and a round yellow sponsor mark is in the centre of the chest. Black shorts with a red side stripe.",
+  },
+  {
+    id: 'club-03-man-united-red',
+    shirtType: 'FOOTBALL',
+    name: 'Manchester United đỏ',
+    detail: 'Câu lạc bộ · Thay tên và số',
+    occasions: ['team', 'friends', 'event'],
+    style: 'classic',
+    colour: 'red',
+    kitGroup: 'national',
+    sortOrder: -1930,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description:
+        'Áo CLB Manchester United đỏ, vai sọc đen, cổ và viền tay đen trắng; quần trắng.',
+      collar: 'round',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Red club jersey with black shoulder stripes and a black and white collar and cuffs; the club crest is on the wearer's left chest and the white sponsor word is across the chest. White shorts with black side stripes.",
+  },
+  {
+    id: 'club-04-man-city-sky',
+    shirtType: 'FOOTBALL',
+    name: 'Manchester City xanh da trời',
+    detail: 'Câu lạc bộ · Thay tên và số',
+    occasions: ['team', 'friends', 'event'],
+    style: 'energetic',
+    colour: 'blue',
+    kitGroup: 'national',
+    sortOrder: -1925,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description:
+        'Áo CLB Manchester City xanh da trời, nhạt dần xuống gấu, cổ và viền tay trắng; quần trắng.',
+      collar: 'round',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Sky blue club jersey fading to white towards the hem, with a white collar, cuffs and side shapes; the club crest is on the wearer's left chest and the white sponsor words are across the chest. White shorts.",
+  },
+  {
+    id: 'club-05-inter-miami-pink',
+    shirtType: 'FOOTBALL',
+    name: 'Inter Miami hồng',
+    detail: 'Câu lạc bộ · Thay tên và số',
+    occasions: ['team', 'friends', 'event'],
+    style: 'cute',
+    colour: 'pink',
+    kitGroup: 'national',
+    sortOrder: -1920,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description: 'Áo CLB Inter Miami hồng, sọc dọc đậm nhạt, vai sọc đen; quần hồng.',
+      collar: 'round',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Pink club jersey with tone-on-tone vertical stripes and black shoulder stripes; the round black club crest is on the wearer's left chest and a black sponsor mark is in the centre of the chest. Pink shorts with black side stripes.",
+  },
+  {
+    id: 'club-06-ac-milan-stripes',
+    shirtType: 'FOOTBALL',
+    name: 'AC Milan sọc đỏ đen',
+    detail: 'Câu lạc bộ · Thay tên và số',
+    occasions: ['team', 'friends', 'event'],
+    style: 'bold',
+    colour: 'red',
+    kitGroup: 'national',
+    sortOrder: -1915,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description: 'Áo CLB AC Milan sọc dọc đỏ và đen, chữ trắng; quần trắng.',
+      collar: 'round',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Club jersey with wide vertical red and black stripes and black sleeves; the club crest is on the wearer's left chest and the white sponsor words are across the chest. White shorts.",
+  },
+  {
+    id: 'club-07-al-nassr-yellow',
+    shirtType: 'FOOTBALL',
+    name: 'Al Nassr vàng',
+    detail: 'Câu lạc bộ · Thay tên và số',
+    occasions: ['team', 'friends', 'event'],
+    style: 'bold',
+    colour: 'yellow',
+    kitGroup: 'national',
+    sortOrder: -1910,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description:
+        'Áo CLB Al Nassr vàng, vai sọc navy, cổ và viền tay navy; quần xanh navy.',
+      collar: 'round',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Yellow club jersey with navy shoulder stripes, collar and cuffs; the round club crest is on the wearer's left chest and the navy sponsor word is across the chest. Navy blue shorts with yellow side stripes.",
+  },
+  {
+    id: 'custom-03-pink-check',
+    shirtType: 'FOOTBALL',
+    name: 'Hồng phấn caro navy',
+    detail: 'Tự thiết kế · Đổi logo, tên đội, tên và số',
+    occasions: ['team', 'company', 'class', 'event'],
+    style: 'cute',
+    colour: 'pink',
+    kitGroup: 'custom',
+    sortOrder: -1905,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description:
+        'Áo hồng phấn họa tiết caro chìm, cổ, viền tay và sườn navy, vai họa tiết tam giác.',
+      collar: 'v-neck',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Blush pink jersey with a tone-on-tone diamond check, navy collar, cuffs and curved side panels, and navy and white triangles on the shoulders. The front shows a sample shield crest on the wearer's left chest and a sample number 10 on the other side of the chest, with no words.",
+  },
+  {
+    id: 'custom-04-lavender-maze',
+    shirtType: 'FOOTBALL',
+    name: 'Tím lavender navy',
+    detail: 'Tự thiết kế · Đổi logo, tên đội, tên và số',
+    occasions: ['team', 'company', 'class', 'event'],
+    style: 'minimal',
+    colour: 'purple',
+    kitGroup: 'custom',
+    sortOrder: -1900,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description: 'Áo tím lavender họa tiết đường kẻ hình học, cổ, viền tay và sườn navy.',
+      collar: 'v-neck',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Lavender jersey with a tone-on-tone geometric line pattern, navy collar, cuffs and curved side panels, and navy and white triangles on the shoulders. The front shows a sample shield crest on the wearer's left chest and a sample number 10 on the other side of the chest, with no words.",
+  },
+  {
+    id: 'custom-05-navy-zigzag',
+    shirtType: 'FOOTBALL',
+    name: 'Navy zigzag viền vàng',
+    detail: 'Tự thiết kế · Đổi logo, tên đội, tên và số',
+    occasions: ['team', 'company', 'class', 'event'],
+    style: 'energetic',
+    colour: 'navy',
+    kitGroup: 'custom',
+    sortOrder: -1895,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description:
+        'Áo xanh navy họa tiết zigzag xanh dương, viền và chữ vàng, vai họa tiết tam giác vàng.',
+      collar: 'v-neck',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Navy jersey with a royal blue zigzag pattern, yellow piping, lettering and triangles on the shoulders. The front shows a sample shield crest on the wearer's left chest and a sample number 10 on the other side of the chest, with no words.",
+  },
+  {
+    id: 'custom-06-red-triangle',
+    shirtType: 'FOOTBALL',
+    name: 'Đỏ tam giác đen vàng',
+    detail: 'Tự thiết kế · Đổi logo, tên đội, tên và số',
+    occasions: ['team', 'company', 'class', 'event'],
+    style: 'bold',
+    colour: 'red',
+    kitGroup: 'custom',
+    sortOrder: -1890,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description: 'Áo đỏ họa tiết tam giác chìm, cổ và sườn đen, viền và chữ vàng.',
+      collar: 'v-neck',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Red jersey with tone-on-tone triangles, black collar, cuffs and side panels, and yellow piping and lettering. The front shows a sample shield crest on the wearer's left chest and a sample number 10 on the other side of the chest, with no words.",
+  },
+  {
+    id: 'custom-07-blue-grunge',
+    shirtType: 'FOOTBALL',
+    name: 'Xanh trắng loang đỏ',
+    detail: 'Tự thiết kế · Đổi logo, tên đội, tên và số',
+    occasions: ['team', 'company', 'class', 'event'],
+    style: 'energetic',
+    colour: 'blue',
+    kitGroup: 'custom',
+    sortOrder: -1885,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description: 'Áo xanh dương loang trắng kiểu cọ sơn, sườn và chữ đỏ, viền xanh nhạt.',
+      collar: 'v-neck',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Royal blue and white jersey with a rough brushed diagonal pattern, red side panels and lettering, and light blue trim. The front shows a sample shield crest on the wearer's left chest and a sample number 10 on the other side of the chest, with no words.",
+  },
+  {
+    id: 'custom-08-green-arrow',
+    shirtType: 'FOOTBALL',
+    name: 'Xanh rêu mũi tên',
+    detail: 'Tự thiết kế · Đổi logo, tên đội, tên và số',
+    occasions: ['team', 'company', 'class', 'event'],
+    style: 'bold',
+    colour: 'green',
+    kitGroup: 'custom',
+    sortOrder: -1880,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description: 'Áo xanh rêu đậm họa tiết mũi tên dọc, sườn trắng viền vàng, chữ trắng.',
+      collar: 'v-neck',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Dark green jersey with vertical shaded arrow shapes, white side panels with yellow piping and white lettering. The front shows a sample shield crest on the wearer's left chest and a sample number 10 on the other side of the chest, with no words.",
+  },
+  {
+    id: 'custom-09-yellow-maze',
+    shirtType: 'FOOTBALL',
+    name: 'Vàng mê cung navy',
+    detail: 'Tự thiết kế · Đổi logo, tên đội, tên và số',
+    occasions: ['team', 'company', 'class', 'event'],
+    style: 'minimal',
+    colour: 'yellow',
+    kitGroup: 'custom',
+    sortOrder: -1875,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description: 'Áo vàng nhạt họa tiết mê cung chìm, cổ, viền tay và sườn navy.',
+      collar: 'v-neck',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Pale yellow jersey with a fine tone-on-tone maze pattern, navy collar, cuffs, side panels and lettering. The front shows a sample shield crest on the wearer's left chest and a sample number 10 on the other side of the chest, with no words.",
+  },
+  {
+    id: 'custom-10-pink-marble',
+    shirtType: 'FOOTBALL',
+    name: 'Hồng vân đá đen',
+    detail: 'Tự thiết kế · Đổi logo, tên đội, tên và số',
+    occasions: ['team', 'company', 'class', 'event'],
+    style: 'energetic',
+    colour: 'pink',
+    kitGroup: 'custom',
+    sortOrder: -1870,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description: 'Áo hồng đậm họa tiết vân đá, cổ, viền tay, sườn và chữ đen.',
+      collar: 'v-neck',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "Hot pink jersey with a tone-on-tone marble swirl, black collar, cuffs, side panels and lettering. The front shows a sample shield crest on the wearer's left chest and a sample number 10 on the other side of the chest, with no words.",
+  },
+  {
+    id: 'custom-11-orange-hung-thinh',
+    shirtType: 'FOOTBALL',
+    name: 'Cam xanh lá Hưng Thịnh',
+    detail: 'Tự thiết kế · Đổi logo, tên đội, tên và số',
+    occasions: ['company', 'team', 'event'],
+    style: 'bold',
+    colour: 'orange',
+    kitGroup: 'custom',
+    sortOrder: -1865,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description: 'Áo cam tay xanh lá, sườn xanh lá uốn cong, họa tiết hoa chìm.',
+      collar: 'v-neck',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      'Orange jersey with green sleeves and curved green side panels and a faint flower pattern. The front shows a white round flower logo on the wearer\'s left chest and the sample words "HUNGTHINHLAND" in white capitals across the chest, with no number.',
+  },
+  {
+    id: 'custom-12-white-nam-long',
+    shirtType: 'FOOTBALL',
+    name: 'Trắng đỏ Nam Long',
+    detail: 'Tự thiết kế · Đổi logo, tên đội, tên và số',
+    occasions: ['company', 'team', 'event'],
+    style: 'classic',
+    colour: 'white',
+    kitGroup: 'custom',
+    sortOrder: -1860,
+    defaults: {
+      pattern: 'custom-description',
+      pattern_description: 'Áo trắng họa tiết chìm, tay đỏ, sườn hoa văn đỏ trắng.',
+      collar: 'v-neck',
+      has_logo: 'yes',
+      logo_position: 'left-chest',
+    },
+    promptHint:
+      "White jersey with a faint grey pattern, red sleeves and red and white ornamental side panels. The front shows a red square logo on the wearer's left chest and a small red sample number in the centre of the chest, with no words.",
+  },
 ];
+
+/**
+ * Since 2026-12-21 the football gallery holds only kits with a group, and volleyball is not offered.
+ * The older kits stay in the table, hidden, because orders and drafts made from them need them.
+ */
+export const TEMPLATES: TemplateSeed[] = ALL.map((template) =>
+  template.shirtType !== 'PRINTED' && !template.kitGroup
+    ? { ...template, active: false }
+    : template,
+);

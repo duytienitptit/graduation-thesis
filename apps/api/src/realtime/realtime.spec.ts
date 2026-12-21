@@ -45,10 +45,17 @@ describe('realtime gateway', () => {
   it('refuses a connection with no token or a bad token', async () => {
     await expect(connected(open({}))).rejects.toThrow('unauthorized');
     await expect(connected(open({ token: 'nonsense' }))).rejects.toThrow('unauthorized');
+    const malformed = io(url, {
+      reconnection: false,
+      transports: ['websocket'],
+      extraHeaders: { cookie: 'session=%E0%A4%A', origin: process.env.WEB_ORIGIN! },
+    });
+    sockets.push(malformed);
+    await expect(connected(malformed)).rejects.toThrow('unauthorized');
   });
 
   it("accepts the browser's login cookie, but not from another site's page", async () => {
-    const customer = await session('khach@example.test');
+    const customer = await session('minhkhang.nguyen@gmail.com');
     const fromPage = (origin: string) => {
       const socket = io(url, {
         reconnection: false,
@@ -63,8 +70,8 @@ describe('realtime gateway', () => {
   });
 
   it('delivers to every tab of that user and to nobody else', async () => {
-    const customer = await session('khach@example.test');
-    const designer = await session('designer@example.test');
+    const customer = await session('minhkhang.nguyen@gmail.com');
+    const designer = await session('designer.nhi@faxtech.vn');
     const tabOne = open({ token: customer.token });
     const tabTwo = open({ token: customer.token });
     const other = open({ token: designer.token });
@@ -84,8 +91,8 @@ describe('realtime gateway', () => {
   });
 
   it('delivers a role event to everyone with that role and nobody else', async () => {
-    const admin = await session('quanli@example.test');
-    const customer = await session('khach@example.test');
+    const admin = await session('quanly.anh@faxtech.vn');
+    const customer = await session('minhkhang.nguyen@gmail.com');
     const adminTab = open({ token: admin.token });
     const customerTab = open({ token: customer.token });
     await Promise.all([adminTab, customerTab].map(connected));
@@ -101,7 +108,7 @@ describe('realtime gateway', () => {
   });
 
   it('delivers an event sent the moment a client connects', async () => {
-    const customer = await session('khach@example.test');
+    const customer = await session('minhkhang.nguyen@gmail.com');
     const gateway = app.get(RealtimeGateway);
     const socket = open({ token: customer.token });
     const message = new Promise((resolve) => socket.once('ping-test', resolve));

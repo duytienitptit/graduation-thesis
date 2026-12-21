@@ -11,7 +11,6 @@ test('personalizes a printed gallery sample in the studio and generates the firs
     'aria-pressed',
     'true',
   );
-  await expect(page.getByTestId('price-from')).toContainText('Giá từ');
 
   await page.getByRole('button', { name: 'Giữa ngực', exact: true }).click();
   await page.getByRole('button', { name: 'Trắng', exact: true }).click();

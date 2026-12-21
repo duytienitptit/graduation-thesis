@@ -1,6 +1,14 @@
 'use client';
 
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
 
 export function Heading({
   title,
@@ -46,6 +54,64 @@ export function Modal({
           <DialogTitle className="font-medium">{title}</DialogTitle>
         </DialogHeader>
         {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function ConfirmDialog({
+  title,
+  children,
+  confirmLabel,
+  cancelLabel = 'Xem lại',
+  busy,
+  destructive = false,
+  onCancel,
+  onConfirm,
+  error,
+}: {
+  title: string;
+  children: React.ReactNode;
+  confirmLabel: string;
+  cancelLabel?: string;
+  busy: boolean;
+  destructive?: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+  error?: string;
+}) {
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) onCancel();
+      }}
+    >
+      <DialogContent showClose={!busy} className="max-w-md" aria-busy={busy}>
+        <DialogHeader className="mb-3">
+          <DialogTitle>{title}</DialogTitle>
+        </DialogHeader>
+        <DialogDescription className="leading-relaxed text-foreground">
+          {children}
+        </DialogDescription>
+        {error && (
+          <p role="alert" className="mt-3 text-sm text-destructive">
+            {error}
+          </p>
+        )}
+        <DialogFooter className="max-sm:flex-col-reverse max-sm:items-stretch">
+          <Button type="button" variant="outline" disabled={busy} onClick={onCancel}>
+            {cancelLabel}
+          </Button>
+          <Button
+            type="button"
+            variant={destructive ? 'destructive' : 'default'}
+            disabled={busy}
+            onClick={onConfirm}
+          >
+            {busy ? 'Đang xử lý…' : confirmLabel}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

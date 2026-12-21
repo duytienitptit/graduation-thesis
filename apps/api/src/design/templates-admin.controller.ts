@@ -8,9 +8,10 @@ import {
   Put,
   Query,
   UploadedFile,
+  UploadedFiles,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FileFieldsInterceptor, FileInterceptor } from '@nestjs/platform-express';
 import { Role } from '../generated/prisma/enums.js';
 import { CurrentUser, Roles } from '../integrations/auth/auth.decorators.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
@@ -22,6 +23,16 @@ import { TemplatesService } from './templates.service.js';
 interface UploadedImage {
   buffer: Buffer;
 }
+
+/** A new template's pictures: the front, and a team kit's back. */
+const images = () =>
+  FileFieldsInterceptor(
+    [
+      { name: 'image', maxCount: 1 },
+      { name: 'backImage', maxCount: 1 },
+    ],
+    { limits: { fileSize: MAX_TEMPLATE_UPLOAD, files: 2 } },
+  );
 
 /** The picture arrives in memory; the API converts it to WebP before anything is stored. */
 const image = () =>
@@ -41,15 +52,21 @@ export class TemplatesAdminController {
     return this.templates.listAll(filter);
   }
 
-  /** A form with the fields and the picture as `image` (PNG, JPEG or WebP, up to 10 MB). */
+  /**
+   * A form with the fields and the picture as `image` (PNG, JPEG or WebP, up to 10 MB). A team kit
+   * may add its back as `backImage`.
+   */
   @Post()
-  @UseInterceptors(image())
+  @UseInterceptors(images())
   create(
     @CurrentUser() admin: AuthUser,
     @Body() body: NewTemplateDto,
-    @UploadedFile() file: UploadedImage | undefined,
+    @UploadedFiles() files: { image?: UploadedImage[]; backImage?: UploadedImage[] } | undefined,
   ) {
-    return this.templates.create(admin, body, file?.buffer);
+    return this.templates.create(admin, body, {
+      front: files?.image?.[0]?.buffer,
+      back: files?.backImage?.[0]?.buffer,
+    });
   }
 
   @Patch(':id')
@@ -69,5 +86,15 @@ export class TemplatesAdminController {
     @UploadedFile() file: UploadedImage | undefined,
   ) {
     return this.templates.replaceImage(admin, id, file?.buffer);
+  }
+
+  @Put(':id/back-image')
+  @UseInterceptors(image())
+  replaceBackImage(
+    @CurrentUser() admin: AuthUser,
+    @Param('id') id: string,
+    @UploadedFile() file: UploadedImage | undefined,
+  ) {
+    return this.templates.replaceImage(admin, id, file?.buffer, 'back');
   }
 }

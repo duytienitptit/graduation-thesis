@@ -1,18 +1,22 @@
 import { Processor, WorkerHost } from '@nestjs/bullmq';
+import { Logger } from '@nestjs/common';
 import { Job, UnrecoverableError } from 'bullmq';
 import { Clock } from '../common/clock.js';
 import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
-import { TEMPLATE_REFERENCE } from '../design/templates.js';
+import { showInView } from '../design/show-in-view.js';
+import { parseTemplateReference, TEMPLATE_REFERENCE } from '../design/templates.js';
 import { TemplatesService } from '../design/templates.service.js';
-import { IMAGE_JOB_ATTEMPTS, IMAGE_QUEUE } from './image-jobs.service.js';
+import { IMAGE_JOB_ATTEMPTS, IMAGE_QUEUE, ImageJobsService } from './image-jobs.service.js';
 import { ImageProvider, ImageProviderError } from './image-provider.js';
 
 export const IMAGE_JOB_EVENT = 'design.image-job';
 
 @Processor(IMAGE_QUEUE, { concurrency: 3 })
 export class ImageProcessor extends WorkerHost {
+  private readonly logger = new Logger(ImageProcessor.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly provider: ImageProvider,
@@ -20,6 +24,7 @@ export class ImageProcessor extends WorkerHost {
     private readonly realtime: RealtimeGateway,
     private readonly clock: Clock,
     private readonly templates: TemplatesService,
+    private readonly jobs: ImageJobsService,
   ) {
     super();
   }
@@ -44,10 +49,14 @@ export class ImageProcessor extends WorkerHost {
       const fileIds = [...(parent ? [parent.fileId] : []), ...job.referenceFileIds];
       const images = await Promise.all(fileIds.map((id) => this.readReference(id)));
 
-      const result = await this.provider.generate({ prompt: job.prompt, images });
+      const result = await this.provider.generate({
+        prompt: job.prompt,
+        images,
+        attempt: queued.attemptsMade,
+      });
       const fileId = await this.files.saveImage(job.customerId, result.image);
 
-      await this.prisma.$transaction(async (tx) => {
+      const done = await this.prisma.$transaction(async (tx) => {
         const version = await tx.designVersion.create({
           data: {
             sessionId: job.sessionId,
@@ -57,7 +66,7 @@ export class ImageProcessor extends WorkerHost {
             prompt: job.prompt,
           },
         });
-        await tx.aiJob.update({
+        const done = await tx.aiJob.update({
           where: { id: job.id },
           data: {
             status: 'DONE',
@@ -70,12 +79,15 @@ export class ImageProcessor extends WorkerHost {
           },
         });
         if (job.viewId) {
-          await tx.productView.update({
-            where: { id: job.viewId },
-            data: { versionId: version.id, status: 'READY' },
-          });
+          await showInView(tx, job.viewId, version.id);
         }
+        return done;
       });
+      // Before the page is told, so it finds the views that follow already running. The image is
+      // saved, so a failure here never fails the job: the customer can go on by hand.
+      await this.jobs
+        .done(done)
+        .catch((error: unknown) => this.logger.error(`After job ${job.id}: ${String(error)}`));
       this.notify(job, 'DONE');
     } catch (error) {
       const retryable = !(error instanceof ImageProviderError) || error.retryable;
@@ -107,11 +119,13 @@ export class ImageProcessor extends WorkerHost {
   /** A stored file, or a template picture that ships with the API. */
   private async readReference(id: string) {
     if (!id.startsWith(TEMPLATE_REFERENCE)) return this.files.readImage(id);
-    const templateId = id.slice(TEMPLATE_REFERENCE.length);
+    const { id: templateId, side } = parseTemplateReference(id);
     // Only templates in the table are read, so a job can never read another file.
     const template = await this.templates.find(templateId);
     if (!template) throw new Error(`Unknown template ${templateId}`);
-    return this.templates.readImage(template);
+    return side === 'back'
+      ? this.templates.readBackImage(template)
+      : this.templates.readImage(template);
   }
 
   private notify(job: { id: string; sessionId: string; customerId: string }, status: string) {

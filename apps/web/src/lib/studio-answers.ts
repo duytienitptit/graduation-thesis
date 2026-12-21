@@ -1,5 +1,12 @@
 import type { Answers, DesignTemplate } from '@/lib/api';
 import type { Service } from '@/lib/studio-catalog';
+import {
+  backFromAnswers,
+  draftBackAnswers,
+  missingBack,
+  type BackValues,
+} from '@/lib/back-answers';
+import { TEXT_STYLES, type PrintSize, type TextStyle } from '@shirt-design/shared';
 
 /** A file picked in the studio: a guest keeps the File until login, a saved draft only has its id. */
 export interface StudioFile {
@@ -13,7 +20,7 @@ export type PatternChoice = 'template' | 'custom-description' | 'custom-image';
 
 /**
  * Everything the step 1 panels hold. It maps to the API's answers with `buildAnswers`.
- * What the back prints is asked later: see `back-answers.ts`.
+ * A printed shirt's back is asked later: see `back-answers.ts`.
  */
 export interface StudioValues {
   service: Service;
@@ -35,6 +42,12 @@ export interface StudioValues {
   logoFile?: StudioFile;
   logoBrief: string;
   logoPosition: string;
+  logoSize: PrintSize;
+  teamName: string;
+  teamNameSize: PrintSize;
+  teamNameFont: TextStyle;
+  /** A kit's back, picked while it is previewed. The back card starts from it. */
+  back?: BackValues;
 }
 
 export const PLACEMENTS = [
@@ -56,6 +69,12 @@ export const LOGO_POSITIONS = [
   { value: 'centre-chest', label: 'Giữa ngực' },
 ];
 
+export const PRINT_SIZE_LABELS: { value: PrintSize; label: string }[] = [
+  { value: 'small', label: 'Nhỏ' },
+  { value: 'medium', label: 'Vừa' },
+  { value: 'large', label: 'Lớn' },
+];
+
 export const isTeam = (service: Service) => service !== 'PRINTED';
 
 export function emptyValues(service: Service, templateId = ''): StudioValues {
@@ -73,6 +92,10 @@ export function emptyValues(service: Service, templateId = ''): StudioValues {
     logo: 'none',
     logoBrief: '',
     logoPosition: 'left-chest',
+    logoSize: 'medium',
+    teamName: '',
+    teamNameSize: 'medium',
+    teamNameFont: 'block',
   };
 }
 
@@ -93,7 +116,7 @@ export function applyTemplate(values: StudioValues, template?: DesignTemplate): 
 }
 
 /** What is still needed before the first image, in the customer's words. */
-export function missingItems(values: StudioValues): string[] {
+export function missingItems(values: StudioValues, template?: DesignTemplate): string[] {
   const missing: string[] = [];
   if (!isTeam(values.service)) {
     if (!values.templateId && !values.art && !values.description.trim())
@@ -107,7 +130,11 @@ export function missingItems(values: StudioValues): string[] {
     missing.push('Mô tả mẫu áo');
   if (values.pattern === 'custom-image' && !values.reference) missing.push('Ảnh áo mẫu');
   // A team kit takes its colours from the design, so it has no colour step.
-  if (values.logo === 'upload' && !values.logoFile) missing.push('Tệp logo');
+  const kitGroup = values.pattern === 'template' ? template?.kitGroup : null;
+  if (kitGroup !== 'national' && values.logo === 'upload' && !values.logoFile)
+    missing.push('Tệp logo');
+  // The sample name and number on these kits are replaced, so the AI needs the customer's own.
+  if (kitGroup) missing.push(...missingBack(true, values.back ?? backFromAnswers({})));
   return missing;
 }
 
@@ -136,7 +163,8 @@ export function buildAnswers(
       answers[key] = Array.isArray(value) ? value : value!.trim();
     else delete answers[key];
   };
-  put('notes', values.notes);
+  // Team kits have no notes field since 2026-12-21, so an older draft's note is not sent unseen.
+  put('notes', isTeam(values.service) ? '' : values.notes);
   // Only printed shirts have the free text field.
   const text = isTeam(values.service) ? '' : values.text.trim();
   answers.has_text = text ? 'yes' : 'no';
@@ -169,6 +197,17 @@ export function buildAnswers(
     return answers;
   }
 
+  // Nothing on a national team's front changes, so its answers are the kit's own.
+  if (template?.kitGroup === 'national') {
+    return {
+      ...answers,
+      occasion: 'team',
+      style: template.style,
+      ...draftBackAnswers(values.back ?? backFromAnswers({}), true),
+    };
+  }
+  const ownStyle = !!template?.kitGroup;
+
   Object.assign(answers, {
     occasion: 'team',
     style: template?.style ?? 'classic',
@@ -182,7 +221,13 @@ export function buildAnswers(
       values.pattern === 'custom-image' && ids.reference ? [ids.reference] : undefined,
     );
   }
-  put('logo_position', values.logo === 'none' ? '' : values.logoPosition);
+  // The side and size of the logo are not asked: it takes the place of the kit's sample logo.
+  put('logo_position', '');
+  put('logo_size', '');
+  put('team_name', values.teamName);
+  put('team_name_size', values.teamName.trim() && !ownStyle ? values.teamNameSize : '');
+  put('team_name_font', values.teamName.trim() && !ownStyle ? values.teamNameFont : '');
+  if (values.back) Object.assign(answers, draftBackAnswers(values.back, ownStyle));
   put('logo_upload', values.logo === 'upload' && ids.logo ? [ids.logo] : undefined);
   put('logo_brief', values.logo === 'generate' ? values.logoBrief : '');
   if (values.service === 'FOOTBALL') answers.collar ??= 'round';
@@ -196,6 +241,8 @@ export function buildAnswers(
 }
 
 const one = (value: Answers[string] | undefined) => (typeof value === 'string' ? value : '');
+const printSize = (value: Answers[string] | undefined): PrintSize =>
+  PRINT_SIZE_LABELS.find((size) => size.value === value)?.value ?? 'medium';
 const firstId = (value: Answers[string] | undefined) =>
   Array.isArray(value) ? value[0] : undefined;
 
@@ -233,8 +280,34 @@ export function valuesFromAnswers(
   if (logo) values.logoFile = { id: logo, name: 'Logo đã tải lên' };
   values.logoBrief = one(answers.logo_brief);
   values.logoPosition = one(answers.logo_position) || values.logoPosition;
+  values.logoSize = printSize(answers.logo_size);
+  values.teamName = one(answers.team_name);
+  values.teamNameSize = printSize(answers.team_name_size);
+  values.teamNameFont =
+    TEXT_STYLES.find((style) => style.value === answers.team_name_font)?.value ?? 'block';
+  values.back = backFromAnswers(answers);
   return values;
 }
+
+/**
+ * The kit page's choices on their way to the studio. Kept in memory, not only in the browser's
+ * storage, because the picked logo file would not survive there. A reload falls back to the draft.
+ */
+let handOff: StudioValues | null = null;
+
+export function handOffKit(values: StudioValues) {
+  handOff = values;
+  saveLocalDraft(values);
+}
+
+/** Keeps the choices for a customer who comes back to the kit page after sending them. */
+export function rememberKit(values: StudioValues) {
+  handOff = values;
+}
+
+/** The choices made on this kit's page, if the customer just came from it. */
+export const handedOffKit = (templateId?: string) =>
+  templateId && handOff?.templateId === templateId ? handOff : null;
 
 const DRAFT_KEY = 'faxtech-studio-draft';
 
@@ -267,6 +340,7 @@ export function loadLocalDraft(): StudioValues | null {
 }
 
 export function clearLocalDraft() {
+  handOff = null;
   try {
     localStorage.removeItem(DRAFT_KEY);
   } catch {

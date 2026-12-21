@@ -132,6 +132,18 @@ export class DesignController {
     return new StreamableFile((await this.templateStore.readImage(template)).data);
   }
 
+  /** The back of a team kit, when it has a picture of its own. */
+  @Public()
+  @Get('templates/:id/back-image')
+  @Header('Content-Type', 'image/webp')
+  @Header('Cache-Control', 'public, max-age=3600')
+  @Header('Cross-Origin-Resource-Policy', 'cross-origin')
+  async templateBackImage(@Param('id') id: string) {
+    const template = await this.templateStore.find(id);
+    if (!template || !this.templateStore.hasBackImage(template)) throw new NotFoundException();
+    return new StreamableFile((await this.templateStore.readBackImage(template)).data);
+  }
+
   /** A studio draft for any shirt type; size and quantity come in step 2. */
   @Roles(Role.CUSTOMER)
   @Post('kits')

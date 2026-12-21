@@ -1,21 +1,16 @@
 'use client';
 
-import {
-  ChangeEvent,
-  FormEvent,
-  Fragment,
-  KeyboardEvent,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { MessageComposer } from '@/components/message-composer';
+
+import { ChangeEvent, FormEvent, Fragment, useEffect, useRef, useState } from 'react';
 import { ErrorNote } from '@/components/error-note';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/input';
+
 import {
   agreeToSample,
   ApiError,
+  apiUrl,
   markTaskSeen,
   sendSample,
   sendTaskMessage,
@@ -36,7 +31,7 @@ const sentAt = (iso: string) =>
     month: '2-digit',
   }).format(new Date(iso));
 
-function ChatImage({ url, alt }: { url: string; alt: string }) {
+function ChatImage({ url, alt, preview = false }: { url: string; alt: string; preview?: boolean }) {
   return (
     <a
       href={url}
@@ -48,7 +43,10 @@ function ChatImage({ url, alt }: { url: string; alt: string }) {
       <img
         src={url}
         alt={alt}
-        className="max-h-72 w-full border border-border bg-surface-stone object-contain"
+        className={cn(
+          'w-full border border-border bg-surface-stone object-contain',
+          preview ? 'max-h-44' : 'max-h-72',
+        )}
       />
     </a>
   );
@@ -67,6 +65,34 @@ function Attachment({ attachment }: { attachment: NonNullable<TaskMessage['attac
     >
       Mở tệp PDF
     </a>
+  );
+}
+
+export function TemplateAttachment({ front, back }: { front: string; back?: string | null }) {
+  return (
+    <div className="mb-2 w-fit rounded-lg bg-surface-stone p-2">
+      <div className="flex gap-2">
+        {[front, back].map(
+          (path, i) =>
+            path && (
+              <a
+                key={path}
+                href={apiUrl + path}
+                target="_blank"
+                rel="noreferrer"
+                className="min-w-0"
+              >
+                <img
+                  src={apiUrl + path}
+                  alt={i ? 'Mặt sau mẫu tham khảo' : 'Mặt trước mẫu tham khảo'}
+                  className="aspect-[3/4] w-28 rounded-md object-contain"
+                />
+              </a>
+            ),
+        )}
+      </div>
+      <p className="mt-1 text-xs text-muted-foreground">Mẫu tham khảo</p>
+    </div>
   );
 }
 
@@ -90,8 +116,8 @@ function Bubble({ message, task, busy, onAgree }: BubbleProps) {
     <li
       data-testid={`message-${message.kind}`}
       className={cn(
-        'max-w-[88%] rounded-md border px-3.5 py-2.5 sm:max-w-[82%]',
-        own ? 'ml-auto border-foreground/20 bg-background' : 'mr-auto border-border bg-card',
+        'max-w-[88%] rounded-2xl px-3.5 py-2.5 sm:max-w-[82%]',
+        own ? 'ml-auto rounded-br-sm bg-[#e2f1eb]' : 'mr-auto rounded-bl-sm bg-surface-subtle',
       )}
     >
       <p className="text-xs text-muted-foreground tabular-nums">
@@ -108,7 +134,11 @@ function Bubble({ message, task, busy, onAgree }: BubbleProps) {
       )}
 
       {message.imageUrl && (
-        <ChatImage url={message.imageUrl} alt={final ? 'Bản cuối' : 'Ảnh mẫu'} />
+        <ChatImage
+          url={message.imageUrl}
+          preview={message.kind === 'TEXT'}
+          alt={message.kind === 'TEXT' ? 'Ảnh phiên bản đính kèm' : final ? 'Bản cuối' : 'Ảnh mẫu'}
+        />
       )}
 
       {message.text && (
@@ -194,7 +224,11 @@ export function TaskChat({ room }: { room: TaskRoom }) {
   if (!task) return null;
 
   const taskId = task.id;
-  const open = task.status === 'ASSIGNED' && task.side !== 'ADMIN';
+  // The customer may write while the task still waits for a designer.
+  const waiting = task.status === 'WAITING';
+  const open = waiting
+    ? task.side === 'CUSTOMER'
+    : task.status === 'ASSIGNED' && task.side !== 'ADMIN';
   const designer = task.side === 'DESIGNER';
   const lastOwn = messages.findLast((message) => message.senderRole === task.side);
 
@@ -241,15 +275,6 @@ export function TaskChat({ room }: { room: TaskRoom }) {
     if (text.trim()) void run(() => sendTaskMessage(taskId, { text }));
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    // A Vietnamese keyboard's Enter first finishes the word, then comes again as a real Enter.
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      submit();
-    }
-  }
-
   function onFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -278,11 +303,30 @@ export function TaskChat({ room }: { room: TaskRoom }) {
         aria-live="polite"
         onScroll={onScroll}
         onLoadCapture={follow}
-        className="flex h-[28rem] flex-col gap-3 overflow-y-auto rounded-md border border-border bg-surface-subtle p-3.5 sm:p-4"
+        className={cn(
+          'flex flex-col gap-3 overflow-y-auto overscroll-contain rounded-xl border border-border bg-background p-3 sm:p-4',
+          waiting ? 'h-80' : 'h-[28rem]',
+        )}
       >
-        {messages.length === 0 && (
-          <li className="m-auto text-center text-sm text-muted-foreground">
-            Chưa có tin nhắn nào.
+        {!task.referenceImageUrl && task.templateImage && (
+          <li className={cn('max-w-[90%]', task.side === 'CUSTOMER' ? 'ml-auto' : 'mr-auto')}>
+            <TemplateAttachment front={task.templateImage} back={task.templateBackImage} />
+          </li>
+        )}
+        {/* Older tasks kept the opening request only on the task. */}
+        {!(messages[0]?.senderRole === 'CUSTOMER' && messages[0].text === task.requirement) && (
+          <li
+            className={cn(
+              'max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words',
+              task.side === 'CUSTOMER'
+                ? 'ml-auto rounded-br-sm bg-[#24584b] text-white'
+                : 'mr-auto rounded-bl-sm bg-surface-subtle',
+            )}
+          >
+            {task.referenceImageUrl && (
+              <ChatImage preview url={task.referenceImageUrl} alt="Ảnh phiên bản đính kèm" />
+            )}
+            {task.requirement}
           </li>
         )}
         {messages.map((message) => (
@@ -304,17 +348,12 @@ export function TaskChat({ room }: { room: TaskRoom }) {
 
       {open ? (
         <form onSubmit={submit} className="mt-3">
-          <label htmlFor="chat-text" className="sr-only">
-            Tin nhắn
-          </label>
-          <Textarea
-            id="chat-text"
-            rows={2}
-            maxLength={2000}
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-            onKeyDown={onKeyDown}
+          <MessageComposer
+            label="Tin nhắn"
             placeholder={designer ? 'Nhắn cho khách…' : 'Nhắn cho designer…'}
+            value={text}
+            onChange={setText}
+            disabled={busy}
           />
           <input
             ref={fileInput}
@@ -335,9 +374,6 @@ export function TaskChat({ room }: { room: TaskRoom }) {
             onChange={onSample}
           />
           <div className="mt-2.5 flex flex-wrap items-center gap-2">
-            <Button type="submit" disabled={busy || !text.trim()}>
-              Gửi
-            </Button>
             <Button
               type="button"
               variant="outline"
@@ -363,7 +399,7 @@ export function TaskChat({ room }: { room: TaskRoom }) {
         <p className="mt-3 text-xs text-muted-foreground">
           {task.status === 'CLOSED'
             ? 'Chat đã đóng vì designer đã đóng task.'
-            : task.status === 'ASSIGNED'
+            : waiting || task.status === 'ASSIGNED'
               ? 'Bạn chỉ xem được chat này.'
               : 'Chat đã đóng vì task đã hoàn thành.'}
         </p>
@@ -402,27 +438,5 @@ export function TaskChatPanel({ taskId, withBrief }: { taskId: string; withBrief
     </div>
   );
 
-  if (!withBrief) return <div className="mt-4">{chat}</div>;
-
-  return (
-    <div className="mt-6 grid gap-6 md:grid-cols-12 md:items-start lg:gap-8">
-      <div className="md:col-span-8">{chat}</div>
-      {task && (
-        <div className="rounded-md border border-border bg-card p-4 sm:p-5 md:col-span-4">
-          <div className="aspect-square overflow-hidden rounded-sm bg-surface-stone p-1">
-            {/* eslint-disable-next-line @next/next/no-img-element -- expiring storage link */}
-            <img
-              src={task.referenceImageUrl}
-              alt="Ảnh AI gửi cho designer"
-              className="size-full object-contain"
-            />
-          </div>
-          <p className="mt-4 text-xs font-medium text-foreground">Yêu cầu của bạn</p>
-          <p className="mt-1 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-            {task.requirement}
-          </p>
-        </div>
-      )}
-    </div>
-  );
+  return <div className={withBrief ? 'mt-5 max-w-3xl' : 'mt-4'}>{chat}</div>;
 }

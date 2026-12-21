@@ -6,8 +6,11 @@ import request from 'supertest';
 import { AppModule } from '../app.module.js';
 import { Role } from '../generated/prisma/enums.js';
 import { FilesPort } from '../integrations/files/files.port.js';
+import { ImageProvider } from '../ai/image-provider.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { StubImageProvider } from '../testing/image-stub.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
+import { standardZones } from '@shirt-design/shared';
 import { cleanAnswers } from './answers.js';
 import { QUESTION_SETS } from './question-sets.js';
 import { USUAL_DEFAULTS } from './template-defaults.js';
@@ -23,6 +26,11 @@ interface AdminCard {
   image: string | null;
   uploadedImage: boolean;
   defaults: Record<string, unknown>;
+  backImage: string | null;
+  colour: string | null;
+  cut: string | null;
+  sleeve: string | null;
+  zones: unknown;
 }
 
 const picture = (width: number, height: number, format: 'png' | 'jpeg' = 'png') =>
@@ -70,7 +78,10 @@ describe('admin templates', () => {
     ).map((t) => t.id);
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(ImageProvider)
+      .useValue(new StubImageProvider())
+      .compile();
     app = moduleRef.createNestApplication();
     await app.init();
     prisma = app.get(PrismaService);
@@ -358,5 +369,88 @@ describe('admin templates', () => {
       .send({ active: true })
       .expect(200);
     expect(await gallery()).toContain(card.id);
+  });
+
+  describe('team kits', () => {
+    const kitFields = {
+      ...fields,
+      shirtType: 'VOLLEYBALL',
+      occasions: 'team',
+      colour: 'teal',
+      cut: 'women',
+      sleeve: 'sleeveless',
+      previewInk: 'light',
+    };
+    const addKit = async (extra: Record<string, string> = {}, withBack = true) => {
+      const req = form({ ...kitFields, ...extra }, await picture(900, 1200));
+      if (withBack) req.attach('backImage', await picture(900, 1200), 'sau.png');
+      const card = (await req.expect(201)).body as AdminCard;
+      created.push(card.id);
+      return card;
+    };
+
+    it('adds a kit with both pictures, tags and a live preview, and serves them', async () => {
+      const card = await addKit();
+      expect(card).toMatchObject({
+        shirtType: 'VOLLEYBALL',
+        colour: 'teal',
+        cut: 'women',
+        sleeve: 'sleeveless',
+        zones: standardZones('light'),
+      });
+      expect(card.backImage).toMatch(new RegExp(`^/design/templates/${card.id}/back-image\\?v=`));
+      const served = await request(server()).get(card.backImage!).expect(200);
+      expect(served.headers['content-type']).toBe('image/webp');
+    });
+
+    it('turns the live preview off, and replaces the back picture', async () => {
+      const card = await addKit({}, false);
+      expect(card.backImage).toBeNull();
+      const off = (
+        await request(server())
+          .patch(`/admin/templates/${card.id}`)
+          .set(...as('admin'))
+          .send({ previewInk: 'none' })
+          .expect(200)
+      ).body as AdminCard;
+      expect(off.zones).toBeNull();
+
+      const put = await request(server())
+        .put(`/admin/templates/${card.id}/back-image`)
+        .set(...as('admin'))
+        .attach('image', await picture(300, 400, 'jpeg'), 'sau.jpg')
+        .expect(200);
+      expect(put.body.backImage).toContain('?v=');
+      await request(server()).get(put.body.backImage).expect(200);
+      await request(server())
+        .put(`/admin/templates/${card.id}/back-image`)
+        .set(...as('admin'))
+        .expect(400);
+    });
+
+    it('refuses kit fields on a printed template, and an unknown colour', async () => {
+      const printed = await add();
+      expect(printed.backImage).toBeNull();
+      const withColour = await form({ ...fields, colour: 'teal' }, await picture(10, 10));
+      expect([withColour.status, withColour.body.code]).toEqual([400, 'kit-fields-only']);
+      const withBack = await form({ ...fields }, await picture(10, 10)).attach(
+        'backImage',
+        await picture(10, 10),
+        'sau.png',
+      );
+      expect([withBack.status, withBack.body.code]).toEqual([400, 'kit-fields-only']);
+      const patch = await request(server())
+        .patch(`/admin/templates/${printed.id}`)
+        .set(...as('admin'))
+        .send({ sleeve: 'short' });
+      expect([patch.status, patch.body.code]).toEqual([400, 'kit-fields-only']);
+      const put = await request(server())
+        .put(`/admin/templates/${printed.id}/back-image`)
+        .set(...as('admin'))
+        .attach('image', await picture(10, 10), 'sau.png');
+      expect([put.status, put.body.code]).toEqual([400, 'kit-fields-only']);
+
+      await form({ ...kitFields, colour: 'rainbow' }, await picture(10, 10)).expect(400);
+    });
   });
 });

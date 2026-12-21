@@ -22,7 +22,8 @@ describe('taking a task on the web', () => {
   const take = (who: Person, taskId: string) =>
     request(server())
       .post(`/tasks/${taskId}/take`)
-      .set(...as(who));
+      .set(...as(who))
+      .send({ text: 'Mình sẽ hỗ trợ bạn.' });
   const myTasks = async (who: Person) =>
     (
       await request(server())
@@ -148,6 +149,37 @@ describe('taking a task on the web', () => {
 
     const late = await take(other, task.id).expect(409);
     expect(late.body.code).toBe('already-taken');
+  });
+
+  it('commits exactly one first reply and leaves the other designer free', async () => {
+    const task = await waitingTask();
+    const people = await Promise.all([
+      person(Role.DESIGNER, 'FREE'),
+      person(Role.DESIGNER, 'FREE'),
+    ]);
+    const reply = (who: Person, text: string) =>
+      request(server())
+        .post(`/tasks/${task.id}/take`)
+        .set(...as(who))
+        .send({ text });
+    await reply(people[0], '  ').expect(400);
+    await request(server())
+      .post(`/tasks/${task.id}/take`)
+      .set(...as(people[0]))
+      .expect(400);
+    const results = await Promise.all(people.map((who, i) => reply(who, ` Chào bạn ${i} `)));
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    const i = results.findIndex((r) => r.status === 200);
+    expect(await prisma.taskMessage.findMany({ where: { taskId: task.id } })).toMatchObject([
+      { senderId: people[i].id, kind: 'TEXT', text: `Chào bạn ${i}` },
+    ]);
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).designerId).toBe(
+      people[i].designerId,
+    );
+    expect(
+      (await prisma.designerProfile.findUniqueOrThrow({ where: { id: people[1 - i].designerId } }))
+        .state,
+    ).toBe('FREE');
   });
 
   it('refuses a designer who is busy or paused, and anyone who is not a designer', async () => {

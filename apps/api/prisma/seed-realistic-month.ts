@@ -35,6 +35,7 @@ import {
 import type { SpecSnapshot } from '../src/design/design-session.service.js';
 import { DESIGN_COLOUR } from '../src/design/design-session.service.js';
 import { sizeSummary, type Member } from '../src/design/roster.js';
+import { standardZones } from '@shirt-design/shared';
 import { TEMPLATES } from '../src/design/templates.data.js';
 import { hashPassword } from '../src/integrations/auth/password.js';
 import type { Product } from '../src/integrations/catalog/catalog.port.js';
@@ -435,7 +436,7 @@ const HIDDEN_TEMPLATE_IDS = new Set(['printed-34-broken-prayer', 'football-46-ta
 async function main() {
   await wipeAll();
 
-  console.log('3/5 Seeding users, catalog products, 149 templates, and discount codes...');
+  console.log('3/5 Seeding users, catalog products, templates, and discount codes...');
   const passwordHash = await hashPassword(PASSWORD);
 
   const userDefs: {
@@ -450,7 +451,7 @@ async function main() {
     // Core demo accounts (keep exact emails for easy login with Demo@123456)
     {
       key: 'admin1',
-      email: 'quanli@example.test',
+      email: 'quanly.anh@faxtech.vn',
       name: 'Phạm Hoàng Anh',
       role: Role.ADMIN,
       daysAgo: 30,
@@ -464,7 +465,7 @@ async function main() {
     },
     {
       key: 'prod1',
-      email: 'xuong@example.test',
+      email: 'xuong.cong@faxtech.vn',
       name: 'Võ Thành Công',
       role: Role.PRODUCTION,
       daysAgo: 30,
@@ -478,7 +479,7 @@ async function main() {
     },
     {
       key: 'des1',
-      email: 'designer@example.test',
+      email: 'designer.nhi@faxtech.vn',
       name: 'Trần Thảo Nhi',
       role: Role.DESIGNER,
       designerState: DesignerState.BUSY,
@@ -486,7 +487,7 @@ async function main() {
     },
     {
       key: 'des2',
-      email: 'designer2@example.test',
+      email: 'designer.bao@faxtech.vn',
       name: 'Lê Quốc Bảo',
       role: Role.DESIGNER,
       designerState: DesignerState.FREE,
@@ -511,7 +512,7 @@ async function main() {
     // Customers
     {
       key: 'cust1',
-      email: 'khach@example.test',
+      email: 'minhkhang.nguyen@gmail.com',
       name: 'Nguyễn Minh Khang',
       role: Role.CUSTOMER,
       daysAgo: 29,
@@ -629,9 +630,9 @@ async function main() {
     });
   }
 
-  // 149 Templates
+  // Templates
   for (const [index, t] of TEMPLATES.entries()) {
-    const active = !HIDDEN_TEMPLATE_IDS.has(t.id);
+    const active = t.active !== false && !HIDDEN_TEMPLATE_IDS.has(t.id);
     await prisma.designTemplate.create({
       data: {
         id: t.id,
@@ -642,8 +643,13 @@ async function main() {
         style: t.style,
         defaults: t.defaults as Prisma.InputJsonObject,
         promptHint: t.promptHint,
+        colour: t.colour,
+        cut: t.cut,
+        sleeve: t.sleeve,
+        kitGroup: t.kitGroup,
+        ...(t.ink && { zones: standardZones(t.ink) as unknown as Prisma.InputJsonObject }),
         active,
-        sortOrder: index * 10,
+        sortOrder: t.sortOrder ?? index * 10,
         createdAt: launchDate,
         updatedAt: active ? launchDate : vnTime(9, 15, 20),
       },
@@ -1251,10 +1257,10 @@ async function main() {
       productId: 'printed-shirt',
       colourId: 'black',
       materialId: 'cotton',
-      templateId: 'printed-11-cr7-siuuu',
-      answersExtra: { has_text: 'yes', text_content: 'SIUUU CLUB', back_print: 'plain' },
+      templateId: 'printed-12-cr7-bicycle',
+      answersExtra: { has_text: 'yes', text_content: 'LEGEND 7', back_print: 'plain' },
       members: makePrintedRoster({ S: 2, M: 8, L: 8, XL: 4, '2XL': 2 }),
-      aiEdits: ['Chỉnh chữ SIUUU CLUB màu vàng ánh kim nổi bật hơn trên áo đen'],
+      aiEdits: ['Chỉnh chữ LEGEND 7 màu vàng ánh kim nổi bật hơn trên áo đen'],
       viewTaskDesignerKey: 'des2',
       couponKey: 'VIPKHACHQUEN',
       provider: 'MOMO',
@@ -1266,7 +1272,7 @@ async function main() {
       confirmAdminKey: 'admin2',
       confirmNote: 'Anh Khang khách quen đặt 24 áo cotton đen, xưởng đang lên chuyền in.',
       handoffNote:
-        '24 áo cotton đen in hình CR7 SIUUU CLUB. Dùng mực nhũ vàng theo góc cận cảnh đã duyệt.',
+        '24 áo cotton đen in hình xe đạp chổng ngược LEGEND 7. Dùng mực nhũ vàng theo góc cận cảnh đã duyệt.',
       prodKey: 'prod1',
     },
     {
@@ -2722,7 +2728,7 @@ async function main() {
     return { locked, dep: null };
   }
 
-  // 1) khach@example.test: LOCKED & unpaid — ready to test deposit & coupons immediately!
+  // 1) minhkhang.nguyen@gmail.com: LOCKED & unpaid — ready to test deposit & coupons immediately!
   await createLockedWithoutOrder({
     customerKey: 'cust1',
     productId: 'printed-shirt',
@@ -2858,7 +2864,7 @@ async function main() {
   // ---------------------------------------------------------------------------
   // 4 ACTIVE DESIGNER SESSIONS (2 ASSIGNED matching 2 BUSY designers + 2 WAITING)
   // ---------------------------------------------------------------------------
-  // A) ASSIGNED to designer@example.test (Trần Thảo Nhi) for khach@example.test — healthy active chat!
+  // A) ASSIGNED to designer.nhi@faxtech.vn (Trần Thảo Nhi) for minhkhang.nguyen@gmail.com — healthy active chat!
   {
     const cust = U.cust1;
     const des = U.des1;
@@ -2877,9 +2883,9 @@ async function main() {
           template: template.id,
           ...(template.defaults as Record<string, unknown>),
           has_text: 'yes',
-          text_content: 'HỘI QUỶ ĐỎ SÀI GÒN',
+          text_content: 'HỘI QUỶ NHỎ SÀI GÒN',
           back_print: 'printed',
-          back_description: 'Dòng chữ GGMU 2026 nhỏ dưới gáy',
+          back_description: 'Dòng chữ SÀI GÒN 2026 nhỏ dưới gáy',
         } as Prisma.InputJsonObject,
         status: DesignSessionStatus.DESIGNER,
         createdAt: t0,
@@ -2943,7 +2949,7 @@ async function main() {
         sessionId: session.id,
         customerId: cust.id,
         requirement:
-          'Chữ tiếng Việt HỘI QUỶ ĐỎ SÀI GÒN trên bản AI bị sai dấu chữ QUỶ. Nhờ designer sửa đúng dấu và chỉnh chú quỷ đỏ đội thêm khăn quàng cổ nhé.',
+          'Chữ tiếng Việt HỘI QUỶ NHỎ SÀI GÒN trên bản AI bị sai dấu chữ QUỶ. Nhờ designer sửa đúng dấu và chỉnh chú quỷ nhỏ đội thêm khăn quàng cổ nhé.',
         referenceVersionId: refVer.id,
         status: TaskStatus.ASSIGNED,
         designerId: des.designerProfileId!,
@@ -2960,7 +2966,7 @@ async function main() {
           taskId: task.id,
           senderId: des.id,
           kind: TaskMessageKind.TEXT,
-          text: 'Chào anh Khang, em đã nhận yêu cầu sửa chữ HỘI QUỶ ĐỎ SÀI GÒN và vẽ thêm khăn quàng cổ cho chú quỷ đỏ ạ.',
+          text: 'Chào anh Khang, em đã nhận yêu cầu sửa chữ HỘI QUỶ NHỎ SÀI GÒN và vẽ thêm khăn quàng cổ cho chú quỷ nhỏ ạ.',
           createdAt: addMins(tAssigned, 5),
         },
         {
@@ -3099,7 +3105,7 @@ async function main() {
     totalMessages += 2;
   }
 
-  // C) WAITING task #1 — fresh (40 mins ago), ready for designer2@example.test to claim!
+  // C) WAITING task #1 — fresh (40 mins ago), ready for designer.bao@faxtech.vn to claim!
   {
     const cust = U.cust3;
     const template = TEMPLATE_MAP.get('football-05-white-red')!;
@@ -3729,7 +3735,7 @@ async function main() {
   }
 
   // ---------------------------------------------------------------------------
-  // 4 ANSWERING DRAFTS (including 1 for khach@example.test + 1 hidden/soft-deleted)
+  // 4 ANSWERING DRAFTS (including 1 for minhkhang.nguyen@gmail.com + 1 hidden/soft-deleted)
   // ---------------------------------------------------------------------------
   const draftDefs = [
     {
@@ -3921,8 +3927,8 @@ async function main() {
     },
     {
       userKey: 'cust1',
-      subject: 'Xin bổ sung thêm 2 áo size L cho đơn SIUUU CLUB đang in',
-      body: 'Chào shop, hội mình mới có thêm 2 bạn đăng ký tham gia nên muốn hỏi đơn 24 áo SIUUU CLUB đang sản xuất có kịp thêm 2 áo size L không ạ?',
+      subject: 'Xin bổ sung thêm 2 áo size L cho đơn LEGEND 7 đang in',
+      body: 'Chào shop, hội mình mới có thêm 2 bạn đăng ký tham gia nên muốn hỏi đơn 24 áo LEGEND 7 đang sản xuất có kịp thêm 2 áo size L không ạ?',
       status: TicketStatus.OPEN,
       response: null,
       adminKey: null,

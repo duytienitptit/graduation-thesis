@@ -35,13 +35,24 @@ const isPhone = (value: string) => {
 export function nextStep(order: Order) {
   switch (order.status) {
     case 'WAITING_CONTACT':
-      return 'Đơn đã được gửi tới quản lí. Cửa hàng sẽ gọi qua số bạn để lại để xác nhận thông tin trước khi bàn giao cho xưởng.';
+      switch (order.customerCheck) {
+        case 'WAITING':
+          return 'Cửa hàng đã nhận cọc. Bạn hãy xem lại đơn và bấm "Đơn đúng, xác nhận" để đơn được chuyển cho xưởng mà không cần gọi.';
+        case 'CONFIRMED':
+          return 'Bạn đã xác nhận đơn. Cửa hàng sẽ kiểm tra lần cuối rồi chuyển cho xưởng in.';
+        case 'OVERDUE':
+          return 'Cửa hàng sẽ gọi qua số bạn để lại để xác nhận đơn. Bạn vẫn có thể tự xác nhận trong trang đơn hàng.';
+        default:
+          return 'Đơn đã được gửi tới quản lí. Cửa hàng sẽ gọi qua số bạn để lại để xác nhận thông tin trước khi bàn giao cho xưởng.';
+      }
     case 'CALLBACK':
       return order.nextContactAt
         ? `Cửa hàng sẽ gọi lại cho bạn khoảng ${new Date(order.nextContactAt).toLocaleString('vi-VN')}.`
         : 'Cửa hàng sẽ gọi lại cho bạn sớm.';
     case 'NEGOTIATING':
-      return 'Cửa hàng đang trao đổi với bạn về đơn này.';
+      return order.customerCheck === 'CHANGES'
+        ? 'Bạn đã báo cần sửa. Cửa hàng sẽ gọi qua số bạn để lại để sửa đơn cùng bạn.'
+        : 'Cửa hàng đang trao đổi với bạn về đơn này.';
     case 'CONFIRMED':
       return 'Đơn đã được xác nhận. Cửa hàng sẽ chuyển đơn cho xưởng in.';
     case 'HANDED_OFF':
@@ -264,8 +275,13 @@ export function OrderPanel({
           transactionId={order.depositTransId}
         />
         <div className="mt-6 flex flex-wrap gap-2.5">
-          <Link href={`/orders/${order.id}`} className={buttonVariants({ size: 'lg' })}>
-            Xem đơn hàng
+          <Link
+            href={`/orders/${order.id}${order.customerCheck === 'WAITING' || order.customerCheck === 'OVERDUE' ? '#xac-nhan' : ''}`}
+            className={buttonVariants({ size: 'lg' })}
+          >
+            {order.customerCheck === 'WAITING' || order.customerCheck === 'OVERDUE'
+              ? 'Xem và xác nhận đơn'
+              : 'Xem đơn hàng'}
           </Link>
           <Link href="/" className={buttonVariants({ size: 'lg', variant: 'outline' })}>
             Thiết kế áo khác

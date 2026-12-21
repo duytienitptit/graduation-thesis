@@ -3,6 +3,7 @@
 import { Check, ImagePlus, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Modal } from '@/components/common';
+import { KitPair } from '@/components/kit/kit-preview';
 import { ColouredShirtPreview } from '@/components/shirt-preview';
 import { Button } from '@/components/ui/button';
 import { templateImageUrl, type DesignTemplate, type Product } from '@/lib/api';
@@ -156,12 +157,16 @@ export function TemplateGrid({
       )}
     >
       <span className="block aspect-square overflow-hidden bg-surface-stone">
-        <img
-          src={templateImageUrl(template) ?? undefined}
-          alt={template.name}
-          loading="lazy"
-          className="size-full object-cover"
-        />
+        {template.backImage ? (
+          <KitPair template={template} sample className="size-full" />
+        ) : (
+          <img
+            src={templateImageUrl(template) ?? undefined}
+            alt={template.name}
+            loading="lazy"
+            className="size-full object-cover"
+          />
+        )}
       </span>
       <span className="flex items-center gap-1 px-2 py-1.5 text-xs leading-snug font-medium">
         {template.id === selected && <Check className="size-3 shrink-0" aria-hidden="true" />}

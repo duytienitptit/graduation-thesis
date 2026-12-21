@@ -1,12 +1,12 @@
 'use client';
 
-import { FormEvent, useState } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import { ErrorNote } from '@/components/error-note';
+import { ForgotPassword } from '@/components/forgot-password';
 import { Button } from '@/components/ui/button';
 import { FieldLabel, Input } from '@/components/ui/input';
 import { PasswordInput } from '@/components/ui/password-input';
 import { ApiError, login, register, User } from '@/lib/api';
-import { SHOP_PHONE_LABEL, SHOP_PHONE_URL } from '@/lib/contact';
 
 function message(error: ApiError, signingUp: boolean) {
   if (error.code === 'wrong-login') return 'Email hoặc mật khẩu không đúng.';
@@ -23,16 +23,22 @@ function message(error: ApiError, signingUp: boolean) {
 
 /**
  * Login, or sign-up as a customer, used by the login page and the login dialog. `onModeChange`
- * lets the page or dialog title follow the mode.
+ * lets the page or dialog title follow the mode; `forgotFirst` opens on the forgotten password.
  */
 export function AuthForm({
   onDone,
   onModeChange,
+  forgotFirst = false,
 }: {
   onDone: (user: User) => void;
   onModeChange?: (signingUp: boolean) => void;
+  forgotFirst?: boolean;
 }) {
   const [signingUp, setSigningUp] = useState(false);
+  const [forgot, setForgot] = useState(forgotFirst);
+  const emailField = useRef<HTMLInputElement>(null);
+  // Kept between the two forms, so nobody types the email twice.
+  const [typedEmail, setTypedEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -53,6 +59,10 @@ export function AuthForm({
       setError(message(e as ApiError, signingUp));
       setBusy(false);
     }
+  }
+
+  if (forgot) {
+    return <ForgotPassword initialEmail={typedEmail} onBack={() => setForgot(false)} />;
   }
 
   return (
@@ -80,6 +90,8 @@ export function AuthForm({
         <FieldLabel className="font-medium">
           <span>Email</span>
           <Input
+            ref={emailField}
+            defaultValue={typedEmail}
             name="email"
             type="email"
             autoComplete="email"
@@ -109,16 +121,17 @@ export function AuthForm({
           {signingUp ? (
             <span className="text-xs text-muted-foreground">Tối thiểu 10 kí tự.</span>
           ) : (
-            <span className="text-xs text-muted-foreground">
-              Quên mật khẩu? Gọi{' '}
-              <a
-                href={SHOP_PHONE_URL}
-                className="font-medium text-foreground underline underline-offset-4 tabular-nums"
-              >
-                {SHOP_PHONE_LABEL}
-              </a>{' '}
-              để được đặt lại.
-            </span>
+            <button
+              type="button"
+              className="inline-flex min-h-11 items-center self-start text-sm font-medium text-foreground underline underline-offset-4 transition-colors hover:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              onClick={() => {
+                setTypedEmail(emailField.current?.value ?? '');
+                setError(null);
+                setForgot(true);
+              }}
+            >
+              Quên mật khẩu?
+            </button>
           )}
         </div>
 

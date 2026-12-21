@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { ConfigService } from '@nestjs/config';
 import { createImageProvider } from './ai.module.js';
-import { FakeImageProvider } from './fake-image.provider.js';
 import { ImageProviderError } from './image-provider.js';
-import { NANO_BANANA_2, NanoBananaProvider } from './nano-banana.provider.js';
+import { NANO_BANANA_2, NANO_BANANA_2_LITE, NanoBananaProvider } from './nano-banana.provider.js';
 
 const SECRET = 'test-secret-key';
-const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47];
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
@@ -22,17 +20,6 @@ const imageBody = {
     },
   ],
 };
-
-describe('FakeImageProvider', () => {
-  it('returns a free PNG that depends on the prompt', async () => {
-    const provider = new FakeImageProvider();
-    const one = await provider.generate({ prompt: 'one', images: [] });
-    const two = await provider.generate({ prompt: 'two', images: [] });
-    expect([...one.image.data.subarray(0, 4)]).toEqual(PNG_SIGNATURE);
-    expect(one.costUsd).toBe(0);
-    expect(one.image.data.equals(two.image.data)).toBe(false);
-  });
-});
 
 describe('NanoBananaProvider', () => {
   const provider = new NanoBananaProvider(SECRET);
@@ -68,6 +55,26 @@ describe('NanoBananaProvider', () => {
     });
   });
 
+  it.each([
+    ['the default model', new NanoBananaProvider(SECRET), NANO_BANANA_2, NANO_BANANA_2_LITE],
+    [
+      'the lite model',
+      new NanoBananaProvider(SECRET, NANO_BANANA_2_LITE),
+      NANO_BANANA_2_LITE,
+      NANO_BANANA_2,
+    ],
+    ['a chosen backup', new NanoBananaProvider(SECRET, 'main', 'spare'), 'main', 'spare'],
+  ])('with %s, tries main, backup, main', async (_name, tested, main, backup) => {
+    fetchMock.mockImplementation(async () => json(200, imageBody));
+    const models: string[] = [];
+    for (const attempt of [0, 1, 2]) {
+      const result = await tested.generate({ prompt: 'x', images: [], attempt });
+      expect(fetchMock.mock.calls.at(-1)![0]).toContain(`/${result.model}:generateContent`);
+      models.push(result.model);
+    }
+    expect(models).toEqual([main, backup, main]);
+  });
+
   it('returns the image, model and cost', async () => {
     fetchMock.mockResolvedValue(json(200, imageBody));
     const result = await generate();
@@ -78,6 +85,7 @@ describe('NanoBananaProvider', () => {
   });
 
   it.each([
+    [404, true],
     [429, true],
     [500, true],
     [503, true],
@@ -114,17 +122,27 @@ describe('NanoBananaProvider', () => {
     expect(capped.retryable).toBe(false);
   });
 
+  it('gives up on a try after 45 seconds, and lets the next one start', async () => {
+    const timeout = jest.spyOn(AbortSignal, 'timeout');
+    fetchMock.mockRejectedValue(Object.assign(new Error('timed out'), { name: 'TimeoutError' }));
+    const error = (await generate().catch((e) => e)) as ImageProviderError;
+    expect(timeout).toHaveBeenCalledWith(45_000);
+    expect(error.message).toContain('TIMEOUT');
+    expect(error.retryable).toBe(true);
+    timeout.mockRestore();
+  });
+
   it('retries a network failure', async () => {
     fetchMock.mockRejectedValue(new Error('socket hang up'));
     const error = (await generate().catch((e) => e)) as ImageProviderError;
     expect(error.retryable).toBe(true);
   });
 
-  it('reports a blocked request without retrying', async () => {
+  it('names the reason of a blocked request, and retries it', async () => {
     fetchMock.mockResolvedValue(json(200, { promptFeedback: { blockReason: 'SAFETY' } }));
     const error = (await generate().catch((e) => e)) as ImageProviderError;
     expect(error.message).toContain('SAFETY');
-    expect(error.retryable).toBe(false);
+    expect(error.retryable).toBe(true);
   });
 
   it('reports a reply with no image', async () => {
@@ -133,30 +151,43 @@ describe('NanoBananaProvider', () => {
     );
     const error = (await generate().catch((e) => e)) as ImageProviderError;
     expect(error.message).toContain('STOP');
+    expect(error.retryable).toBe(true);
   });
 });
 
 describe('createImageProvider', () => {
-  const config = (values: Record<string, string>) => new ConfigService(values) as ConfigService;
+  it('calls Google with the key and model from the settings', async () => {
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(json(200, imageBody));
+    const settings: Record<string, string> = {
+      GEMINI_API_KEY: SECRET,
+      IMAGE_MODEL: 'some-model',
+      IMAGE_BACKUP_MODEL: 'spare',
+    };
+    const config = { get: (name: string) => settings[name] } as unknown as ConfigService;
+    const result = await createImageProvider(config).generate({ prompt: 'x', images: [] });
+    expect(result.model).toBe('some-model');
+    expect(fetchMock.mock.calls[0][0]).toContain('some-model:generateContent');
 
-  it('uses the fake provider unless told otherwise', () => {
-    const before = process.env.IMAGE_PROVIDER;
-    delete process.env.IMAGE_PROVIDER;
-    try {
-      expect(createImageProvider(config({}))).toBeInstanceOf(FakeImageProvider);
-    } finally {
-      if (before !== undefined) process.env.IMAGE_PROVIDER = before;
-    }
+    fetchMock.mockResolvedValue(json(200, imageBody));
+    const second = await createImageProvider(config).generate({
+      prompt: 'x',
+      images: [],
+      attempt: 1,
+    });
+    expect(second.model).toBe('spare');
+    fetchMock.mockRestore();
   });
 
-  it('uses Nano Banana when configured', () => {
-    const provider = createImageProvider(
-      config({ IMAGE_PROVIDER: 'nano-banana', GEMINI_API_KEY: SECRET }),
-    );
-    expect(provider).toBeInstanceOf(NanoBananaProvider);
-  });
-
-  it('refuses to start with an unknown provider', () => {
-    expect(() => createImageProvider(config({ IMAGE_PROVIDER: 'other' }))).toThrow('other');
+  it('starts without a key, and then fails each image without calling Google', async () => {
+    const fetchMock = jest.spyOn(globalThis, 'fetch');
+    const config = { get: () => undefined } as unknown as ConfigService;
+    const provider = createImageProvider(config);
+    const error = (await provider
+      .generate({ prompt: 'x', images: [] })
+      .catch((e) => e)) as ImageProviderError;
+    expect(error.message).toBe('GEMINI_API_KEY is not set');
+    expect(error.retryable).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockRestore();
   });
 });

@@ -86,10 +86,15 @@ test('a task goes from the customer through a designer to a locked product', asy
     const waiting = designer.getByTestId('waiting-tasks').getByRole('listitem').filter({
       hasText: 'Làm con mèo dễ thương hơn',
     });
-    await waiting.getByRole('button', { name: 'Nhận task' }).click();
+    await waiting.getByRole('button').click();
+    await expect(designer.getByAltText('Ảnh phiên bản đính kèm')).toBeVisible();
+    await designer.getByLabel('Trả lời khách').fill('Chào bạn, mình xem mẫu rồi.');
+    await designer.getByRole('button', { name: 'Gửi trả lời' }).click();
+    await expect(customer.getByText('Chào bạn, mình xem mẫu rồi.')).toBeVisible();
     await expect(designer).toHaveURL(new RegExp(`/designer/tasks/${task.id}$`));
 
     await expect(customer.getByText('Đã có designer nhận')).toBeVisible();
+    await expect(customer.getByAltText('Ảnh phiên bản đính kèm')).toBeVisible();
     await expect(designer.getByTestId('task-requirement')).toHaveText('Làm con mèo dễ thương hơn');
     await expect(designer.getByText('Một con mèo đội mũ')).toBeVisible();
     await expect(designer.getByAltText('Ảnh AI khách gửi')).toBeVisible();
@@ -260,7 +265,67 @@ async function workspaceOf(request: APIRequestContext, token: string, sessionId:
   return res.json();
 }
 
-/** The customer chose the AI image, and the fake provider made the back and close-up. */
+test('a customer asks a designer from the questions, before any AI image', async ({
+  browser,
+  request,
+}) => {
+  const customer = await open(browser, CUSTOMER);
+  await customer.goto('/studio?mau=printed-01-capybara-chill');
+  await customer.getByRole('button', { name: 'Giữa ngực', exact: true }).click();
+  await customer.getByRole('button', { name: 'Trắng', exact: true }).click();
+  await customer.setViewportSize({ width: 375, height: 812 });
+  const overflow = await customer.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(0);
+  await customer.screenshot({ path: 'test-results/ask-designer-phone.png' });
+  await customer.setViewportSize({ width: 1280, height: 900 });
+  await customer.screenshot({ path: 'test-results/ask-designer.png' });
+  await customer.getByRole('button', { name: 'Nhờ designer', exact: true }).click();
+
+  // The studio opens on the request form, and nothing went to the AI.
+  await expect(customer).toHaveURL(/\/design\/[0-9a-f-]+\?buoc=1$/);
+  await customer.getByLabel('Bạn cần designer giúp gì?').fill('Vẽ capybara từ đầu');
+  await customer.screenshot({ path: 'test-results/ask-designer-form.png' });
+  await customer.getByRole('button', { name: 'Gửi cho designer' }).click();
+  await expect(customer.getByText('Đang tìm designer…')).toBeVisible();
+  // The customer writes before anyone has taken the task.
+  await say(customer, 'Mình cần trước thứ Sáu');
+  await expect(customer.getByTestId('message-status')).toHaveText('Đã gửi');
+  await customer.screenshot({ path: 'test-results/waiting-chat.png', fullPage: true });
+  await customer.setViewportSize({ width: 375, height: 812 });
+  await customer.screenshot({ path: 'test-results/waiting-chat-phone.png', fullPage: true });
+  await customer.setViewportSize({ width: 1280, height: 900 });
+  const sessionId = new URL(customer.url()).pathname.split('/').pop()!;
+  const token = await tokenFor(request, CUSTOMER.email);
+  const { task, latestJob } = await workspaceOf(request, token, sessionId);
+  expect(latestJob).toBeNull();
+
+  // The designer sees the template's picture, and the two can chat.
+  const designer = await open(browser, DESIGNER);
+  await designer
+    .getByTestId('waiting-tasks')
+    .getByRole('listitem')
+    .filter({ hasText: 'Vẽ capybara từ đầu' })
+    .getByRole('button')
+    .click();
+  await designer.getByLabel('Trả lời khách').fill('Mình có thể thiết kế mẫu này.');
+  await designer.getByLabel('Trả lời khách').press('Enter');
+  await expect(designer.getByAltText('Mẫu khách chọn')).toBeVisible();
+  await expect(designer.getByText('Mình cần trước thứ Sáu')).toBeVisible();
+  await expect(customer.getByTestId('message-status')).toHaveText('Đã xem');
+  await say(customer, 'Chào bạn, mình muốn áo trắng');
+  await expect(designer.getByText('Chào bạn, mình muốn áo trắng')).toBeVisible();
+
+  // Leave the designer Free for other tests.
+  const closed = await request.post(`${API}/tasks/${task.id}/close`, {
+    headers: auth(await tokenFor(request, DESIGNER.email)),
+    data: { reason: 'Kết thúc bài kiểm tra' },
+  });
+  expect(closed.ok()).toBe(true);
+});
+
+/** The customer chose the AI image, and the AI made the back and close-up. */
 async function sessionAtViews(request: APIRequestContext, token: string) {
   const sessionId = await sessionWithImage(request, token);
   await expect
@@ -295,6 +360,7 @@ async function claimLatest(
   taskId: string,
 ) {
   const claimed = await request.post(`${API}/tasks/${taskId}/take`, {
+    data: { text: 'Mình sẽ hỗ trợ bạn.' },
     headers: auth(tokens.designer),
   });
   expect(claimed.ok()).toBe(true);

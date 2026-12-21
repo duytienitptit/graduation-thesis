@@ -1,5 +1,11 @@
 import { BadRequestException } from '@nestjs/common';
-import { AnswerError, Answers, missingRequired, replaceBackAnswers } from './answers.js';
+import {
+  AnswerError,
+  Answers,
+  missingRequired,
+  replaceBackAnswers,
+  typedAnswers,
+} from './answers.js';
 import type { SpecSnapshot } from './design-session.service.js';
 import { QUESTION_SETS } from './question-sets.js';
 
@@ -29,4 +35,14 @@ export function withBackAnswers(session: SessionAnswers, raw: Record<string, unk
 export function assertBackAnswered(session: SessionAnswers) {
   const errors = missingRequired(setOf(session), session.answers as Answers, 'back');
   if (errors.length) throw invalidAnswers(errors);
+}
+
+/** What the customer typed about the back, for the prompt checker. */
+export function typedBackAnswers(session: SessionAnswers, answers: Answers) {
+  const set = setOf(session);
+  const back = set.sections
+    .flatMap((section) => section.questions)
+    .filter((question) => question.atBack)
+    .map((question) => question.id);
+  return typedAnswers(set, answers).filter((entry) => back.includes(entry.id));
 }

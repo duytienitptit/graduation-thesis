@@ -15,7 +15,7 @@ import { Page } from '../common/paging.js';
 import { Role } from '../generated/prisma/enums.js';
 import { CurrentUser, Roles } from '../integrations/auth/auth.decorators.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
-import { CreateOrderDto, OrderActionDto, WorkshopOrdersQuery } from './order.dto.js';
+import { CreateOrderDto, OrderActionDto, OrderReplyDto, WorkshopOrdersQuery } from './order.dto.js';
 import { OrdersService } from './orders.service.js';
 
 @Controller('orders')
@@ -87,5 +87,17 @@ export class OrdersController {
     @Body() body: OrderActionDto,
   ) {
     return this.orders.act(user, id, body);
+  }
+
+  /** The customer's own check: "Đơn đúng, xác nhận" or "Cần sửa". */
+  @Roles(Role.CUSTOMER)
+  @Post(':id/reply')
+  @HttpCode(200)
+  reply(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: OrderReplyDto,
+  ) {
+    return this.orders.reply(user, id, body);
   }
 }

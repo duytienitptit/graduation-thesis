@@ -1,11 +1,13 @@
 'use client';
 
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, MessagesSquare } from 'lucide-react';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { AiTextNote } from '@/components/ai-text-note';
+import { ConfirmDialog } from '@/components/common';
+import { MessageComposer } from '@/components/message-composer';
 import { ErrorNote } from '@/components/error-note';
-import { ProductViews } from '@/components/product-views';
+import { KitFilling, ProductViews } from '@/components/product-views';
 import { BackFields } from '@/components/studio/back-fields';
 import { TaskChatPanel } from '@/components/task-chat';
 import { TaskWaiting } from '@/components/task-waiting';
@@ -14,7 +16,7 @@ import { Textarea } from '@/components/ui/input';
 import {
   type Answers,
   ApiError,
-  apiUrl,
+  socketUrl,
   chooseMainImage,
   createImage,
   createTask,
@@ -25,8 +27,10 @@ import {
   Workspace,
 } from '@/lib/api';
 import { backFromAnswers, buildBackAnswers, missingBack } from '@/lib/back-answers';
+import { KIT_MAKES } from '@/lib/template-labels';
 import { cn } from '@/lib/utils';
 import { closeUpLabel } from '@/lib/views';
+import { KIT_TURNS } from '@shirt-design/shared';
 
 const MAX_REQUEST_LENGTH = 1000;
 
@@ -75,6 +79,8 @@ interface StudioProps {
   answers: Answers;
   hasLogo: boolean;
   logoPosition?: string;
+  /** The customer chose a designer at the questions: the request form is open at once. */
+  startWithDesigner?: boolean;
   /** Told about every workspace the studio loads, so the page knows which steps are open. */
   onWorkspace?: (workspace: Workspace) => void;
   /** The back content was saved, so the page's copy of the answers is old. */
@@ -89,6 +95,7 @@ export function DesignStudio({
   answers,
   hasLogo,
   logoPosition,
+  startWithDesigner = false,
   onWorkspace,
   onAnswers,
   onContinue,
@@ -98,13 +105,15 @@ export function DesignStudio({
   const [editText, setEditText] = useState('');
   const [sending, setSending] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [askingDesigner, setAskingDesigner] = useState(false);
+  const [askingDesigner, setAskingDesigner] = useState(startWithDesigner);
   const [requirement, setRequirement] = useState('');
   const [back, setBack] = useState(() => backFromAnswers(answers));
+  const backPanel = useRef<HTMLDetailsElement>(null);
   const [triedTask, setTriedTask] = useState(false);
   const backMissing = missingBack(!printed, back);
   const [error, setError] = useState<string | null>(null);
 
+  const newestVersion = useRef<string | undefined>(undefined);
   const onWorkspaceRef = useRef(onWorkspace);
   useEffect(() => {
     onWorkspaceRef.current = onWorkspace;
@@ -115,12 +124,13 @@ export function DesignStudio({
       const next = await getWorkspace(sessionId);
       setWorkspace(next);
       onWorkspaceRef.current?.(next);
-      // A finished job moves the view to the newest image.
-      setSelectedId((current) => {
-        const known = next.versions.some((version) => version.id === current);
-        const justFinished = next.latestJob?.status === 'DONE';
-        return known && !justFinished ? current : (next.versions.at(-1)?.id ?? null);
-      });
+      // A reconnect must not replace the version the customer is about to send.
+      const newest = next.versions.at(-1)?.id;
+      const added = newest !== newestVersion.current;
+      newestVersion.current = newest;
+      setSelectedId((current) =>
+        !added && next.versions.some((v) => v.id === current) ? current : (newest ?? null),
+      );
     } catch (e) {
       setError((e as ApiError).message);
     }
@@ -128,7 +138,7 @@ export function DesignStudio({
 
   useEffect(() => {
     void reload();
-    const socket = io(apiUrl, { withCredentials: true });
+    const socket = io(socketUrl, { withCredentials: true });
     socket.on('connect', () => void reload());
     const onSessionEvent = (event: { sessionId: string }) => {
       if (event.sessionId === sessionId) void reload();
@@ -149,8 +159,10 @@ export function DesignStudio({
       return true;
     } catch (e) {
       const failure = e as ApiError;
-      if (failure.code === 'daily-limit') await reload();
-      else if (failure.status === 409) setError('Ảnh trước đang được tạo. Hãy chờ một chút.');
+      if (failure.code === 'daily-limit') {
+        await reload();
+        setError(failure.message);
+      } else if (failure.status === 409) setError('Ảnh trước đang được tạo. Hãy chờ một chút.');
       else setError(failure.message);
       return false;
     } finally {
@@ -160,10 +172,16 @@ export function DesignStudio({
 
   async function submitTask(event: FormEvent) {
     event.preventDefault();
-    if (!selectedId || !requirement.trim()) return;
+    if (sending || !requirement.trim()) return;
     setTriedTask(true);
-    if (backMissing.length) return;
-    const content = buildBackAnswers(!printed, back);
+    if (backMissing.length) {
+      if (backPanel.current) {
+        backPanel.current.open = true;
+        backPanel.current.querySelector<HTMLInputElement>('input:placeholder-shown')?.focus();
+      }
+      return;
+    }
+    const content = buildBackAnswers(!printed, back, !!workspace?.kitGroup);
     if (await run(() => createTask(sessionId, selectedId, requirement, content))) {
       setAskingDesigner(false);
       setRequirement('');
@@ -232,13 +250,36 @@ export function DesignStudio({
   const failed = latestJob?.status === 'FAILED';
   const outOfCredits = usage.remaining === 0;
   const canWork = workspace.status === 'ANSWERED';
-  // The answers put words on the front, and the AI drew them.
+  // A kit's first press makes all its pictures, so it needs a turn for each.
+  const { kitGroup } = workspace;
+  const needed = kitGroup ? KIT_TURNS[kitGroup] : 1;
+  const tooFew = usage.remaining < needed;
+  const backKnown = !!kitGroup && !!answers.back_print;
+  if (kitGroup === 'custom' && generating && !versions.length) {
+    return <KitFilling hasLogo={hasLogo} />;
+  }
+  const chatMode = (canWork && askingDesigner) || workspace.status === 'DESIGNER';
+  const backSummary = printed
+    ? back.print === 'plain'
+      ? 'Để trơn'
+      : back.text
+    : [
+        back.choice !== 'number' && back.choice !== 'none' && back.name,
+        back.choice !== 'name' && back.choice !== 'none' && back.number && 'Số ' + back.number,
+      ]
+        .filter(Boolean)
+        .join(' · ') || 'Để trống';
   const drawsText = workspace.printedTexts.front.length > 0;
 
   return (
     <section aria-label="Ảnh thiết kế" className="mt-8">
       <div className="grid gap-6 md:grid-cols-12 md:items-start lg:gap-8">
-        <div className="md:col-span-7">
+        <div
+          className={cn(
+            'md:col-span-7',
+            chatMode && (!selected || !canWork ? 'hidden' : 'max-md:order-last md:col-span-5'),
+          )}
+        >
           <div className="relative flex aspect-square items-center justify-center overflow-hidden rounded-sm bg-surface-stone">
             {selected ? (
               // eslint-disable-next-line @next/next/no-img-element -- expiring storage link
@@ -262,7 +303,7 @@ export function DesignStudio({
             )}
           </div>
 
-          {selected && drawsText && canWork && (
+          {selected && drawsText && canWork && !askingDesigner && (
             <AiTextNote className="mt-3">
               <Button
                 type="button"
@@ -291,6 +332,7 @@ export function DesignStudio({
                         type="button"
                         aria-current={active}
                         aria-label={`Xem phiên bản ${index + 1}`}
+                        disabled={sending}
                         onClick={() => setSelectedId(version.id)}
                         className={cn(
                           'block size-24 overflow-hidden rounded-sm border bg-surface-stone p-1 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
@@ -313,7 +355,16 @@ export function DesignStudio({
           )}
         </div>
 
-        <div className="rounded-md border border-border bg-card p-5 sm:p-6 md:col-span-5">
+        <div
+          className={cn(
+            'min-w-0 rounded-xl border border-border bg-card p-4 sm:p-6',
+            chatMode
+              ? selected && canWork
+                ? 'md:col-span-7'
+                : 'mx-auto w-full max-w-2xl md:col-span-12'
+              : 'md:col-span-5',
+          )}
+        >
           {workspace.status === 'DESIGNER' && workspace.task && (
             <TaskWaiting task={workspace.task} onChange={reload} />
           )}
@@ -332,19 +383,41 @@ export function DesignStudio({
           )}
           {error && <ErrorNote className="mb-4">{error}</ErrorNote>}
 
-          {canWork && !versions.length && !generating && (
+          {canWork && !versions.length && !generating && !askingDesigner && (
             <div className="space-y-3">
               <p className="text-sm leading-relaxed text-muted-foreground">
-                Hệ thống sẽ dựng mặt trước của áo từ câu trả lời của bạn.
+                {kitGroup
+                  ? KIT_MAKES[kitGroup]
+                  : 'Hệ thống sẽ dựng mặt trước của áo từ câu trả lời của bạn.'}
               </p>
               <Button
                 size="lg"
                 className="w-full sm:w-auto"
-                disabled={sending || outOfCredits}
+                disabled={sending || tooFew}
                 onClick={() => void run(() => createImage(sessionId))}
               >
-                {failed ? 'Tạo lại ảnh' : 'Tạo ảnh đầu tiên'}
+                {failed ? 'Tạo lại ảnh' : kitGroup ? 'Thiết kế với AI' : 'Tạo ảnh đầu tiên'}
               </Button>
+              {tooFew && !outOfCredits && (
+                <p role="status" className="text-sm font-medium" data-testid="too-few-turns">
+                  Mẫu này cần {needed} lượt AI, hôm nay bạn còn {usage.remaining}. Lượt mới có lúc{' '}
+                  {resetTime(usage.resetsAt)}.
+                </p>
+              )}
+              <div className="border-t border-border pt-4">
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  Không muốn dùng AI? Designer có thể làm mẫu cho bạn từ các câu trả lời.
+                </p>
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className="mt-2.5 w-full sm:w-auto"
+                  disabled={sending}
+                  onClick={() => setAskingDesigner(true)}
+                >
+                  Cần designer hỗ trợ
+                </Button>
+              </div>
             </div>
           )}
 
@@ -394,95 +467,119 @@ export function DesignStudio({
 
           {canWork && askingDesigner && (
             <form onSubmit={submitTask}>
-              <label
-                htmlFor="task-requirement"
-                className="block text-base font-medium text-foreground"
-              >
-                Bạn cần designer giúp gì?
-              </label>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                Miễn phí. Designer sẽ nhận ảnh đang xem và câu trả lời của bạn. Trong lúc chờ, bạn
-                không sửa bằng AI được.
-              </p>
-              <Textarea
-                id="task-requirement"
-                rows={4}
-                maxLength={2000}
-                value={requirement}
-                onChange={(event) => setRequirement(event.target.value)}
-                className="mt-3"
-              />
-              <div className="mt-4 space-y-3 border-t border-border pt-4" data-testid="task-back">
-                <div>
-                  <p className="text-base font-medium text-foreground">Mặt sau in gì?</p>
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                    Designer làm luôn mặt sau cho bạn.
-                  </p>
+              <div className="flex items-center gap-3 border-b border-border pb-4">
+                <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#e5f1ec] text-[#24584b]">
+                  <MessagesSquare aria-hidden="true" className="size-5" />
+                </span>
+                <div className="flex-1">
+                  <h2 className="font-semibold">Chat với designer</h2>
+                  <p className="text-xs text-muted-foreground">Hỗ trợ miễn phí</p>
                 </div>
-                <BackFields team={!printed} values={back} onChange={setBack} />
-                {triedTask && backMissing.length > 0 && (
-                  <p role="alert" className="text-xs font-medium text-destructive">
-                    Còn thiếu: {backMissing.join(', ')}.
-                  </p>
-                )}
-              </div>
-              <div className="mt-3.5 flex flex-wrap gap-2">
-                <Button type="submit" size="lg" disabled={sending || !requirement.trim()}>
-                  Gửi cho designer
-                </Button>
                 <Button
                   type="button"
-                  size="lg"
-                  variant="outline"
+                  size="sm"
+                  variant="ghost"
+                  disabled={sending}
                   onClick={() => setAskingDesigner(false)}
                 >
                   Quay lại
                 </Button>
               </div>
+              <div className="flex min-h-44 flex-col gap-3 py-5">
+                <p className="max-w-[90%] self-start rounded-2xl rounded-bl-sm bg-surface-subtle px-4 py-3 text-sm leading-relaxed">
+                  Bạn muốn thiết kế áo như thế nào? Hãy nhắn ý tưởng hoặc những chi tiết bạn muốn
+                  sửa.
+                </p>
+                <p className="px-1 text-xs leading-relaxed text-muted-foreground">
+                  Tin đầu tiên sẽ gửi kèm {selected ? 'ảnh đang xem' : 'mẫu đã chọn (nếu có)'} và
+                  câu trả lời của bạn. Chỉnh sửa bằng AI sẽ tạm dừng trong lúc chờ.
+                </p>
+              </div>
+              {selected && (
+                <a
+                  href={selected.imageUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mb-4 flex w-fit items-center gap-3 text-sm font-medium text-[#24584b]"
+                >
+                  <img
+                    src={selected.imageUrl}
+                    className="size-20 rounded-lg bg-surface-stone object-contain"
+                    alt="Ảnh phiên bản đính kèm"
+                  />
+                  Đính kèm phiên bản {versions.indexOf(selected) + 1}
+                </a>
+              )}
+              <details
+                ref={backPanel}
+                className="mb-4 rounded-lg border border-border px-3 py-2.5"
+                data-testid="task-back"
+              >
+                <summary className="cursor-pointer text-sm font-medium">
+                  Mặt sau áo{' '}
+                  <span className="ml-1 break-words font-normal text-muted-foreground">
+                    {backMissing.length ? 'Chọn nội dung in' : backSummary}
+                  </span>
+                </summary>
+                <div className="mt-3 space-y-3">
+                  <BackFields
+                    ownStyle={!!workspace.kitGroup}
+                    team={!printed}
+                    values={back}
+                    onChange={setBack}
+                  />
+                </div>
+              </details>
+              {triedTask && backMissing.length > 0 && (
+                <p role="alert" className="mb-3 text-xs font-medium text-destructive">
+                  Còn thiếu: {backMissing.join(', ')}.
+                </p>
+              )}
+              <MessageComposer
+                label="Bạn cần designer giúp gì?"
+                placeholder="Nhắn cho designer…"
+                value={requirement}
+                onChange={setRequirement}
+                disabled={sending}
+                sendLabel="Gửi cho designer"
+              />
             </form>
           )}
 
           {canWork && versions.length > 0 && !generating && !askingDesigner && (
             <div className="mt-6 border-t border-border pt-5">
-              {confirming ? (
-                <div className="rounded-md bg-surface-subtle p-4">
-                  <p className="text-sm leading-relaxed text-foreground">
-                    Sau khi chọn, mẫu này không sửa bằng AI được nữa. Hệ thống sẽ tạo{' '}
-                    {closeUpLabel(hasLogo).toLowerCase()}, dùng 1 lượt. Sau đó bạn chọn nội dung{' '}
-                    {printed ? 'in' : 'tên, số'} để tạo mặt sau.
-                  </p>
-                  <div className="mt-3.5 flex flex-wrap gap-2">
-                    <Button
-                      size="lg"
-                      disabled={sending || !selected}
-                      onClick={() =>
-                        void run(() => chooseMainImage(sessionId, selected!.id)).then(() =>
-                          setConfirming(false),
-                        )
-                      }
-                    >
-                      Chọn mẫu này
-                    </Button>
-                    <Button size="lg" variant="outline" onClick={() => setConfirming(false)}>
-                      Xem lại
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                // The step's main action, so the one filled button in the panel.
-                <Button
-                  size="lg"
-                  className="w-full"
-                  onClick={() => setConfirming(true)}
-                  data-testid="choose-design"
+              <Button
+                size="lg"
+                className="w-full"
+                onClick={() => setConfirming(true)}
+                disabled={sending || !selected}
+                data-testid="choose-design"
+              >
+                Tôi chọn mẫu này
+              </Button>
+              {confirming && selected && (
+                <ConfirmDialog
+                  title="Chọn mẫu này?"
+                  confirmLabel="Chọn mẫu này"
+                  busy={sending}
+                  onCancel={() => setConfirming(false)}
+                  onConfirm={() =>
+                    void run(() => chooseMainImage(sessionId, selected.id)).then(() =>
+                      setConfirming(false),
+                    )
+                  }
                 >
-                  Tôi chọn mẫu này
-                </Button>
+                  Sau khi chọn, bạn sẽ không thể sửa mẫu này bằng AI. Hệ thống sẽ dùng{' '}
+                  {backKnown ? 2 : 1} lượt để tạo {backKnown && 'mặt sau và '}
+                  {closeUpLabel(hasLogo).toLowerCase()}.
+                  {!backKnown &&
+                    ` Sau đó bạn chọn nội dung ${printed ? 'in' : 'tên, số'} để tạo mặt sau.`}
+                </ConfirmDialog>
               )}
             </div>
           )}
 
-          {canWork && (
+          {canWork && !askingDesigner && (
             <p className="mt-5 text-xs text-muted-foreground tabular-nums" data-testid="usage">
               {outOfCredits
                 ? `Bạn đã dùng hết ${usage.limit} lượt hôm nay. Lượt mới có lúc ${resetTime(usage.resetsAt)}. Bạn vẫn có thể nhờ designer.`

@@ -1,5 +1,5 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
-import { API, auth, open, tokenFor } from './helpers';
+import { API, auth, firstImage, open, tokenFor } from './helpers';
 import { createCustomer, CUSTOMER } from './test-data';
 
 const workspace = async (request: APIRequestContext, token: string, id: string) =>
@@ -39,8 +39,7 @@ async function footballWithImage(request: APIRequestContext, token: string) {
   expect(
     (await request.post(`${API}/design/sessions/${id}/answers/submit`, { headers })).ok(),
   ).toBe(true);
-  expect((await request.post(`${API}/design/sessions/${id}/images`, { headers })).ok()).toBe(true);
-  await expect.poll(async () => (await workspace(request, token, id)).versions.length).toBe(1);
+  await firstImage(request, token, id);
   return id;
 }
 
@@ -94,9 +93,10 @@ test('a team kit asks for the name and number once the front is chosen', async (
 
   // A designer asked from the front makes the back too, so that form asks the same.
   await customer.getByRole('button', { name: 'Cần designer hỗ trợ' }).click();
-  await expect(customer.getByTestId('task-back').getByLabel('Tên mẫu')).toBeVisible();
+  await expect(customer.getByTestId('task-back').getByLabel('Tên mẫu')).toBeHidden();
   await customer.getByLabel('Bạn cần designer giúp gì?').fill('Làm logo to hơn');
   await customer.getByRole('button', { name: 'Gửi cho designer' }).click();
+  await expect(customer.getByTestId('task-back').getByLabel('Tên mẫu')).toBeVisible();
   await expect(customer.getByText('Còn thiếu: tên mẫu, số áo mẫu (0 đến 999).')).toBeVisible();
   await customer.screenshot({ path: 'test-results/back-designer-form.png', fullPage: true });
   await customer.getByRole('button', { name: 'Quay lại', exact: true }).click();
@@ -145,7 +145,6 @@ test('a team kit asks for the name and number once the front is chosen', async (
   // The team list knows without a reload that the shirts print a number and no name.
   await customer.getByRole('button', { name: 'Tiếp tục: Số lượng và size' }).click();
   await customer.getByLabel('Bạn đặt bao nhiêu áo?').fill('2');
-  await customer.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
   await expect(customer.getByLabel('Size dòng 1')).toBeVisible();
   await expect(customer.getByRole('columnheader', { name: 'Số áo', exact: true })).toBeVisible();
   await expect(customer.getByRole('columnheader', { name: 'Tên dài', exact: true })).toHaveCount(0);
@@ -162,27 +161,35 @@ test('a team kit asks how many shirts first, and one shirt only picks its size',
   await customer.goto(`/design/${id}`);
   await expect(customer).toHaveURL(/\?buoc=2$/);
 
-  // Nothing but the count at first.
+  // The guide is visible before entering a count.
   await expect(customer.getByLabel('Bạn đặt bao nhiêu áo?')).toBeVisible();
-  await expect(customer.getByRole('table')).toHaveCount(0);
+  await expect(customer.getByRole('table', { name: 'Bảng size áo tham khảo' })).toBeVisible();
+  const roster = customer.getByRole('table', { name: 'Danh sách áo' });
+  await expect(roster).toHaveCount(0);
 
   // One shirt: its size, with the design's name and number.
   await customer.getByLabel('Bạn đặt bao nhiêu áo?').fill('1');
-  await customer.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
   const single = customer.getByTestId('single-shirt');
-  await expect(single).toContainText('In theo thiết kế: tên Tuấn, số 10.');
+  await expect(single.getByLabel('Tên in sau lưng')).toHaveValue('Tuấn');
+  await expect(single.getByLabel('Số áo')).toHaveValue('10');
+  await single.getByLabel('Tên in sau lưng').fill('Duy Tiến');
+  await single.getByLabel('Số áo').fill('7');
+  await customer.getByRole('button', { name: 'Tiếp tục: Duyệt và chốt' }).click();
+  await expect(single.getByLabel('Size áo')).toBeFocused();
   await single.getByLabel('Size áo').selectOption('L');
   await customer.screenshot({ path: 'test-results/team-list-single.png', fullPage: true });
 
   // Two or more: the table of names, numbers and sizes.
-  await customer.getByLabel('Bạn đặt bao nhiêu áo?').fill('3');
-  await customer.getByRole('button', { name: 'Đổi số áo' }).click();
-  await expect(customer.getByRole('table').getByRole('row')).toHaveCount(4);
+  await customer.getByLabel('Bạn đặt bao nhiêu áo?').fill('10');
+  await expect(roster.getByRole('row')).toHaveCount(11);
+  await expect(customer.getByLabel('Tên dòng 1', { exact: true })).toHaveValue('Duy Tiến');
+  await expect(customer.getByLabel('Số áo dòng 1', { exact: true })).toHaveValue('7');
+  await expect(customer.getByLabel('Size dòng 1', { exact: true })).toHaveValue('L');
+  await expect(customer.getByLabel('Tên dòng 2')).toHaveValue('');
   await expect(single).toHaveCount(0);
 
   // Back to one shirt, and on to the review with it.
   await customer.getByLabel('Bạn đặt bao nhiêu áo?').fill('1');
-  await customer.getByRole('button', { name: 'Đổi số áo' }).click();
   await expect(single.getByLabel('Size áo')).toHaveValue('L');
   await customer.getByRole('button', { name: 'Tiếp tục: Duyệt và chốt' }).click();
   await expect(customer).toHaveURL(/\?buoc=3$/);
@@ -191,7 +198,7 @@ test('a team kit asks how many shirts first, and one shirt only picks its size',
     await request.get(`${API}/design/sessions/${id}`, { headers: auth(token) })
   ).json();
   expect(saved.specSnapshot.kitOrder.members).toEqual([
-    { name: 'Tuấn', number: '10', size: 'L', lines: '' },
+    { name: 'Duy Tiến', number: '7', size: 'L', lines: '' },
   ]);
 });
 
@@ -207,7 +214,10 @@ test('a team list with empty names and numbers asks once before going on', async
 
   // Three shirts with only their sizes: no red "Thiếu tên" any more.
   await customer.getByLabel('Bạn đặt bao nhiêu áo?').fill('3');
-  await customer.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
+  await expect(customer.getByLabel('Tên dòng 1')).toHaveValue('Tuấn');
+  await expect(customer.getByLabel('Số áo dòng 1')).toHaveValue('10');
+  await customer.getByLabel('Tên dòng 1').clear();
+  await customer.getByLabel('Số áo dòng 1').clear();
   for (const [row, size] of [
     [1, 'S'],
     [2, 'M'],

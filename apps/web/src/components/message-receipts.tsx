@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { io } from 'socket.io-client';
-import { apiUrl, markMessagesReceived, type TaskMessage } from '@/lib/api';
+import { socketUrl, markMessagesReceived, type TaskMessage } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 
 /**
@@ -18,7 +18,7 @@ export function MessageReceipts() {
     if (!userId || !chats) return;
     // A receipt that fails is sent again with the next message or connection.
     const received = () => void markMessagesReceived().catch(() => undefined);
-    const socket = io(apiUrl, { withCredentials: true });
+    const socket = io(socketUrl, { withCredentials: true });
     // Also covers what was sent while this person was away.
     socket.on('connect', received);
     socket.on('task.message', (message: TaskMessage) => {

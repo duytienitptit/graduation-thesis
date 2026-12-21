@@ -1,4 +1,12 @@
-import { actionsFor, type OrderAction } from '@shirt-design/shared';
+import {
+  actionsFor,
+  type CustomerCheck,
+  type KitColour,
+  type KitCut,
+  type KitSleeve,
+  type KitZones,
+  type OrderAction,
+} from '@shirt-design/shared';
 import { api, Order, OrderEventAction, OrderStatus, Quote, Role, TaskStatus } from '@/lib/api';
 
 const send = <T>(path: string, method: string, body: unknown) =>
@@ -40,6 +48,9 @@ export interface DeskOrder {
   balanceDue?: number;
   note?: string;
   nextContactAt?: string | null;
+  customerRepliedAt?: string | null;
+  confirmDueAt?: string | null;
+  customerCheck?: CustomerCheck | null;
   handoffNote: string | null;
   snapshot: Omit<Order['snapshot'], 'quote' | 'priceSource'> & {
     quote?: Quote | null;
@@ -227,11 +238,16 @@ export interface AdminUser {
   designer: { state: DesignerState } | null;
 }
 
-export const listUsers = (n: number) => api<AdminUser[]>(`/admin/users?${page(n)}`);
+/** `search` is part of a name or email. */
+export const listUsers = (n: number, search = '') =>
+  api<AdminUser[]>(`/admin/users?${page(n)}&q=${encodeURIComponent(search)}`);
 export const createUser = (body: { name: string; email: string; password: string; role: Role }) =>
   send<AdminUser>('/admin/users', 'POST', body);
 export const updateUser = (id: string, body: { name: string; role: Role; active: boolean }) =>
   send<AdminUser>(`/admin/users/${id}`, 'PATCH', body);
+/** A temporary password; it ends every login of the account. */
+export const resetUserPassword = (id: string, password: string) =>
+  send<AdminUser>(`/admin/users/${id}/password`, 'POST', { password });
 
 /* Products. */
 
@@ -323,6 +339,13 @@ export interface AdminTemplate {
   defaults: Record<string, unknown>;
   promptHint: string;
   image: string | null;
+  /** Team kits only: the back, when there is one. */
+  backImage: string | null;
+  colour: KitColour | null;
+  cut: KitCut | null;
+  sleeve: KitSleeve | null;
+  /** Team kits only: where the live preview puts the logo and team name; null when it is off. */
+  zones: KitZones | null;
   active: boolean;
   sortOrder: number;
   uploadedImage: boolean;
@@ -336,6 +359,11 @@ export interface TemplateFields {
   occasions: string[];
   style: string;
   promptHint: string;
+  /** Team kits only: the API refuses these for a printed shirt. */
+  colour?: KitColour;
+  cut?: KitCut;
+  sleeve?: KitSleeve;
+  previewInk?: 'light' | 'dark' | 'none';
 }
 
 export const listAdminTemplates = () => api<AdminTemplate[]>('/admin/templates');
@@ -345,6 +373,7 @@ export function createTemplate(
   shirtType: AdminTemplate['shirtType'],
   fields: TemplateFields,
   image: File,
+  backImage?: File | null,
 ) {
   const form = new FormData();
   form.set('shirtType', shirtType);
@@ -353,7 +382,11 @@ export function createTemplate(
   form.set('occasions', JSON.stringify(fields.occasions));
   form.set('style', fields.style);
   form.set('promptHint', fields.promptHint);
+  for (const key of ['colour', 'cut', 'sleeve', 'previewInk'] as const) {
+    if (fields[key]) form.set(key, fields[key]);
+  }
   form.set('image', image);
+  if (backImage) form.set('backImage', backImage);
   return api<AdminTemplate>('/admin/templates', { method: 'POST', body: form });
 }
 
@@ -367,4 +400,10 @@ export function replaceTemplateImage(id: string, image: File) {
   const form = new FormData();
   form.set('image', image);
   return api<AdminTemplate>(`/admin/templates/${id}/image`, { method: 'PUT', body: form });
+}
+
+export function replaceTemplateBack(id: string, image: File) {
+  const form = new FormData();
+  form.set('image', image);
+  return api<AdminTemplate>(`/admin/templates/${id}/back-image`, { method: 'PUT', body: form });
 }

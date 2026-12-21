@@ -1,7 +1,7 @@
 import type { DepositPayment, Prisma } from '../generated/prisma/client.js';
 import { isPhone } from './order.dto.js';
 import type { OrderSnapshot } from './order-snapshot.js';
-import { depositBreakdown } from '@shirt-design/shared';
+import { CONFIRM_WINDOW_MS, depositBreakdown } from '@shirt-design/shared';
 
 /** Called under the locked-product row lock, in the same transaction as payment confirmation. */
 export async function orderFromDeposit(tx: Prisma.TransactionClient, payment: DepositPayment) {
@@ -46,6 +46,8 @@ export async function orderFromDeposit(tx: Prisma.TransactionClient, payment: De
       depositAmount: payment.amount,
       depositPaidAt: payment.paidAt,
       depositTransId: payment.transId,
+      // The customer has a day to check the order themself before the manager phones.
+      confirmDueAt: new Date(Date.now() + CONFIRM_WINDOW_MS),
       events: {
         create: {
           actorId: payment.customerId,

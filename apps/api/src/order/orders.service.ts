@@ -21,15 +21,20 @@ import {
   CreateOrderDto,
   OrderAction,
   OrderActionDto,
+  OrderReplyDto,
   WorkshopOrdersQuery,
   WORKSHOP_STATUSES,
 } from './order.dto.js';
 import {
   ACTION_FROM,
   actionRole,
+  CONFIRM_WINDOW_MS,
+  CUSTOMER_REPLY_FROM,
+  customerCheck,
   depositBreakdown,
   WORKSHOP_ACTIONS as SHARED_WORKSHOP_ACTIONS,
 } from '@shirt-design/shared';
+import { OrderEmailService } from './order-email.service.js';
 import { adminQuote, OrderSnapshot, printSpecs } from './order-snapshot.js';
 
 export const ORDER_EVENT = 'order.changed';
@@ -51,6 +56,7 @@ export class OrdersService {
     private readonly realtime: RealtimeGateway,
     private readonly clock: Clock,
     private readonly files: FilesPort,
+    private readonly emails: OrderEmailService,
   ) {}
 
   async create(customer: AuthUser, body: CreateOrderDto) {
@@ -96,6 +102,7 @@ export class OrdersService {
             note: body.note ?? '',
             originalSnapshot: json,
             snapshot: json,
+            confirmDueAt: new Date(this.clock.now().getTime() + CONFIRM_WINDOW_MS),
             events: {
               create: {
                 actorId: customer.id,
@@ -120,6 +127,56 @@ export class OrdersService {
       }
       throw error;
     }
+    this.notify(order);
+    this.emails.sendCheck(order.id);
+    return this.view(customer, order);
+  }
+
+  /**
+   * The customer's own check. "Đơn đúng" lets the manager confirm without a call; "Cần sửa" puts
+   * the order on the phone path at once. Both are answers to the revision the customer saw.
+   */
+  async reply(customer: AuthUser, id: string, body: OrderReplyDto) {
+    const before = await this.prisma.order.findUnique({ where: { id } });
+    if (!before || before.customerId !== customer.id) throw new NotFoundException();
+
+    const order = await this.prisma.$transaction(async (tx) => {
+      const current = await tx.order.findUniqueOrThrow({ where: { id } });
+      if (!current.confirmDueAt || !CUSTOMER_REPLY_FROM.includes(current.status))
+        throw new ConflictException({ code: 'wrong-status' });
+      if (body.revision !== current.revision)
+        throw new ConflictException({ code: 'stale-revision' });
+      if (body.reply === current.customerReply)
+        throw new ConflictException({ code: 'already-replied' });
+
+      const { count } = await tx.order.updateMany({
+        where: { id, revision: current.revision, status: current.status },
+        data: {
+          revision: { increment: 1 },
+          customerReply: body.reply,
+          customerRepliedAt: this.clock.now(),
+          ...(body.reply === 'CHANGES' ? { status: 'NEGOTIATING' as const } : {}),
+        },
+      });
+      if (!count) throw new ConflictException({ code: 'stale-revision' });
+      await tx.orderEvent.create({
+        data: {
+          orderId: id,
+          actorId: customer.id,
+          action: body.reply === 'CONFIRMED' ? 'CUSTOMER_CONFIRMED' : 'CUSTOMER_CHANGES',
+          note:
+            body.reply === 'CONFIRMED'
+              ? 'Khách tự xác nhận đơn đúng.'
+              : body.note || 'Khách báo cần sửa đơn.',
+          data: { revision: current.revision + 1 },
+        },
+      });
+      return tx.order.findUniqueOrThrow({
+        where: { id },
+        include: { customer: { select: { id: true, name: true, email: true } } },
+      });
+    });
+
     this.notify(order);
     return this.view(customer, order);
   }
@@ -326,6 +383,9 @@ export class OrdersService {
             snapshot: adjusted as unknown as Prisma.InputJsonObject,
             confirmedRevision: null,
             nextContactAt: null,
+            // The customer checked the order before this change, so their answer no longer holds.
+            customerReply: null,
+            customerRepliedAt: null,
             ...(body.phone ? { phone: body.phone } : {}),
             ...(body.contactName !== undefined ? { contactName: body.contactName } : {}),
             ...(body.deliveryAddress !== undefined
@@ -478,6 +538,10 @@ export class OrdersService {
       balanceDue: Math.max(0, (snapshot.quote?.total ?? 0) - order.depositAmount),
       note: order.note,
       nextContactAt: order.nextContactAt,
+      customerReply: order.customerReply,
+      customerRepliedAt: order.customerRepliedAt,
+      confirmDueAt: order.confirmDueAt,
+      customerCheck: customerCheck(order, this.clock.now()),
       handoffNote: order.handoffNote,
       snapshot,
       originalSnapshot: order.originalSnapshot as unknown as OrderSnapshot,

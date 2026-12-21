@@ -95,3 +95,20 @@ describe('question sets per shirt type', () => {
     );
   });
 });
+
+describe('print size questions', () => {
+  it.each(['FOOTBALL', 'VOLLEYBALL'] as const)(
+    '%s offers optional logo and team name sizes from the shared sizes',
+    (type) => {
+      for (const id of ['logo_size', 'team_name_size']) {
+        const question = allQuestions(QUESTION_SETS[type]).find((q) => q.id === id);
+        expect(question).toMatchObject({ type: 'choice', required: false });
+        expect(question?.type === 'choice' && question.options.map((o) => o.value)).toEqual([
+          'small',
+          'medium',
+          'large',
+        ]);
+      }
+    },
+  );
+});

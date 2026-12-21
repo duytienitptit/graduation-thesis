@@ -16,17 +16,19 @@ export class RealtimeGateway implements OnGatewayInit {
   constructor(private readonly auth: AuthPort) {}
 
   afterInit(server: Server) {
-    server.use(async (socket, next) => {
-      // The browser sends its login cookie; tests send the token in auth.token.
-      const given: unknown = socket.handshake.auth.token;
-      const token = typeof given === 'string' ? given : sessionToken(socket.handshake.headers);
-      const user = token ? await this.auth.verifyToken(token) : null;
-      if (!user) return next(new Error('unauthorized'));
+    server.use((socket, next) => {
+      void (async () => {
+        // The browser sends its login cookie; tests send the token in auth.token.
+        const given: unknown = socket.handshake.auth.token;
+        const token = typeof given === 'string' ? given : sessionToken(socket.handshake.headers);
+        const user = token ? await this.auth.verifyToken(token) : null;
+        if (!user) return next(new Error('unauthorized'));
 
-      socket.data.user = user;
-      // Joined here, not on connection, so nothing sent right after connect is missed.
-      await socket.join([userRoom(user.id), roleRoom(user.role)]);
-      next();
+        socket.data.user = user;
+        // Joined here, not on connection, so nothing sent right after connect is missed.
+        await socket.join([userRoom(user.id), roleRoom(user.role)]);
+        next();
+      })().catch(() => next(new Error('unauthorized')));
     });
   }
 

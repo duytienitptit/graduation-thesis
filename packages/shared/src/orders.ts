@@ -80,3 +80,38 @@ export function actionsFor(role: Role, status: OrderStatus): OrderAction[] {
 export function isWorkshopStatus(status: OrderStatus) {
   return (WORKSHOP_STATUSES as readonly OrderStatus[]).includes(status);
 }
+
+/** The customer's own answer to the order email or the order page. */
+export const CUSTOMER_REPLIES = ['CONFIRMED', 'CHANGES'] as const;
+export type CustomerReply = (typeof CUSTOMER_REPLIES)[number];
+
+/** How long the customer has to answer before the manager phones: one day on the clock. */
+export const CONFIRM_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/** The customer may answer only while the order waits for the shop, never after a call. */
+export const CUSTOMER_REPLY_FROM: readonly OrderStatus[] = ['WAITING_CONTACT'];
+
+/**
+ * Where the customer's check stands, for the manager's label and the customer's card:
+ * - `CONFIRMED`: "Đơn đúng"; the manager may confirm without a call.
+ * - `CHANGES`: "Cần sửa"; the order waits for a call.
+ * - `WAITING`: no answer yet, within the day.
+ * - `OVERDUE`: no answer after a day; the manager phones.
+ * - `null`: nothing to show: an order from before this step, or one already on the phone path.
+ */
+export type CustomerCheck = CustomerReply | 'WAITING' | 'OVERDUE';
+
+export function customerCheck(
+  order: {
+    status: OrderStatus;
+    customerReply: CustomerReply | null;
+    confirmDueAt: Date | string | null;
+  },
+  now: Date,
+): CustomerCheck | null {
+  if (!order.confirmDueAt || !(OPEN_STATUSES as readonly OrderStatus[]).includes(order.status))
+    return null;
+  if (order.customerReply) return order.customerReply;
+  if (order.status !== 'WAITING_CONTACT') return null;
+  return now >= new Date(order.confirmDueAt) ? 'OVERDUE' : 'WAITING';
+}

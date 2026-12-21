@@ -183,6 +183,7 @@ describe('login', () => {
     await request(server()).get('/auth/me').expect(401);
     await request(server()).get('/auth/me').set('Authorization', 'Bearer nonsense').expect(401);
     await request(server()).get('/auth/me').set('Cookie', 'session=nonsense').expect(401);
+    await request(server()).get('/auth/me').set('Cookie', 'session=%E0%A4%A').expect(401);
     await request(server()).get('/health').expect(200);
   });
 

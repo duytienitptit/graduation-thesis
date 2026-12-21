@@ -11,9 +11,17 @@ import { Button } from '@/components/ui/button';
 import { FieldLabel, Input, Textarea } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import {
+  KIT_CUTS,
+  KIT_SLEEVES,
+  type KitColour,
+  type KitCut,
+  type KitSleeve,
+} from '@shirt-design/shared';
+import {
   AdminTemplate,
   createTemplate,
   listAdminTemplates,
+  replaceTemplateBack,
   replaceTemplateImage,
   TemplateFields,
   updateTemplate,
@@ -21,6 +29,10 @@ import {
 import { apiUrl } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 import {
+  KIT_COLOUR_LABEL,
+  KIT_COLOUR_TAGS,
+  KIT_CUT_LABEL,
+  KIT_SLEEVE_LABEL,
   matchesWords,
   OCCASION_LABEL,
   OCCASIONS,
@@ -41,6 +53,13 @@ const MAX_IMAGE = 10 * 1024 * 1024;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
 type Shown = 'all' | 'active' | 'hidden';
+type PreviewInk = 'light' | 'dark' | 'none';
+
+const isKit = (type: ShirtType) => type !== 'PRINTED';
+
+/** The live preview's setting, read back from a kit's saved zones. */
+const inkOf = (template: AdminTemplate | null): PreviewInk =>
+  !template?.zones ? 'none' : template.zones.ink === '#ffffff' ? 'light' : 'dark';
 
 function Templates() {
   const { data, error, reload } = useLoad(listAdminTemplates, []);
@@ -186,13 +205,21 @@ function TemplateCard({
     <li className="grid content-start gap-3" data-testid="admin-template">
       <div className="relative aspect-square overflow-hidden rounded-md bg-surface-stone">
         {t.image ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={`${apiUrl}${t.image}`}
-            alt={t.name}
-            loading="lazy"
-            className={`size-full object-cover ${t.active ? '' : 'opacity-45 grayscale'}`}
-          />
+          <div className={`flex size-full ${t.active ? '' : 'opacity-45 grayscale'}`}>
+            {[t.image, t.backImage].map(
+              (src, i) =>
+                src && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={i}
+                    src={`${apiUrl}${src}`}
+                    alt={i === 0 ? t.name : `${t.name}, mặt sau`}
+                    loading="lazy"
+                    className={`h-full min-w-0 flex-1 ${isKit(t.shirtType) ? 'object-contain' : 'object-cover'}`}
+                  />
+                ),
+            )}
+          </div>
         ) : (
           <span className="grid size-full place-items-center text-muted-foreground">
             <ImageOff aria-hidden className="size-6" />
@@ -218,6 +245,17 @@ function TemplateCard({
           {STYLE_LABEL[t.style] ?? t.style} ·{' '}
           {t.occasions.map((o) => OCCASION_LABEL[o] ?? o).join(', ')}
         </p>
+        {isKit(t.shirtType) && (t.colour || t.cut || t.sleeve) && (
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {[
+              t.colour && (KIT_COLOUR_LABEL[t.colour] ?? t.colour),
+              t.cut && KIT_CUT_LABEL[t.cut],
+              t.sleeve && KIT_SLEEVE_LABEL[t.sleeve],
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" onClick={edit} aria-label={`Sửa mẫu ${t.name}`}>
@@ -258,6 +296,13 @@ function TemplateForm({
   });
   const [image, setImage] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [backImage, setBackImage] = useState<File | null>(null);
+  const [backPreview, setBackPreview] = useState<string | null>(null);
+  const [colour, setColour] = useState<KitColour | ''>(template?.colour ?? '');
+  const [cut, setCut] = useState<KitCut>(template?.cut ?? 'men');
+  const [sleeve, setSleeve] = useState<KitSleeve>(template?.sleeve ?? 'short');
+  const [previewInk, setPreviewInk] = useState<PreviewInk>(inkOf(template));
+  const kit = isKit(shirtType);
   const { busy, error, run, setError } = useAction();
 
   // The chosen picture shows before it is sent; its address is freed when it changes.
@@ -268,6 +313,13 @@ function TemplateForm({
     return () => URL.revokeObjectURL(url);
   }, [image]);
 
+  useEffect(() => {
+    if (!backImage) return setBackPreview(null);
+    const url = URL.createObjectURL(backImage);
+    setBackPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [backImage]);
+
   const set = (patch: Partial<TemplateFields>) =>
     setFields((current) => ({ ...current, ...patch }));
   const toggleOccasion = (value: string) =>
@@ -277,34 +329,43 @@ function TemplateForm({
         : [...fields.occasions, value],
     });
 
-  function pick(file: File | undefined) {
+  function pick(file: File | undefined, setFile: (file: File | null) => void = setImage) {
     setError(null);
-    if (!file) return setImage(null);
+    if (!file) return setFile(null);
     if (!IMAGE_TYPES.includes(file.type))
       return setError('Chỉ nhận ảnh PNG, JPG hoặc WebP. Hãy chọn tệp khác.');
     if (file.size > MAX_IMAGE) return setError('Ảnh lớn hơn 10 MB. Hãy chọn ảnh nhỏ hơn.');
-    setImage(file);
+    setFile(file);
   }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!fields.occasions.length) return setError('Chọn ít nhất một dịp cho mẫu.');
     if (!template && !image) return setError('Mẫu mới cần một ảnh.');
-    const clean = {
+    if (kit && !colour) return setError('Chọn màu chính của bộ áo.');
+    const clean: TemplateFields = {
       ...fields,
       name: fields.name.trim(),
       detail: fields.detail.trim(),
       promptHint: fields.promptHint.trim(),
     };
+    if (kit) {
+      // A kit's tags are always sent; the live preview only when it changed, so custom zones stay.
+      Object.assign(clean, { colour: colour as KitColour, cut, sleeve });
+      if (!template || previewInk !== inkOf(template)) clean.previewInk = previewInk;
+    }
     const ok = await run(async () => {
-      if (!template) return createTemplate(shirtType, clean, image!);
+      if (!template) return createTemplate(shirtType, clean, image!, backImage);
       await updateTemplate(template.id, clean);
       if (image) await replaceTemplateImage(template.id, image);
+      if (backImage) await replaceTemplateBack(template.id, backImage);
     });
     if (ok)
       done(template ? `Đã lưu mẫu “${clean.name}”.` : `Đã thêm mẫu “${clean.name}” vào thư viện.`);
   }
 
+  const backCurrent =
+    backPreview ?? (template?.backImage ? `${apiUrl}${template.backImage}` : null);
   const current = preview ?? (template?.image ? `${apiUrl}${template.image}` : null);
 
   return (
@@ -320,7 +381,11 @@ function TemplateForm({
             <div className="aspect-square overflow-hidden rounded-md bg-surface-stone">
               {current ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={current} alt="" className="size-full object-cover" />
+                <img
+                  src={current}
+                  alt=""
+                  className={`size-full ${kit ? 'object-contain' : 'object-cover'}`}
+                />
               ) : (
                 <span className="grid size-full place-items-center px-4 text-center text-xs text-muted-foreground">
                   Chưa chọn ảnh
@@ -337,8 +402,38 @@ function TemplateForm({
               />
             </label>
             <p className="text-xs text-muted-foreground">
-              PNG, JPG hoặc WebP, tối đa 10 MB. Ảnh vuông đẹp nhất.
+              PNG, JPG hoặc WebP, tối đa 10 MB.{' '}
+              {kit ? 'Ảnh dọc 3:4 đẹp nhất.' : 'Ảnh vuông đẹp nhất.'}
             </p>
+            {kit && template?.zones && image && (
+              <p className="text-xs text-muted-foreground" data-testid="kit-front-note">
+                Hãy tắt xem thử logo nếu ảnh mới không cùng khung với ảnh cũ. Ảnh mặt sau đi kèm ảnh
+                cũ sẽ không còn được hiện.
+              </p>
+            )}
+            {kit && (
+              <>
+                <div className="mt-2 aspect-square overflow-hidden rounded-md bg-surface-stone">
+                  {backCurrent ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={backCurrent} alt="" className="size-full object-contain" />
+                  ) : (
+                    <span className="grid size-full place-items-center px-4 text-center text-xs text-muted-foreground">
+                      Chưa có ảnh mặt sau
+                    </span>
+                  )}
+                </div>
+                <label className="grid gap-1.5 text-sm font-semibold">
+                  Ảnh mặt sau
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="w-full min-w-0 text-xs font-normal file:mr-2 file:rounded-full file:border file:border-border-strong file:bg-background file:px-3 file:py-1.5 file:text-xs file:font-medium"
+                    onChange={(e) => pick(e.target.files?.[0], setBackImage)}
+                  />
+                </label>
+              </>
+            )}
           </div>
 
           <div className="grid min-w-0 content-start gap-4">
@@ -418,6 +513,62 @@ function TemplateForm({
                 })}
               </div>
             </fieldset>
+            {kit && (
+              <>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <FieldLabel>
+                    Màu chính *
+                    <Select
+                      value={colour}
+                      onChange={(e) => setColour(e.target.value as KitColour | '')}
+                    >
+                      <option value="">Chọn màu…</option>
+                      {KIT_COLOUR_TAGS.map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </Select>
+                  </FieldLabel>
+                  <FieldLabel>
+                    Dáng áo
+                    <Select value={cut} onChange={(e) => setCut(e.target.value as KitCut)}>
+                      {KIT_CUTS.map((value) => (
+                        <option key={value} value={value}>
+                          {KIT_CUT_LABEL[value]}
+                        </option>
+                      ))}
+                    </Select>
+                  </FieldLabel>
+                  <FieldLabel>
+                    Kiểu tay
+                    <Select value={sleeve} onChange={(e) => setSleeve(e.target.value as KitSleeve)}>
+                      {KIT_SLEEVES.map((value) => (
+                        <option key={value} value={value}>
+                          {KIT_SLEEVE_LABEL[value]}
+                        </option>
+                      ))}
+                    </Select>
+                  </FieldLabel>
+                </div>
+                <FieldLabel>
+                  Xem thử logo và tên đội
+                  <Select
+                    value={previewInk}
+                    onChange={(e) => setPreviewInk(e.target.value as PreviewInk)}
+                    aria-describedby="preview-ink-help"
+                  >
+                    <option value="none">Không bật</option>
+                    <option value="light">Bật, chữ mẫu màu trắng</option>
+                    <option value="dark">Bật, chữ mẫu màu đen</option>
+                  </Select>
+                  <span id="preview-ink-help" className="text-xs font-normal text-muted-foreground">
+                    Chỉ bật khi ảnh là bộ áo không người mẫu, chụp thẳng, đúng khung chuẩn 3:4; bật
+                    nhầm thì logo sẽ nằm sai chỗ.
+                  </span>
+                </FieldLabel>
+              </>
+            )}
           </div>
         </div>
 

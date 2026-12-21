@@ -38,6 +38,7 @@ const ERRORS: Record<string, string> = {
   'not-open': 'Task đã kết thúc.',
   'designer-has-task': 'Designer đang giữ task, hãy trả task về hàng chờ trước.',
   'email-taken': 'Email này đã có tài khoản.',
+  'own-password': 'Mật khẩu của chính bạn thì đổi ở trang Tài khoản cá nhân.',
   'last-admin': 'Không thể bỏ quyền hoặc khóa quản trị viên cuối cùng.',
   'account-off': 'Tài khoản đang bị khóa, hãy mở lại tài khoản trước.',
   'bad-range': 'Khoảng ngày không hợp lệ.',

@@ -17,7 +17,7 @@ const cases = [
   ['printed-shirt', 'white', 'cotton', 'M', 20, 'printed-01-capybara-chill', 'Lớp 12A1'],
   ['printed-shirt', 'black', 'cvc', 'L', 35, 'printed-26-cheems-bonk', 'Câu lạc bộ nhiếp ảnh'],
   ['printed-shirt', 'yellow', 'cotton', 'S', 12, 'printed-02-neko-ramen', 'Nhóm bạn'],
-  ['printed-shirt', 'navy', 'cool-knit', 'XL', 50, 'printed-11-cr7-siuuu', 'Sự kiện chạy bộ'],
+  ['printed-shirt', 'navy', 'cool-knit', 'XL', 50, 'printed-12-cr7-bicycle', 'Sự kiện chạy bộ'],
   ['football-shirt', 'blue', 'cool-knit', 'M', 18, 'none', 'Đội bóng A'],
   ['football-shirt', 'white', 'mesh', 'L', 22, 'none', 'Đội bóng B'],
   ['football-shirt', 'red', 'cool-knit', 'XL', 30, 'none', 'Giải bóng đá'],
@@ -109,8 +109,8 @@ try {
     if (process.env.NODE_ENV === 'production')
       throw new Error('This seed is only for local demonstration.');
     await request('/health');
-    const customer = await login('khach@example.test');
-    const admin = await login('quanli@example.test');
+    const customer = await login('minhkhang.nguyen@gmail.com');
+    const admin = await login('quanly.anh@faxtech.vn');
     if (customer.user.role !== 'CUSTOMER' || admin.user.role !== 'ADMIN')
       throw new Error('Unexpected sample-account roles');
 

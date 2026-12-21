@@ -132,6 +132,7 @@ describe('tasks', () => {
 
   afterAll(async () => {
     const customer = { customerId: { in: userIds } };
+    await prisma.taskMessage.deleteMany({ where: { task: customer } });
     await prisma.task.deleteMany({ where: customer });
     await prisma.designVersion.deleteMany({ where: { session: customer } });
     await prisma.designSession.deleteMany({ where: customer });
@@ -145,6 +146,9 @@ describe('tasks', () => {
     it('needs an AI image, and stores the requirement with the image', async () => {
       const { session, task } = await newTask();
       expect(task.status).toBe('WAITING');
+      expect(await prisma.taskMessage.findMany({ where: { taskId: task.id } })).toMatchObject([
+        { kind: 'TEXT', text: 'Làm logo đẹp hơn', versionId: session.versionId },
+      ]);
       const stored = await prisma.task.findUniqueOrThrow({ where: { id: task.id } });
       expect(stored).toMatchObject({
         requirement: 'Làm logo đẹp hơn',
@@ -161,6 +165,37 @@ describe('tasks', () => {
         requirement: 'x',
       }).expect(404);
       await post(first.id, customer, { versionId: first.versionId, requirement: '' }).expect(400);
+    });
+
+    it('goes without an image while the design has none, but not while one is being made', async () => {
+      const customer = await newCustomer();
+      const session = await prisma.designSession.create({
+        data: { customerId: customer.id, specSnapshot: {}, status: 'ANSWERED' },
+      });
+      const body = { requirement: 'Vẽ giúp mình' };
+      const running = await prisma.aiJob.create({
+        data: {
+          sessionId: session.id,
+          customerId: customer.id,
+          kind: 'CREATE',
+          status: 'RUNNING',
+          prompt: 'x',
+          referenceFileIds: [],
+        },
+      });
+      await post(session.id, customer, body).expect(409);
+      await prisma.aiJob.delete({ where: { id: running.id } });
+
+      const res = await post(session.id, customer, body).expect(201);
+      taskIds.add(res.body.id);
+      expect(res.body).toMatchObject({ status: 'WAITING', referenceVersionId: null });
+    });
+
+    it('needs the image once the design has one', async () => {
+      const customer = await newCustomer();
+      const session = await sessionWithImage(customer);
+      const res = await post(session.id, customer, { requirement: 'x' }).expect(409);
+      expect(res.body.code).toBe('image-needed');
     });
 
     it('is for the session owner only', async () => {
@@ -338,14 +373,17 @@ describe('tasks', () => {
       const token = await login(designer.email);
       await request(server())
         .post(`/tasks/${task.id}/take`)
+        .send({ text: 'Chào bạn' })
         .set(...bearer(customer.token))
         .expect(403);
       await request(server())
         .post(`/tasks/${task.id}/take`)
+        .send({ text: 'Chào bạn' })
         .set(...bearer(token))
         .expect(200);
       const again = await request(server())
         .post(`/tasks/${task.id}/take`)
+        .send({ text: 'Chào bạn' })
         .set(...bearer(token))
         .expect(409);
       expect(again.body.code).toBe('designer-busy');

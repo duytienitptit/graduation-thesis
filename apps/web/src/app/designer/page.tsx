@@ -2,20 +2,22 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { io } from 'socket.io-client';
 import { NoticeSettings } from '@/components/designer-notices';
 import { ErrorNote } from '@/components/error-note';
 import { RoleGate } from '@/components/role-gate';
-import { Button } from '@/components/ui/button';
+import { TemplateAttachment } from '@/components/task-chat';
+import { MessageComposer } from '@/components/message-composer';
+import { MessagesSquare } from 'lucide-react';
 import {
   ApiError,
-  apiUrl,
+  socketUrl,
   DesignerSummary,
   DesignerTaskRow,
   getDesignerMe,
   getDesignerTasks,
-  takeTask,
+  sendFirstReply,
   WaitingTaskRow,
 } from '@/lib/api';
 import { useUser } from '@/lib/use-user';
@@ -76,44 +78,78 @@ const TAKE_ERRORS: Record<string, string> = {
   'designer-busy': 'Bạn chỉ nhận được task khi đang Rảnh. Hãy làm xong task hiện tại trước.',
 };
 
-function WaitingRow({
+function WaitingChat({
   task,
-  canTake,
+  state,
   busy,
-  onTake,
+  onReply,
 }: {
   task: WaitingTaskRow;
-  canTake: boolean;
+  state: DesignerSummary['state'];
   busy: boolean;
-  onTake: () => void;
+  onReply: (text: string) => void;
 }) {
+  const [text, setText] = useState('');
+  const image = task.imageUrl;
   return (
-    <div className="flex flex-wrap items-start gap-x-4 gap-y-3 py-4">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={task.imageUrl}
-        alt={`Ảnh mẫu của ${task.productName}`}
-        className="size-20 shrink-0 rounded-sm bg-surface-stone object-cover sm:size-24"
-      />
-      <div className="min-w-0 flex-1">
-        <p className="font-medium">
-          {task.productName}, {task.colourName.toLowerCase()}
-          {task.viewLabel && (
-            <span className="font-normal text-muted-foreground">, chỉ {task.viewLabel}</span>
-          )}
+    <div className="flex min-w-0 flex-col">
+      <header className="flex items-center gap-3 border-b border-border p-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#e5f1ec] font-semibold text-[#24584b]">
+          {task.customerName.slice(0, 1).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <h3 className="truncate font-semibold">{task.customerName}</h3>
+          <p className="text-sm text-muted-foreground">
+            {[task.productName, task.colourName, task.viewLabel].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+      </header>
+      <div className="flex min-h-44 flex-1 flex-col items-start gap-2 overflow-y-auto p-4">
+        <time className="self-center text-xs text-muted-foreground" dateTime={task.queuedAt}>
+          {since(task.queuedAt)}
+        </time>
+        {image ? (
+          <a href={image} target="_blank" rel="noreferrer">
+            <img
+              src={image}
+              alt="Ảnh phiên bản đính kèm"
+              className="size-40 rounded-xl bg-surface-stone object-contain"
+            />
+          </a>
+        ) : (
+          task.templateImage && (
+            <TemplateAttachment front={task.templateImage} back={task.templateBackImage} />
+          )
+        )}
+        <p className="max-w-[90%] rounded-2xl rounded-bl-sm bg-surface-subtle px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap break-words">
+          {task.requirement}
         </p>
-        <p className="text-sm text-muted-foreground">
-          Khách: {task.customerName} · chờ từ {since(task.queuedAt)}
-        </p>
-        <p className="mt-1 line-clamp-3 text-sm">{task.requirement}</p>
       </div>
-      <Button
-        className="shrink-0 self-center max-sm:w-full"
-        disabled={!canTake || busy}
-        onClick={onTake}
+      <form
+        className="space-y-3 p-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!busy && state === 'FREE' && text.trim()) onReply(text.trim());
+        }}
       >
-        Nhận task
-      </Button>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {state === 'FREE'
+            ? 'Designer trả lời đầu tiên sẽ phụ trách yêu cầu này.'
+            : state === 'BUSY'
+              ? 'Hoàn thành yêu cầu hiện tại để trả lời khách mới.'
+              : 'Bạn đang tạm dừng nhận yêu cầu.'}
+        </p>
+        {state === 'FREE' && (
+          <MessageComposer
+            label="Trả lời khách"
+            value={text}
+            onChange={setText}
+            placeholder="Nhắn cho khách…"
+            disabled={busy}
+            sendLabel="Gửi trả lời"
+          />
+        )}
+      </form>
     </div>
   );
 }
@@ -121,14 +157,18 @@ function WaitingRow({
 function DesignerHome() {
   const { user } = useUser();
   const router = useRouter();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const requestId = useRef(0);
   const [taking, setTaking] = useState<string | null>(null);
   const [me, setMe] = useState<DesignerSummary | null>(null);
   const [tasks, setTasks] = useState<Awaited<ReturnType<typeof getDesignerTasks>> | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
+    const id = ++requestId.current;
     Promise.all([getDesignerMe(), getDesignerTasks()])
       .then(([summary, list]) => {
+        if (id !== requestId.current) return;
         setMe(summary);
         setTasks(list);
       })
@@ -141,7 +181,8 @@ function DesignerHome() {
     // Coming back to the tab shows what changed meanwhile.
     window.addEventListener('focus', load);
     // A task given back or cancelled by a manager shows up here without a reload.
-    const socket = io(apiUrl, { withCredentials: true });
+    const socket = io(socketUrl, { withCredentials: true });
+    socket.on('connect', load);
     socket.on('design.task', load);
     // A new task waits, or someone took one: the waiting list changes for everyone.
     socket.on('design.queue', load);
@@ -151,26 +192,27 @@ function DesignerHome() {
     };
   }, [load, user]);
 
-  async function take(taskId: string) {
+  const selected = tasks?.waiting.find((task) => task.id === selectedId);
+  async function reply(taskId: string, text: string) {
+    if (taking) return;
     setTaking(taskId);
     setError(null);
     try {
-      await takeTask(taskId);
+      await sendFirstReply(taskId, text);
       router.push(`/designer/tasks/${taskId}`);
     } catch (e) {
       const failure = e as ApiError;
       setError((failure.code && TAKE_ERRORS[failure.code]) ?? failure.message);
       load();
-    } finally {
       setTaking(null);
     }
   }
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="mx-auto max-w-6xl">
       <div>
         <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
-          Khu vực designer
+          Hộp thư designer
         </h1>
 
         {error && <ErrorNote>{error}</ErrorNote>}
@@ -188,39 +230,71 @@ function DesignerHome() {
                 <TaskRow task={tasks.current} />
               ) : (
                 <p className="mt-2 text-sm text-muted-foreground">
-                  Bạn chưa có task nào. Nhận một task đang chờ ở dưới.
+                  Bạn chưa có task nào. Trả lời khách để bắt đầu.
                 </p>
               )}
             </section>
 
-            <section className="mt-8 border-t border-border pt-6" data-testid="waiting-tasks">
-              <h2 className="text-base font-medium text-foreground">
-                Task đang chờ{tasks?.waiting.length ? ` (${tasks.waiting.length})` : ''}
-              </h2>
-              {tasks?.waiting.length ? (
-                <>
-                  {me.state !== 'FREE' && (
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      {me.state === 'BUSY'
-                        ? 'Bạn đang làm một task. Làm xong mới nhận được task mới.'
-                        : 'Bạn đang tạm dừng nên chưa nhận được task. Hãy báo quản lí nếu muốn làm lại.'}
-                    </p>
-                  )}
-                  <ul className="mt-2 divide-y divide-border">
-                    {tasks.waiting.map((task) => (
-                      <li key={task.id}>
-                        <WaitingRow
-                          task={task}
-                          canTake={me.state === 'FREE'}
-                          busy={taking !== null}
-                          onTake={() => void take(task.id)}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                </>
+            <section
+              className="mt-5 grid min-w-0 overflow-hidden rounded-xl border border-border md:h-[min(70dvh,42rem)] md:min-h-[30rem] md:grid-cols-[19rem_minmax(0,1fr)]"
+              data-testid="waiting-tasks"
+            >
+              <div className="flex min-h-0 min-w-0 flex-col border-b border-border md:border-r md:border-b-0">
+                <h2 className="flex items-center gap-2 px-4 py-4 font-semibold">
+                  <MessagesSquare className="size-5" aria-hidden="true" />
+                  Chờ trả lời ({tasks?.waiting.length ?? 0})
+                </h2>
+                <ul className="max-h-52 overflow-y-auto px-2 pb-2 md:max-h-none">
+                  {tasks?.waiting.map((task) => (
+                    <li key={task.id}>
+                      <button
+                        type="button"
+                        aria-pressed={selectedId === task.id}
+                        disabled={!!taking}
+                        className="w-full cursor-pointer rounded-lg px-3 py-3 text-left hover:bg-surface-subtle focus-visible:outline-offset-[-2px] aria-pressed:bg-[#e5f1ec]"
+                        onClick={() => {
+                          setSelectedId(task.id);
+                          setError(null);
+                        }}
+                      >
+                        <span className="flex items-center justify-between gap-2">
+                          <span className="truncate text-sm font-semibold">
+                            {task.customerName}
+                          </span>
+                          <time className="shrink-0 text-xs text-muted-foreground">
+                            {since(task.queuedAt)}
+                          </time>
+                        </span>
+                        <span className="mt-1 block truncate text-xs text-[#24584b]">
+                          {task.productName}
+                          {task.viewLabel && ' · ' + task.viewLabel}
+                        </span>
+                        <span className="mt-1 line-clamp-2 break-words text-sm text-muted-foreground">
+                          {task.requirement}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              {selected ? (
+                <WaitingChat
+                  key={selected.id}
+                  task={selected}
+                  state={me.state}
+                  busy={!!taking}
+                  onReply={(text) => void reply(selected.id, text)}
+                />
               ) : (
-                <p className="mt-2 text-sm text-muted-foreground">Chưa có task nào đang chờ.</p>
+                <div className="grid min-h-48 place-content-center px-6 text-center text-sm text-muted-foreground">
+                  {taking
+                    ? 'Đang mở cuộc trò chuyện…'
+                    : selectedId
+                      ? 'Yêu cầu này không còn trong hàng chờ.'
+                      : tasks?.waiting.length
+                        ? 'Chọn cuộc trò chuyện để xem yêu cầu của khách.'
+                        : 'Chưa có tin nhắn nào đang chờ.'}
+                </div>
               )}
             </section>
 

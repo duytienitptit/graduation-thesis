@@ -1,13 +1,13 @@
 'use client';
 
-import { ClipboardPaste, Plus, Trash2 } from 'lucide-react';
+import { Minus, Plus, Ruler, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { MemberList } from '@/components/kit-roster';
 import { PriceLine } from '@/components/order-panel';
-import { SizePicker, sizeKey } from '@/components/design-spec-picker';
+import { SizePicker } from '@/components/design-spec-picker';
 import { Modal } from '@/components/common';
 import { Button } from '@/components/ui/button';
-import { Input, Textarea } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import {
   ApiError,
@@ -25,51 +25,6 @@ const blank = (): Member => ({ name: '', size: '', number: '', lines: '' });
 const nameLength = (name: string) => [...name.trim()].length;
 
 /**
- * Reads rows pasted from Excel or Google Sheets: tab, comma or semicolon between cells. `columns` is
- * how many a row should have (name, number if printed, size). A leading row number (STT) is dropped;
- * `extra` counts the rows that still have more cells, whose extra cells end up in the name.
- */
-export function parseRoster(
-  text: string,
-  sizes: string[],
-  columns = 3,
-): { rows: Member[]; extra: number } {
-  let extra = 0;
-  const rows = text
-    .split(/\r?\n/)
-    .map((line) =>
-      line
-        .split(/\t|;|,/)
-        .map((cell) => cell.trim())
-        .filter(Boolean),
-    )
-    .filter((cells) => cells.length)
-    .map((line) => {
-      let cells = line;
-      const shirtNumber = (cell: string) => /^\d{1,3}$/.test(cell);
-      if (
-        cells.length > columns &&
-        /^\d+$/.test(cells[0]) &&
-        (columns < 3 || cells.slice(1).some(shirtNumber))
-      )
-        cells = cells.slice(1);
-      if (cells.length > columns) extra++;
-      const row = blank();
-      const name: string[] = [];
-      for (const cell of cells) {
-        const size = sizeKey(cell);
-        if (!row.size && sizes.includes(size)) row.size = size;
-        else if (!row.number && shirtNumber(cell)) row.number = cell;
-        else name.push(cell);
-      }
-      row.name = name.join(' ').slice(0, 40);
-      return row;
-    })
-    .slice(0, MAX_ROWS);
-  return { rows, extra };
-}
-
-/**
  * Grid columns and areas of the team table, as CSS variables: one line per person on wide screens;
  * on phones the name takes the first line, and number, size and long-name choice share the second.
  */
@@ -77,9 +32,9 @@ function tableLayout(numbers: boolean, names: boolean): CSSProperties {
   const wide = [
     ['num', '2rem'],
     ['name', 'minmax(0,1fr)'],
-    numbers && ['no', '6rem'],
-    ['size', '8rem'],
-    names && ['lines', '8rem'],
+    numbers && ['no', '5rem'],
+    ['size', '7rem'],
+    names && ['lines', '9rem'],
     ['del', '2.25rem'],
   ].filter((cell): cell is string[] => !!cell);
   // The second line spans all 8 phone columns; the number needs the least room.
@@ -99,16 +54,15 @@ function tableLayout(numbers: boolean, names: boolean): CSSProperties {
   } as CSSProperties;
 }
 
-/**
- * Step 2: how many shirts in which sizes. A team kit asks how many shirts first: one shirt only
- * picks its size, with the design's name and number; two or more list every player.
- */
+/** The first shirt starts from the approved design. Saved edits take precedence. */
 export function OrderListStep({
+  frontImage,
   session,
   product,
   onBack,
   onSaved,
 }: {
+  frontImage?: string | null;
   session: DesignSession;
   product: Product;
   onBack: () => void;
@@ -129,22 +83,27 @@ export function OrderListStep({
       start[spec.size] = String(spec.quantity);
     return start;
   });
-  const [rows, setRows] = useState<Member[]>(() => (team ? saved.map((m) => ({ ...m })) : []));
+  const [draft, setDraft] = useState<Member[]>(() => {
+    if (!team) return [];
+    if (saved.length) return saved.map((member) => ({ ...member }));
+    const { sample_name, sample_number, name_lines } = session.answers;
+    const name = typeof sample_name === 'string' ? sample_name.trim() : '';
+    return [
+      {
+        name,
+        number: typeof sample_number === 'string' ? sample_number.trim() : '',
+        size: '',
+        lines: nameLength(name) > LONG_NAME && typeof name_lines === 'string' ? name_lines : '',
+      },
+    ];
+  });
   const [want, setWant] = useState(team && saved.length ? String(saved.length) : '');
-  // The shirt count the customer confirmed: 1 picks only a size, 2 or more fill the table.
-  const [asked, setAsked] = useState<number | null>(team && saved.length ? saved.length : null);
-  const answers = session.answers;
-  const designName =
-    printNames && typeof answers.sample_name === 'string' ? answers.sample_name.trim() : '';
-  const designNumber =
-    printNumbers && typeof answers.sample_number === 'string' ? answers.sample_number.trim() : '';
-  const designLines =
-    nameLength(designName) > LONG_NAME && typeof answers.name_lines === 'string'
-      ? answers.name_lines
-      : '';
-  const single = team && asked === 1;
-  const [pasting, setPasting] = useState(false);
-  const [pasteText, setPasteText] = useState('');
+  const count = Number(want);
+  const countValid = Number.isInteger(count) && count >= 1 && count <= MAX_ROWS;
+  // Keep later rows while the customer retypes a multi-digit count.
+  const rows = useMemo(() => (countValid ? draft.slice(0, count) : []), [countValid, count, draft]);
+  const form = useRef<HTMLElement>(null);
+  const single = team && count === 1;
   const [quote, setQuote] = useState<Quote | null>(
     spec.kitOrder?.ready ? (spec.quote ?? null) : null,
   );
@@ -157,37 +116,27 @@ export function OrderListStep({
   const [unfilled, setUnfilled] = useState<number[] | null>(null);
 
   const members: Member[] = useMemo(() => {
-    if (single)
-      return [
-        { name: designName, number: designNumber, size: rows[0]?.size ?? '', lines: designLines },
-      ];
-    if (team)
-      return asked ? rows.map((r) => ({ ...r, name: r.name.trim(), number: r.number.trim() })) : [];
+    if (team) return rows.map((r) => ({ ...r, name: r.name.trim(), number: r.number.trim() }));
     return sizes.flatMap((size) =>
       Array.from({ length: Math.min(Number(counts[size]) || 0, 5000) }, () => ({
         ...blank(),
         size,
       })),
     );
-  }, [single, team, asked, rows, counts, sizes, designName, designNumber, designLines]);
+  }, [team, rows, counts, sizes]);
 
   const rowError = (m: Member) => {
-    if (single) return m.size ? '' : 'Chọn size';
     // A name or a number may stay empty: continue asks once about those rows.
     if (printNumbers && m.number && !/^\d{1,3}$/.test(m.number)) return 'Số áo từ 0 đến 999';
     if (!m.size) return 'Chọn size';
     if (printNames && nameLength(m.name) > LONG_NAME && !m.lines) return 'Chọn số dòng';
     return '';
   };
+  const showLines = printNames && rows.some((row) => nameLength(row.name) > LONG_NAME);
+  const sized = rows.filter((row) => row.size).length;
   const errors = team ? members.map(rowError) : [];
   const valid = members.length > 0 && errors.every((e) => !e);
   const nameLabel = printNames ? 'Tên in sau lưng' : 'Tên thành viên';
-  const columns = printNumbers ? 3 : 2;
-  const pasted = useMemo(
-    () => (pasteText.trim() ? parseRoster(pasteText, sizes, columns) : null),
-    [pasteText, sizes, columns],
-  );
-  const layout = useMemo(() => tableLayout(printNumbers, printNames), [printNumbers, printNames]);
   const duplicates = printNumbers
     ? [...new Set(members.map((m) => m.number).filter((n, i, all) => n && all.indexOf(n) !== i))]
     : [];
@@ -221,47 +170,40 @@ export function OrderListStep({
     return () => clearTimeout(timer);
   }, [valid, members, session.id]);
 
-  function makeTable() {
-    const n = Math.min(Math.max(Number(want) || 0, 0), MAX_ROWS);
-    if (!n) return;
-    setAsked(n);
-    setRows((current) =>
-      n <= current.length
-        ? current.slice(0, n)
-        : [...current, ...Array.from({ length: n - current.length }, blank)],
-    );
+  function changeCount(value: string) {
+    setWant(value);
+    setShowErrors(false);
+    setError('');
+    const n = Number(value);
+    if (Number.isInteger(n) && n > draft.length && n <= MAX_ROWS) {
+      setDraft([...draft, ...Array.from({ length: n - draft.length }, blank)]);
+    }
   }
 
   function removeRow(index: number) {
     const left = rows.filter((_, j) => j !== index);
-    setRows(left);
+    setDraft(left);
     setWant(String(left.length));
-    setAsked(left.length || null);
   }
 
   function editRow(index: number, patch: Partial<Member>) {
-    setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
-  }
-
-  function applyPaste() {
-    const parsed = parseRoster(pasteText, sizes, columns).rows;
-    if (!parsed.length) return;
-    setRows(parsed);
-    setWant(String(parsed.length));
-    setAsked(parsed.length);
-    setPasting(false);
-    setPasteText('');
+    setDraft((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   }
 
   function next() {
     if (!valid) {
       setShowErrors(true);
+      requestAnimationFrame(() =>
+        form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      );
       return;
     }
     const missing =
-      !team || single
+      !team || (single && !printNames && !printNumbers)
         ? []
-        : members.flatMap((m, i) => (!m.name || (printNumbers && !m.number) ? [i + 1] : []));
+        : members.flatMap((m, i) =>
+            (!m.name && (!single || printNames)) || (printNumbers && !m.number) ? [i + 1] : [],
+          );
     if (missing.length) {
       setUnfilled(missing);
       return;
@@ -290,112 +232,207 @@ export function OrderListStep({
   }
 
   return (
-    <section aria-label="Số lượng và size" className="space-y-6">
-      <div>
-        <h2 className="text-xl font-medium tracking-tight sm:text-2xl">
-          {team ? 'Danh sách áo của đội' : 'Bạn cần bao nhiêu áo mỗi size?'}
-        </h2>
-        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          {team
-            ? `Nhập số áo cần đặt, hoặc dán danh sách từ Excel. ${printNames ? 'Tên sẽ được in sau lưng.' : 'Tên chỉ để cửa hàng đóng gói, không in lên áo.'}`
-            : 'Một mẫu có thể đặt nhiều size. Giá tính theo tổng số áo.'}
-        </p>
-      </div>
-
-      {!team ? (
-        <div className="grid max-w-xl grid-cols-3 gap-3 sm:grid-cols-6">
-          {product.sizes.map((size) => (
-            <label key={size.id} className="flex flex-col gap-1 text-sm font-semibold">
-              <span>Size {size.name}</span>
-              <Input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={5000}
-                value={counts[size.id] ?? ''}
-                placeholder="0"
-                aria-label={`Số áo size ${size.name}`}
-                onChange={(e) =>
-                  setCounts({ ...counts, [size.id]: e.target.value.replace(/\D/g, '').slice(0, 4) })
-                }
+    <section ref={form} aria-label="Số lượng và size" className="space-y-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-10">
+        <div className="min-w-0 space-y-5">
+          <div className="flex items-center gap-4 sm:gap-6">
+            {frontImage && (
+              <img
+                src={frontImage}
+                alt="Mặt trước áo đã duyệt"
+                className="size-24 shrink-0 rounded-lg bg-surface-stone object-contain sm:size-36"
               />
-            </label>
-          ))}
-        </div>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-end gap-2">
-            <label className="flex flex-col gap-1 text-sm font-semibold">
-              <span>Bạn đặt bao nhiêu áo?</span>
-              <Input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={MAX_ROWS}
-                value={want}
-                className="w-32"
-                onChange={(e) => setWant(e.target.value.replace(/\D/g, '').slice(0, 4))}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    makeTable();
-                  }
-                }}
-              />
-            </label>
-            <Button
-              type="button"
-              onClick={makeTable}
-              disabled={!Number(want) || Number(want) === asked}
-            >
-              {asked ? 'Đổi số áo' : 'Tiếp tục'}
-            </Button>
-            <Button type="button" variant="outline" onClick={() => setPasting(true)}>
-              <ClipboardPaste aria-hidden="true" />
-              Dán từ Excel
-            </Button>
+            )}
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
+                {team ? 'Danh sách áo của đội' : 'Số lượng theo size'}
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                {team
+                  ? 'Nhập số lượng rồi chọn size cho từng áo.'
+                  : 'Nhập số lượng bên dưới từng size. Giá được tính theo tổng số áo.'}
+              </p>
+            </div>
           </div>
+          {!team ? (
+            <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+              {product.sizes.map((size) => (
+                <label
+                  key={size.id}
+                  className="flex flex-col gap-2 text-center text-sm font-medium"
+                >
+                  <span>{size.name}</span>
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    className="px-1 text-center tabular-nums"
+                    min={0}
+                    max={5000}
+                    value={counts[size.id] ?? ''}
+                    placeholder="0"
+                    aria-label={`Số áo size ${size.name}`}
+                    onChange={(e) =>
+                      setCounts({
+                        ...counts,
+                        [size.id]: e.target.value.replace(/\D/g, '').slice(0, 4),
+                      })
+                    }
+                  />
+                </label>
+              ))}
+            </div>
+          ) : (
+            <div>
+              <label htmlFor="team-count" className="text-sm font-semibold">
+                Bạn đặt bao nhiêu áo?
+              </label>
+              <div className="mt-2 flex flex-wrap items-center gap-3 sm:gap-5">
+                <div className="flex items-center rounded-lg border border-border-strong p-0.5 focus-within:border-foreground">
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    aria-label="Giảm số lượng"
+                    disabled={!countValid || count <= 1}
+                    onClick={() => changeCount(String(count - 1))}
+                  >
+                    <Minus />
+                  </Button>
+                  <Input
+                    id="team-count"
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={MAX_ROWS}
+                    value={want}
+                    placeholder="0"
+                    className="w-16 appearance-none border-0 px-0 text-center text-xl font-semibold tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none"
+                    aria-invalid={!countValid && (showErrors || want !== '')}
+                    onChange={(e) => changeCount(e.target.value)}
+                  />
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    aria-label="Tăng số lượng"
+                    disabled={count >= MAX_ROWS}
+                    onClick={() => changeCount(String(countValid ? count + 1 : 1))}
+                  >
+                    <Plus />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          )}
+          {team && !countValid && (showErrors || want !== '') && (
+            <p role="alert" className="text-sm text-destructive">
+              Nhập số lượng từ 1 đến {MAX_ROWS} áo.
+            </p>
+          )}
           {single && (
             <div
-              className="max-w-md space-y-3 rounded-md border border-border p-4"
+              className="flex flex-wrap items-end gap-3 text-sm font-semibold"
               data-testid="single-shirt"
             >
-              <label className="flex flex-col gap-1 text-sm font-semibold">
-                <span>Size áo</span>
-                <div className="w-40">
-                  <Select
-                    aria-label="Size áo"
-                    value={rows[0]?.size ?? ''}
-                    aria-invalid={showErrors && !rows[0]?.size}
-                    onChange={(e) => editRow(0, { size: e.target.value })}
-                  >
-                    <option value="">Chọn</option>
-                    {product.sizes.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
+              {printNames && (
+                <label className="flex min-w-0 basis-full flex-col gap-1.5 sm:flex-1">
+                  Tên in sau lưng
+                  <Input
+                    maxLength={40}
+                    value={rows[0].name}
+                    onChange={(e) => editRow(0, { name: e.target.value })}
+                  />
+                </label>
+              )}
+              {printNumbers && (
+                <label className="flex flex-1 flex-col gap-1.5 sm:max-w-24">
+                  Số áo
+                  <Input
+                    inputMode="numeric"
+                    maxLength={3}
+                    value={rows[0].number}
+                    onChange={(e) => editRow(0, { number: e.target.value.replace(/\D/g, '') })}
+                  />
+                </label>
+              )}
+              <label className="flex flex-1 flex-col gap-1.5 sm:max-w-36">
+                Size áo
+                <Select
+                  aria-label="Size áo"
+                  value={rows[0].size}
+                  aria-invalid={showErrors && !rows[0].size}
+                  onChange={(e) => editRow(0, { size: e.target.value })}
+                >
+                  <option value="">Chọn size</option>
+                  {product.sizes.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
               </label>
-              {(designName || designNumber) && (
-                <p className="text-sm text-muted-foreground">
-                  In theo thiết kế:{' '}
-                  {[designName && `tên ${designName}`, designNumber && `số ${designNumber}`]
-                    .filter(Boolean)
-                    .join(', ')}
-                  .
-                </p>
+              {printNames && nameLength(rows[0].name) > LONG_NAME && (
+                <label className="flex basis-full flex-col gap-1.5">
+                  Số dòng in tên
+                  <Select
+                    value={rows[0].lines}
+                    aria-invalid={showErrors && !rows[0].lines}
+                    onChange={(e) => editRow(0, { lines: e.target.value })}
+                  >
+                    <option value="">Chọn số dòng</option>
+                    <option value="1">1 dòng</option>
+                    <option value="2">2 dòng</option>
+                  </Select>
+                </label>
               )}
             </div>
           )}
-          {!single && asked !== null && rows.length > 0 && (
+          {rows.length > 1 && (
+            <div className="space-y-2">
+              <div className="flex justify-between gap-2 text-sm">
+                <span className="font-medium">Đã chọn size</span>
+                <span className="tabular-nums">
+                  {sized} / {rows.length} áo
+                </span>
+              </div>
+              <div
+                className="h-1.5 overflow-hidden rounded-full bg-surface-subtle"
+                aria-hidden="true"
+              >
+                <div
+                  className="h-full bg-[#24483d]"
+                  style={{ width: `${(sized / rows.length) * 100}%` }}
+                />
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {printNames
+                  ? 'Tên sẽ được in sau lưng áo.'
+                  : 'Tên chỉ dùng để đóng gói, không in lên áo.'}
+              </p>
+            </div>
+          )}
+        </div>
+        <aside className="self-start space-y-3">
+          <h3 className="flex items-center gap-2 font-semibold">
+            <Ruler className="size-5" aria-hidden="true" />
+            Bảng size tham khảo
+          </h3>
+          <SizePicker
+            sizes={product.sizes}
+            selected={single ? rows[0]?.size : undefined}
+            choose={single ? (id) => editRow(0, { size: id }) : undefined}
+          />
+        </aside>
+      </div>
+      {team && (
+        <>
+          {rows.length > 1 && (
             // One layout for both sizes: a row per person on wide screens, a two-line card on phones.
             <div
               role="table"
               aria-label="Danh sách áo"
-              className="rounded-md border border-border text-sm"
-              style={layout}
+              className="rounded-lg border border-border text-sm"
+              style={tableLayout(printNumbers, showLines)}
             >
               <div
                 role="row"
@@ -415,7 +452,7 @@ export function OrderListStep({
                 <span role="columnheader" style={{ gridArea: 'size' }}>
                   Size
                 </span>
-                {printNames && (
+                {showLines && (
                   <span role="columnheader" style={{ gridArea: 'lines' }}>
                     Tên dài
                   </span>
@@ -432,7 +469,7 @@ export function OrderListStep({
                     role="row"
                     key={i}
                     className={cn(
-                      'grid grid-cols-[var(--cols-phone)] items-start gap-x-2 gap-y-2 border-t border-border px-2 py-2 [grid-template-areas:var(--areas-phone)] [&:nth-child(2)]:border-t-0 sm:grid-cols-[var(--cols-wide)] sm:gap-y-0 sm:py-1.5 sm:[grid-template-areas:var(--areas-wide)]',
+                      'grid grid-cols-[var(--cols-phone)] items-start gap-x-2 gap-y-2 border-t border-border px-2 py-3 focus-within:bg-[#f5f8f5] [grid-template-areas:var(--areas-phone)] [&:nth-child(2)]:border-t-0 sm:grid-cols-[var(--cols-wide)] sm:gap-y-0 sm:py-2.5 sm:[grid-template-areas:var(--areas-wide)]',
                       problem && 'bg-status-danger-bg/40',
                     )}
                   >
@@ -448,7 +485,7 @@ export function OrderListStep({
                         aria-label={`Tên dòng ${i + 1}`}
                         maxLength={40}
                         value={row.name}
-                        className="h-9"
+                        className="sm:h-10"
                         placeholder={nameLabel}
                         onChange={(e) => editRow(i, { name: e.target.value })}
                       />
@@ -463,7 +500,7 @@ export function OrderListStep({
                           inputMode="numeric"
                           maxLength={3}
                           value={row.number}
-                          className="h-9 tabular-nums"
+                          className="sm:h-10 tabular-nums"
                           placeholder="Số áo"
                           aria-invalid={showErrors && !!row.number && !/^\d{1,3}$/.test(row.number)}
                           onChange={(e) =>
@@ -476,7 +513,7 @@ export function OrderListStep({
                       <Select
                         aria-label={`Size dòng ${i + 1}`}
                         value={row.size}
-                        className="h-9"
+                        className="sm:h-10"
                         aria-invalid={showErrors && !row.size}
                         onChange={(e) => editRow(i, { size: e.target.value })}
                       >
@@ -488,7 +525,7 @@ export function OrderListStep({
                         ))}
                       </Select>
                     </div>
-                    {printNames && (
+                    {showLines && (
                       <div
                         role="cell"
                         className={cn('min-w-0', !long && 'max-sm:hidden')}
@@ -498,7 +535,8 @@ export function OrderListStep({
                           <Select
                             aria-label={`Số dòng tên dòng ${i + 1}`}
                             value={row.lines}
-                            className="h-9"
+                            aria-invalid={showErrors && !row.lines}
+                            className="sm:h-10"
                             onChange={(e) => editRow(i, { lines: e.target.value })}
                           >
                             <option value="">Tên dài: chọn</option>
@@ -531,9 +569,8 @@ export function OrderListStep({
                   size="xs"
                   disabled={rows.length >= MAX_ROWS}
                   onClick={() => {
-                    setRows([...rows, blank()]);
+                    setDraft([...rows, blank()]);
                     setWant(String(rows.length + 1));
-                    setAsked(rows.length + 1);
                   }}
                 >
                   <Plus aria-hidden="true" />
@@ -550,19 +587,10 @@ export function OrderListStep({
         </>
       )}
 
-      <details className="max-w-md text-sm">
-        <summary className="cursor-pointer font-medium">Bảng size tham khảo</summary>
-        <div className="mt-2">
-          <SizePicker sizes={product.sizes} />
-        </div>
-      </details>
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
+      <div className="flex flex-col gap-4 rounded-xl bg-surface-subtle p-4 sm:p-5 md:flex-row md:items-center md:justify-between">
         <div className="text-sm">
-          <p className="text-muted-foreground">
-            Tổng{' '}
-            <strong className="font-medium text-foreground tabular-nums">{members.length}</strong>{' '}
-            áo
+          <p className="mb-1 text-base font-semibold">
+            Tổng <strong className="font-semibold tabular-nums">{members.length}</strong> áo
           </p>
           <p data-testid="order-list-quote" aria-live="polite" aria-busy={pricing}>
             {!members.length ? (
@@ -570,8 +598,10 @@ export function OrderListStep({
             ) : !valid ? (
               <span className="text-muted-foreground">
                 {single
-                  ? 'Chọn size để xem giá tạm tính'
-                  : 'Chọn đủ size các dòng để tính tổng tiền'}
+                  ? errors[0] + ' để xem giá tạm tính'
+                  : sized < rows.length
+                    ? 'Chọn đủ size các dòng để tính tổng tiền'
+                    : 'Kiểm tra thông tin in trên áo'}
               </span>
             ) : pricing && !quote ? (
               <span className="text-muted-foreground">Đang tính giá…</span>
@@ -587,18 +617,18 @@ export function OrderListStep({
               {error}
             </p>
           )}
-          {showErrors && !valid && !error && (
+          {showErrors && !valid && !error && (!team || countValid) && (
             <p className="mt-1 text-xs font-medium text-destructive">
               {!members.length
                 ? 'Hãy nhập số lượng áo.'
                 : single
-                  ? 'Hãy chọn size áo.'
-                  : 'Còn dòng chưa điền đủ.'}
+                  ? errors[0]
+                  : `Dòng ${errors.findIndex(Boolean) + 1}: ${errors.find(Boolean)}.`}
             </p>
           )}
         </div>
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" onClick={onBack}>
+        <div className="flex shrink-0 flex-col-reverse gap-2 sm:flex-row">
+          <Button type="button" variant="ghost" onClick={onBack}>
             Quay lại: Thiết kế
           </Button>
           <Button type="button" disabled={busy} onClick={next}>
@@ -625,47 +655,6 @@ export function OrderListStep({
             </Button>
             <Button type="button" onClick={() => void save()}>
               Đúng, tiếp tục
-            </Button>
-          </div>
-        </Modal>
-      )}
-
-      {pasting && (
-        <Modal title="Dán danh sách từ Excel" close={() => setPasting(false)} className="max-w-lg">
-          <p className="text-sm text-muted-foreground">
-            Mỗi dòng một người, các cột cách nhau bằng tab hoặc dấu phẩy:{' '}
-            {printNumbers ? 'tên, số áo, size' : 'tên, size'}. Ví dụ:{' '}
-            <span className="font-mono text-xs">
-              {printNumbers ? 'Minh Anh, 10, M' : 'Minh Anh, M'}
-            </span>
-          </p>
-          <Textarea
-            aria-label="Danh sách dán vào"
-            rows={8}
-            value={pasteText}
-            onChange={(e) => setPasteText(e.target.value)}
-            className="mt-3 font-mono text-xs"
-          />
-          {pasted && (
-            <p role="status" className="mt-2 text-xs text-muted-foreground tabular-nums">
-              Đọc được {pasted.rows.length} người.
-            </p>
-          )}
-          {pasted && pasted.extra > 0 && (
-            <p
-              className="mt-2 rounded-md border border-status-pending-border bg-status-pending-bg px-3 py-2 text-xs leading-relaxed text-status-pending-fg"
-              data-testid="paste-extra-columns"
-            >
-              Có {pasted.extra} dòng nhiều hơn {columns} cột. Cột thừa như ghi chú sẽ bị nối vào
-              tên. Bạn nên xóa cột đó trong Excel rồi dán lại.
-            </p>
-          )}
-          <div className="mt-3 flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setPasting(false)}>
-              Hủy
-            </Button>
-            <Button type="button" disabled={!pasteText.trim()} onClick={applyPaste}>
-              Dùng danh sách này
             </Button>
           </div>
         </Modal>
@@ -707,7 +696,7 @@ export function LockedOrderList({
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-5">
         <div className="text-sm">
-          <p className="text-muted-foreground">
+          <p className="mb-1 text-base font-semibold">
             Tổng <strong className="font-medium text-foreground tabular-nums">{total}</strong> áo
           </p>
           <p data-testid="order-list-quote">

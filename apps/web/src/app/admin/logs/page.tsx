@@ -18,6 +18,7 @@ import { listAiJobs, listLogs } from '@/lib/admin-api';
 const ACTION_LABELS: Record<string, string> = {
   USER_CREATED: 'Tạo tài khoản',
   USER_UPDATED: 'Sửa tài khoản',
+  PASSWORD_RESET: 'Đặt lại mật khẩu',
   PRODUCT_CREATED: 'Tạo sản phẩm',
   PRODUCT_UPDATED: 'Sửa sản phẩm',
   TICKET_ANSWERED: 'Trả lời hỗ trợ',
@@ -48,6 +49,8 @@ function detail(action: string, raw: unknown): string {
       return `${STATE_LABELS[text(d.from)] ?? d.from} → ${STATE_LABELS[text(d.to)] ?? d.to}`;
     case 'USER_CREATED':
       return `${text(d.name)} · ${text(d.email)} · ${ROLE_NAMES[text(d.role)] ?? d.role}`;
+    case 'PASSWORD_RESET':
+      return `${text(d.name)} · ${text(d.email)}`;
     case 'USER_UPDATED':
       return [
         text(d.name),

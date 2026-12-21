@@ -1,4 +1,4 @@
-import { type OrderStatus } from '@shirt-design/shared';
+import { type CustomerCheck, type CustomerReply, type OrderStatus } from '@shirt-design/shared';
 import { type Option, type Quote } from './catalog';
 import { api } from './client';
 import { type Member } from './design';
@@ -26,7 +26,9 @@ export type OrderEventAction =
   | 'RECEIVE'
   | 'START_PRODUCTION'
   | 'COMPLETE_PRODUCTION'
-  | 'SHIP';
+  | 'SHIP'
+  | 'CUSTOMER_CONFIRMED'
+  | 'CUSTOMER_CHANGES';
 
 export const ORDER_EVENT_LABELS: Record<OrderEventAction, string> = {
   CREATED: 'Bạn đã gửi đơn',
@@ -39,6 +41,8 @@ export const ORDER_EVENT_LABELS: Record<OrderEventAction, string> = {
   START_PRODUCTION: 'Xưởng đã bắt đầu sản xuất',
   COMPLETE_PRODUCTION: 'Xưởng đã sản xuất xong',
   SHIP: 'Xưởng đã gửi hàng',
+  CUSTOMER_CONFIRMED: 'Bạn đã xác nhận đơn đúng',
+  CUSTOMER_CHANGES: 'Bạn đã báo cần sửa đơn',
 };
 
 export interface AppliedDiscount {
@@ -66,6 +70,12 @@ export interface Order {
   balanceDue?: number;
   note: string;
   nextContactAt: string | null;
+  revision: number;
+  /** The customer's own check after the deposit; see `customerCheck` in the shared package. */
+  customerReply: CustomerReply | null;
+  customerRepliedAt: string | null;
+  confirmDueAt: string | null;
+  customerCheck: CustomerCheck | null;
   snapshot: {
     product: Option & { shirtType: string };
     colour: Option & { hex: string };
@@ -99,6 +109,12 @@ export interface OrderDetail extends Order {
 export const listOrders = () => api<Order[]>('/orders');
 
 export const getOrder = (id: string) => api<OrderDetail>(`/orders/${id}`);
+
+/** "Đơn đúng, xác nhận" or "Cần sửa", answered on the order the customer saw. */
+export const replyToOrder = (
+  id: string,
+  body: { reply: CustomerReply; revision: number; note?: string },
+) => api<Order>(`/orders/${id}/reply`, { method: 'POST', body: JSON.stringify(body) });
 
 export interface CheckoutDetails {
   contactName: string;

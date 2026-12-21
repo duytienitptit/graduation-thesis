@@ -21,7 +21,7 @@ describe('designers', () => {
   });
 
   it('shows a designer their own state, and starts them as free', async () => {
-    const token = await login('designer2@example.test');
+    const token = await login('designer.bao@faxtech.vn');
     const res = await request(app.getHttpServer())
       .get('/designers/me')
       .set('Authorization', `Bearer ${token}`)
@@ -30,7 +30,7 @@ describe('designers', () => {
   });
 
   it('is for designers only', async () => {
-    const token = await login('khach@example.test');
+    const token = await login('minhkhang.nguyen@gmail.com');
     await request(app.getHttpServer())
       .get('/designers/me')
       .set('Authorization', `Bearer ${token}`)

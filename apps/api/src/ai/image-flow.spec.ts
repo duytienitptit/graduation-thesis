@@ -9,10 +9,10 @@ import { Clock } from '../common/clock.js';
 import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeAdapter } from '../realtime/realtime.adapter.js';
-import { FakeImageProvider } from './fake-image.provider.js';
 import { DAILY_IMAGE_LIMIT, ImageJobsService } from './image-jobs.service.js';
 import { ImageProvider, ImageProviderError, ImageRequest, ImageResult } from './image-provider.js';
 import { IMAGE_JOB_EVENT } from './image.processor.js';
+import { StubImageProvider, TEST_PNG } from '../testing/image-stub.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
 
 // Runs against the real PostgreSQL, Redis and MinIO; only the image API is scripted.
@@ -20,19 +20,19 @@ class ScriptedProvider extends ImageProvider {
   calls: ImageRequest[] = [];
   failures: Error[] = [];
   gate: Promise<void> = Promise.resolve();
-  private fake = new FakeImageProvider();
+  private stub = new StubImageProvider();
 
   async generate(req: ImageRequest): Promise<ImageResult> {
     this.calls.push(req);
     await this.gate;
     const failure = this.failures.shift();
     if (failure) throw failure;
-    return this.fake.generate(req);
+    return this.stub.generate(req);
   }
 }
 
 const RETRYABLE = () => new ImageProviderError('Image API returned 503', true);
-const FINAL = () => new ImageProviderError('Image API returned no image (SAFETY)', false);
+const FINAL = () => new ImageProviderError('Image API returned 403 (PERMISSION_DENIED)', false);
 
 describe('AI image flow', () => {
   let app: INestApplication;
@@ -164,12 +164,12 @@ describe('AI image flow', () => {
 
     customer = await newCustomer();
     other = await newCustomer();
-    designerToken = await login('designer@example.test');
-    managerToken = await login('quanli@example.test');
+    designerToken = await login('designer.nhi@faxtech.vn');
+    managerToken = await login('quanly.anh@faxtech.vn');
 
     logoId = await app.get(FilesPort).saveImage(customer.id, {
       mimeType: 'image/png',
-      data: (await new FakeImageProvider().generate({ prompt: 'logo', images: [] })).image.data,
+      data: TEST_PNG,
     });
   });
 
@@ -197,7 +197,7 @@ describe('AI image flow', () => {
     expect(res.body.status).toBe('QUEUED');
 
     const job = await finished(res.body.id);
-    expect(job).toMatchObject({ status: 'DONE', model: 'fake', attempts: 1, kind: 'CREATE' });
+    expect(job).toMatchObject({ status: 'DONE', model: 'stub', attempts: 1, kind: 'CREATE' });
     expect(job.durationMs).toBeGreaterThanOrEqual(0);
     expect(job.finishedAt).not.toBeNull();
     expect(Number(job.costUsd)).toBe(0);
@@ -220,6 +220,8 @@ describe('AI image flow', () => {
     const res = await create(sessionId).expect(201);
     const job = await finished(res.body.id);
     expect(job).toMatchObject({ status: 'DONE', attempts: 3, error: null });
+    // The provider picks the main or the backup model by the try.
+    expect(provider.calls.map((call) => call.attempt)).toEqual([0, 1, 2]);
   });
 
   it('reports failure after the retries, uses no credit, and can be tried again', async () => {
@@ -247,7 +249,7 @@ describe('AI image flow', () => {
     const res = await create(sessionId).expect(201);
     const job = await finished(res.body.id);
     expect(job).toMatchObject({ status: 'FAILED', attempts: 1 });
-    expect(job.error).toContain('SAFETY');
+    expect(job.error).toContain('PERMISSION_DENIED');
   });
 
   it('marks the job failed and uses no credit when the queue is down', async () => {

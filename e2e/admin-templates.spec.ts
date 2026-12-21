@@ -17,12 +17,13 @@ test('a manager adds a template that customers then see in the gallery, and hide
   await admin.getByRole('button', { name: 'Thêm mẫu' }).click();
 
   const form = admin.getByRole('dialog');
-  await form
-    .locator('input[type=file]')
-    .setInputFiles({ name: 'mau.png', mimeType: 'image/png', buffer: PNG });
   await form.getByLabel('Tên mẫu *').fill(name);
   await form.getByLabel('Dòng phụ trên thẻ').fill('Robot · Minh họa giữa ngực');
   await form.getByLabel('Loại áo').selectOption('PRINTED');
+  // A printed shirt has one picture; only team kits ask for the back too.
+  await form
+    .locator('input[type=file]')
+    .setInputFiles({ name: 'mau.png', mimeType: 'image/png', buffer: PNG });
   await form.getByLabel('Phong cách').selectOption('cute');
   await form.getByText('Bạn bè', { exact: true }).click();
   await form
@@ -37,7 +38,7 @@ test('a manager adds a template that customers then see in the gallery, and hide
 
   // A visitor's gallery shows it with its picture.
   const visitor = await browser.newPage();
-  await visitor.goto('/gallery');
+  await visitor.goto('/gallery?loai=PRINTED');
   const picture = visitor.getByRole('img', { name });
   // New templates go last, and gallery pictures load lazily, so scroll to it first.
   await picture.scrollIntoViewIfNeeded();

@@ -98,7 +98,7 @@ function Tasks() {
                     <strong>
                       {t.productName}
                       {t.targetView &&
-                        `, chỉ ${({ BACK: 'mặt sau', CLOSE_UP: 'góc cận', EXTRA: 'góc thêm' } as Record<string, string>)[t.targetView] ?? t.targetView}`}
+                        `, chỉ ${({ FRONT: 'mặt trước', BACK: 'mặt sau', CLOSE_UP: 'góc cận', EXTRA: 'góc thêm' } as Record<string, string>)[t.targetView] ?? t.targetView}`}
                     </strong>
                     <small className="block">{t.requirement}</small>
                   </td>

@@ -4,7 +4,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
 import { Button } from '@/components/ui/button';
-import { apiUrl, getDesignerTasks, type TaskMessage } from '@/lib/api';
+import { socketUrl, getDesignerTasks, type TaskMessage } from '@/lib/api';
 import { useApp } from '@/lib/app-context';
 
 type Permission = NotificationPermission | 'unsupported';
@@ -69,7 +69,7 @@ export function DesignerNotices() {
       );
     };
 
-    const socket = io(apiUrl, { withCredentials: true });
+    const socket = io(socketUrl, { withCredentials: true });
     // Also after a reconnect, which covers anything missed while offline.
     socket.on('connect', check);
     socket.on('design.queue', check);

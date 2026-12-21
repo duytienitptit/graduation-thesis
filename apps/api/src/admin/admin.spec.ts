@@ -167,6 +167,71 @@ describe('admin', () => {
       ).toBe(1);
     });
 
+    it('finds accounts by part of the name or email', async () => {
+      const someone = await person(Role.CUSTOMER);
+      const name = `Trần Tìm ${someone.id}`;
+      await prisma.user.update({ where: { id: someone.id }, data: { name } });
+      const ids = async (q: string) => {
+        const res = await get(admin, `/admin/users?q=${encodeURIComponent(q)}`).expect(200);
+        return res.body.map((user: { id: string }) => user.id);
+      };
+      expect(await ids(` ${name.toUpperCase()} `)).toEqual([someone.id]);
+      expect(await ids(someone.email.slice(0, 30))).toEqual([someone.id]);
+      expect(await ids('khong-co-ai-ten-nay')).toEqual([]);
+      expect((await ids('')).length).toBeGreaterThan(1);
+    });
+
+    it('sets a temporary password, logs the account out and records it without the password', async () => {
+      const someone = await person(Role.CUSTOMER);
+      await prisma.passwordReset.create({
+        data: {
+          hash: crypto.randomUUID(),
+          userId: someone.id,
+          expiresAt: new Date(Date.now() + 60_000),
+        },
+      });
+      const disconnect = jest.spyOn(app.get(RealtimeGateway), 'disconnectUser');
+      const res = await send('post', admin, `/admin/users/${someone.id}/password`, {
+        password: 'mat-khau-tam-1',
+      }).expect(200);
+      expect(res.body).toMatchObject({ id: someone.id });
+      expect(res.body).not.toHaveProperty('passwordHash');
+
+      await get(someone, '/auth/me').expect(401);
+      expect(disconnect).toHaveBeenCalledWith(someone.id);
+      expect(await prisma.passwordReset.count({ where: { userId: someone.id } })).toBe(0);
+      await request(server())
+        .post('/auth/login')
+        .send({ email: someone.email, password: 'mat-khau-tam-1' })
+        .expect(200);
+
+      const logs = await prisma.auditLog.findMany({ where: { entityId: someone.id } });
+      expect(logs).toHaveLength(1);
+      expect(logs[0]).toMatchObject({ actorId: admin.id, action: 'PASSWORD_RESET' });
+      expect(JSON.stringify(logs)).not.toContain('mat-khau');
+    });
+
+    it('resets a password for admins only, with a valid one, and never their own', async () => {
+      const someone = await person(Role.CUSTOMER);
+      const path = `/admin/users/${someone.id}/password`;
+      const password = 'mat-khau-tam-1';
+      const staff = [await person(Role.PRODUCTION), await person(Role.DESIGNER), customer];
+      for (const who of staff) await send('post', who, path, { password }).expect(403);
+      await request(server()).post(path).send({ password }).expect(401);
+      for (const bad of ['ngan', 'x'.repeat(129)]) {
+        await send('post', admin, path, { password: bad }).expect(400);
+      }
+      await send('post', admin, `/admin/users/${crypto.randomUUID()}/password`, {
+        password,
+      }).expect(404);
+      const own = await send('post', admin, `/admin/users/${admin.id}/password`, {
+        password,
+      }).expect(409);
+      expect(own.body.code).toBe('own-password');
+      await get(admin, '/auth/me').expect(200);
+      await get(someone, '/auth/me').expect(200);
+    });
+
     it('pauses a free designer who is switched off or moved to another role', async () => {
       const off = await person(Role.DESIGNER, { state: 'FREE' });
       await update(off.id, { role: 'DESIGNER', active: false }).expect(200);

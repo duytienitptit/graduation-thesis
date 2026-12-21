@@ -1,4 +1,14 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { IsOptional, Matches } from 'class-validator';
 import { Page } from '../common/paging.js';
 import { Role } from '../generated/prisma/enums.js';
@@ -6,7 +16,7 @@ import { CurrentUser, Roles } from '../integrations/auth/auth.decorators.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
 import { AdminReportsService } from './admin-reports.service.js';
 import { AdminUsersService } from './admin-users.service.js';
-import { CreateUserDto, UpdateUserDto } from './admin.dto.js';
+import { CreateUserDto, ResetPasswordDto, UpdateUserDto, UserSearchDto } from './admin.dto.js';
 import { StatsService } from './stats.service.js';
 
 class DayRangeDto {
@@ -46,8 +56,8 @@ export class AdminController {
   }
 
   @Get('users')
-  listUsers(@Page() page: number) {
-    return this.users.list(page);
+  listUsers(@Page() page: number, @Query() search: UserSearchDto) {
+    return this.users.list(page, search.q);
   }
 
   @Post('users')
@@ -62,6 +72,17 @@ export class AdminController {
     @Body() body: UpdateUserDto,
   ) {
     return this.users.update(admin, id, body);
+  }
+
+  /** A temporary password, for someone who cannot open the reset email. */
+  @Post('users/:id/password')
+  @HttpCode(200)
+  resetPassword(
+    @CurrentUser() admin: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: ResetPasswordDto,
+  ) {
+    return this.users.resetPassword(admin, id, body.password);
   }
 
   @Get('ai-jobs')
