@@ -6,12 +6,8 @@ import { Answers } from './answers.js';
  * seeded templates of the shirt type use. A team kit's pattern follows the template picture.
  */
 export const USUAL_DEFAULTS: Record<ShirtType, Answers> = {
-  PRINTED: {
-    image_style: 'cartoon',
-    print_placement: 'large-centre-chest',
-    back_print: 'plain',
-    has_text: 'no',
-  },
+  // The customer describes a change to the picture, so a print answers nothing.
+  PRINTED: {},
   FOOTBALL: {
     pattern: 'custom-description',
     pattern_description: 'Giữ họa tiết và phối màu như ảnh mẫu.',

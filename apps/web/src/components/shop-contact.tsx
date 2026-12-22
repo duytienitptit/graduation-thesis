@@ -1,55 +1,91 @@
-import Link from 'next/link';
-import { MessageCircle, Phone, Send } from 'lucide-react';
-import { buttonVariants } from '@/components/ui/button';
-import { cn } from '@/lib/utils';
-import { SHOP_PHONE_LABEL, SHOP_PHONE_URL, SHOP_ZALO_URL, supportUrl } from '@/lib/contact';
+'use client';
 
-/** Ways to reach the shop when the customer cannot go on alone. */
-export function ShopContact({
-  title,
-  subject,
-  body,
-  className,
-}: {
-  title: string;
-  /** Filled into a new support question. */
-  subject: string;
-  body: string;
-  className?: string;
-}) {
+import { useState } from 'react';
+import { usePathname } from 'next/navigation';
+import { Modal } from '@/components/common';
+import { buttonVariants } from '@/components/ui/button';
+import { SHOP_PHONE, SHOP_PHONE_LABEL, SHOP_ZALO_URL } from '@/lib/contact';
+import { cn } from '@/lib/utils';
+
+export function ZaloContact() {
+  const [open, setOpen] = useState(false);
+  const path = usePathname();
+  const inChat = path.startsWith('/design/') || path.startsWith('/messages');
   return (
-    <div
-      data-testid="shop-contact"
-      className={cn('rounded-md border border-border bg-surface-subtle p-4', className)}
-    >
-      <p className="text-sm font-medium text-foreground">{title}</p>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Gọi hoặc nhắn Zalo{' '}
-        <span className="font-medium text-foreground tabular-nums">{SHOP_PHONE_LABEL}</span>, hoặc
-        gửi câu hỏi kèm mã thiết kế.
-      </p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <a href={SHOP_PHONE_URL} className={buttonVariants({ size: 'sm' })}>
-          <Phone aria-hidden="true" />
-          Gọi cửa hàng
-        </a>
-        <a
-          href={SHOP_ZALO_URL}
-          target="_blank"
-          rel="noreferrer"
-          className={buttonVariants({ size: 'sm', variant: 'outline' })}
+    <>
+      <button
+        type="button"
+        aria-label="Liên hệ Zalo"
+        aria-haspopup="dialog"
+        title="Liên hệ Zalo"
+        onClick={() => setOpen(true)}
+        className={cn(
+          'fixed z-40 grid place-items-center rounded-full bg-[#0068ff] text-white shadow-lg ring-4 ring-white/90 transition-colors hover:bg-[#0056d6] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600',
+          inChat
+            ? 'right-3 bottom-[calc(1rem+var(--bottom-bar,0px))] size-12 max-[1300px]:static max-[1300px]:size-9 max-[1300px]:shadow-none max-[1300px]:ring-0'
+            : 'right-4 bottom-[calc(1.25rem+var(--bottom-bar,0px))] size-12 sm:right-6 sm:size-14',
+        )}
+      >
+        <svg aria-hidden="true" viewBox="0 0 48 48" className="size-full">
+          <path
+            fill="white"
+            d="M24 7C13 7 5 14 5 23c0 5 2 9 7 12l-2 6 9-3c13 3 24-4 24-15C43 14 35 7 24 7Z"
+          />
+          <text
+            x="24"
+            y="28"
+            textAnchor="middle"
+            fill="#0068ff"
+            fontFamily="Arial,sans-serif"
+            fontSize="14"
+            fontWeight="bold"
+            letterSpacing="-.7"
+          >
+            Zalo
+          </text>
+        </svg>
+      </button>
+      {open && (
+        <Modal
+          title="Liên hệ qua Zalo"
+          close={() => setOpen(false)}
+          className="max-w-sm rounded-3xl"
         >
-          <MessageCircle aria-hidden="true" />
-          Nhắn Zalo
-        </a>
-        <Link
-          href={supportUrl(subject, body)}
-          className={buttonVariants({ size: 'sm', variant: 'outline' })}
-        >
-          <Send aria-hidden="true" />
-          Gửi câu hỏi
-        </Link>
-      </div>
+          <div className="text-center">
+            <p className="text-sm text-muted-foreground">
+              Mở Zalo và quét mã để nhắn tin với FaxTech.
+            </p>
+            <img
+              src={`/zalo-${SHOP_PHONE}.png`}
+              width={222}
+              height={222}
+              alt={`Mã QR Zalo ${SHOP_PHONE}`}
+              className="mx-auto my-3"
+            />
+            <p className="mb-4 text-lg font-semibold tabular-nums">{SHOP_PHONE_LABEL}</p>
+            <a
+              href={SHOP_ZALO_URL}
+              target="_blank"
+              rel="noreferrer"
+              className={cn(buttonVariants(), 'w-full bg-[#0068ff] hover:bg-[#0056d6]')}
+            >
+              Nhắn tin trên Zalo
+            </a>
+          </div>
+        </Modal>
+      )}
+    </>
+  );
+}
+
+export function ShopContact({ designId }: { designId: string }) {
+  return (
+    <div data-testid="shop-contact" className="mt-4 rounded-md bg-surface-subtle p-4 text-sm">
+      Cần hỗ trợ đặt cọc?{' '}
+      <a href={SHOP_ZALO_URL} target="_blank" rel="noreferrer" className="font-medium underline">
+        Nhắn Zalo cho FaxTech
+      </a>{' '}
+      và gửi mã thiết kế <span className="break-all">{designId}</span>.
     </div>
   );
 }

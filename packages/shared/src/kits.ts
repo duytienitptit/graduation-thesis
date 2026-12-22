@@ -18,6 +18,20 @@ export const KIT_COLOURS = [
 ] as const;
 export type KitColour = (typeof KIT_COLOURS)[number];
 
+/**
+ * The 6 shirts a print goes on (2026-12-22). Each has a picture of the blank shirt, named after its
+ * id: small in `apps/web/public/demo/`, full size in `apps/api/assets/blanks/`.
+ */
+export const PRINTED_COLOURS = [
+  { id: 'black', name: 'Đen', hex: '#121212' },
+  { id: 'white', name: 'Trắng', hex: '#f8f8f6' },
+  { id: 'beige', name: 'Be', hex: '#cec0a7' },
+  { id: 'navy', name: 'Xanh navy', hex: '#1d2d50' },
+  { id: 'washed-grey', name: 'Xám wash', hex: '#757677' },
+  { id: 'washed-black', name: 'Đen wash', hex: '#363637' },
+] as const;
+export type PrintedColour = (typeof PRINTED_COLOURS)[number]['id'];
+
 export const KIT_CUTS = ['men', 'women'] as const;
 export type KitCut = (typeof KIT_CUTS)[number];
 
@@ -82,9 +96,6 @@ export const BACK_NUMBER_HEIGHT = 0.62;
 
 export const KIT_INKS = { light: '#ffffff', dark: '#111111' } as const;
 export type KitInk = keyof typeof KIT_INKS;
-
-/** Width : height of a blank-base picture. */
-export const KIT_FRAME = { width: 750, height: 1000 } as const;
 
 /** Every blank base is made in one frame, so they share one set of zones. */
 export const standardZones = (ink: KitInk): KitZones => ({

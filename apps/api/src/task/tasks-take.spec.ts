@@ -108,14 +108,14 @@ describe('taking a task on the web', () => {
     await app.close();
   });
 
-  it('lists waiting tasks to every designer, oldest first, with the reference image', async () => {
+  it('lists waiting tasks to every designer, newest first, with the reference image', async () => {
     const designer = await person(Role.DESIGNER, 'PAUSED');
     const first = await waitingTask();
     const second = await waitingTask();
 
     const { waiting } = await myTasks(designer);
     const ids = waiting.map((row: { id: string }) => row.id);
-    expect(ids.indexOf(first.id)).toBeLessThan(ids.indexOf(second.id));
+    expect(ids.indexOf(second.id)).toBeLessThan(ids.indexOf(first.id));
     expect(waiting.find((row: { id: string }) => row.id === first.id)).toMatchObject({
       productName: 'Áo in hình',
       colourName: 'Đen',
@@ -144,7 +144,7 @@ describe('taking a task on the web', () => {
     emit.mockRestore();
 
     const mine = await myTasks(taker);
-    expect(mine.current.id).toBe(task.id);
+    expect(mine.current.map((row: { id: string }) => row.id)).toEqual([task.id]);
     expect(mine.waiting.map((row: { id: string }) => row.id)).not.toContain(task.id);
 
     const late = await take(other, task.id).expect(409);
@@ -182,10 +182,10 @@ describe('taking a task on the web', () => {
     ).toBe('FREE');
   });
 
-  it('refuses a designer who is busy or paused, and anyone who is not a designer', async () => {
+  it('refuses a paused designer, and anyone who is not a designer', async () => {
     const paused = await person(Role.DESIGNER, 'PAUSED');
     const task = await waitingTask();
-    expect((await take(paused, task.id).expect(409)).body.code).toBe('designer-busy');
+    expect((await take(paused, task.id).expect(409)).body.code).toBe('designer-paused');
     expect((await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).status).toBe(
       'WAITING',
     );

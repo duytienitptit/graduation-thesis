@@ -7,6 +7,8 @@ export interface ImageRequest {
   prompt: string;
   /** Reference images sent along with the prompt. */
   images: ImageInput[];
+  /** A PNG as large as the first image: only its white part may change. */
+  mask?: ImageInput;
   /** Which try of the job this is, from 0. The second try goes to the backup model. */
   attempt?: number;
 }

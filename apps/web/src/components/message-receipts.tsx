@@ -1,33 +1,84 @@
 'use client';
 
-import { useEffect } from 'react';
-import { io } from 'socket.io-client';
-import { socketUrl, markMessagesReceived, type TaskMessage } from '@/lib/api';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  markMessagesReceived,
+  listConversations,
+  type Conversation,
+  type TaskMessage,
+} from '@/lib/api';
 import { useApp } from '@/lib/app-context';
+import { onSocket } from '@/lib/socket';
 
-/**
- * On every page of a customer or designer: tells the API that messages sent to them have
- * arrived, so the writer sees "Đã nhận" before the chat itself is opened.
- */
-export function MessageReceipts() {
+interface Inbox {
+  threads: Conversation[] | null;
+  error: boolean;
+  refresh: () => void;
+}
+const InboxContext = createContext<Inbox>({ threads: null, error: false, refresh: () => {} });
+export const useInbox = () => useContext(InboxContext);
+
+/** Receipts and inbox updates for the signed-in account, on every page. */
+export function MessageReceipts({ children }: { children: ReactNode }) {
   const { user } = useApp();
   const userId = user?.id;
-  const chats = user?.role === 'CUSTOMER' || user?.role === 'DESIGNER';
-
+  const customer = user?.role === 'CUSTOMER';
+  const chats = customer || user?.role === 'DESIGNER';
+  const [inbox, setInbox] = useState<{ owner: string; threads: Conversation[] } | null>(null);
+  const threads = inbox && inbox.owner === userId ? inbox.threads : null;
+  const [error, setError] = useState(false);
+  const latest = useRef(0);
+  const refresh = useCallback(() => {
+    if (!customer || !userId) return;
+    const version = ++latest.current;
+    void listConversations().then(
+      (rows) => {
+        if (version !== latest.current) return;
+        setInbox({ owner: userId, threads: rows });
+        setError(false);
+      },
+      () => {
+        if (version === latest.current) setError(true);
+      },
+    );
+  }, [customer, userId]);
   useEffect(() => {
     if (!userId || !chats) return;
-    // A receipt that fails is sent again with the next message or connection.
+    refresh();
     const received = () => void markMessagesReceived().catch(() => undefined);
-    const socket = io(socketUrl, { withCredentials: true });
-    // Also covers what was sent while this person was away.
-    socket.on('connect', received);
-    socket.on('task.message', (message: TaskMessage) => {
-      if (message.senderId !== userId) received();
+    let connected = false;
+    const stop = onSocket({
+      connect: () => {
+        received();
+        // Not the first time: the list may have missed something while offline.
+        if (connected) refresh();
+        connected = true;
+      },
+      'task.message': (message: TaskMessage) => {
+        if (message.senderId !== userId) received();
+        refresh();
+      },
+      'design.task': refresh,
+      'task.receipt': refresh,
     });
+    window.addEventListener('pageshow', refresh);
+    window.addEventListener('focus', refresh);
     return () => {
-      socket.disconnect();
+      latest.current++;
+      window.removeEventListener('pageshow', refresh);
+      window.removeEventListener('focus', refresh);
+      stop();
     };
-  }, [userId, chats]);
-
-  return null;
+  }, [userId, chats, refresh]);
+  return (
+    <InboxContext.Provider value={{ threads, error, refresh }}>{children}</InboxContext.Provider>
+  );
 }

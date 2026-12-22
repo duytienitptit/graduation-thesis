@@ -62,6 +62,7 @@ describe('admin templates', () => {
     detail: 'Mèo máy · Minh họa giữa ngực',
     occasions: 'friends,class',
     style: 'cute',
+    colour: 'black',
     promptHint: 'A test robot cat holding a paper lantern.',
   };
   const add = async (extra: Record<string, string> = {}) => {
@@ -103,6 +104,7 @@ describe('admin templates', () => {
     await prisma.designTemplate.deleteMany({ where: { id: { in: created } } });
     await prisma.auditLog.deleteMany({ where: { actorId: { in: ids } } });
     await prisma.aiJob.deleteMany({ where: { customerId: { in: ids } } });
+    await prisma.productView.deleteMany({ where: { session: { customerId: { in: ids } } } });
     await prisma.designVersion.deleteMany({ where: { session: { customerId: { in: ids } } } });
     await prisma.designSession.deleteMany({ where: { customerId: { in: ids } } });
     await prisma.fileObject.deleteMany({ where: { ownerId: { in: ids } } });
@@ -134,7 +136,7 @@ describe('admin templates', () => {
       .field('name', 'x')
       .expect(403);
     await request(server())
-      .patch('/admin/templates/printed-01-capybara-chill')
+      .patch('/admin/templates/trend-01-mai-tinh')
       .set(...as('customer'))
       .send({ active: false })
       .expect(403);
@@ -192,7 +194,12 @@ describe('admin templates', () => {
     expect(bad.body.code).toBe('invalid-defaults');
     // An answer of another shirt type's questions does not fit.
     const team = await form(
-      { ...fields, shirtType: 'FOOTBALL', defaults: JSON.stringify({ image_style: 'photo' }) },
+      {
+        ...fields,
+        shirtType: 'FOOTBALL',
+        colour: 'red',
+        defaults: JSON.stringify({ image_style: 'photo' }),
+      },
       await picture(10, 10),
     );
     expect([team.status, team.body.code]).toEqual([400, 'invalid-defaults']);
@@ -329,6 +336,12 @@ describe('admin templates', () => {
         .send({ ...printed, templateId: card.id })
         .expect(201)
     ).body;
+    // On its own black shirt the picture itself is the front and nothing is drawn from it.
+    await request(server())
+      .put(`/design/sessions/${draft.id}/answers`)
+      .set(...customer)
+      .send({ answers: { template: card.id } })
+      .expect(200);
 
     await request(server())
       .patch(`/admin/templates/${card.id}`)
@@ -360,7 +373,10 @@ describe('admin templates', () => {
       if (found.status === 'DONE' || found.status === 'FAILED') done = found;
       else await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    expect(done).toMatchObject({ status: 'DONE', referenceFileIds: [`template:${card.id}`] });
+    expect(done).toMatchObject({
+      status: 'DONE',
+      referenceFileIds: [`template:${card.id}`, 'blank:white'],
+    });
     expect(done!.prompt).toContain('A hidden test pagoda drawn in blue ink.');
 
     await request(server())
@@ -403,6 +419,75 @@ describe('admin templates', () => {
       expect(served.headers['content-type']).toBe('image/webp');
     });
 
+    it('puts a football kit in a group, which has no live preview, and takes it out again', async () => {
+      const football = { shirtType: 'FOOTBALL', kitGroup: 'national' };
+      const card = await addKit(football);
+      expect(card).toMatchObject({ kitGroup: 'national', zones: null });
+      const change = async (body: object) =>
+        (
+          await request(server())
+            .patch(`/admin/templates/${card.id}`)
+            .set(...as('admin'))
+            .send(body)
+            .expect(200)
+        ).body;
+      expect(await change({ kitGroup: 'custom' })).toMatchObject({ kitGroup: 'custom' });
+      // Other changes keep the group.
+      expect(await change({ name: 'Mẫu đổi tên' })).toMatchObject({ kitGroup: 'custom' });
+      expect(await change({ kitGroup: 'none', previewInk: 'dark' })).toMatchObject({
+        kitGroup: null,
+        zones: standardZones('dark'),
+      });
+      await request(server())
+        .patch(`/admin/templates/${card.id}`)
+        .set(...as('admin'))
+        .send({ kitGroup: 'other' })
+        .expect(400);
+    });
+
+    it('never leaves a grouped kit without a back', async () => {
+      const refused = (res: { status: number; body: { code?: string } }) =>
+        expect([res.status, res.body.code]).toEqual([400, 'back-required']);
+      const football = { ...kitFields, shirtType: 'FOOTBALL' };
+      refused(await form({ ...football, kitGroup: 'custom' }, await picture(900, 1200)));
+
+      const card = await addKit({ shirtType: 'FOOTBALL' }, false);
+      const patch = (body: object) =>
+        request(server())
+          .patch(`/admin/templates/${card.id}`)
+          .set(...as('admin'))
+          .send(body);
+      const put = async (side: 'image' | 'back-image') =>
+        request(server())
+          .put(`/admin/templates/${card.id}/${side}`)
+          .set(...as('admin'))
+          .attach('image', await picture(300, 400), 'moi.png');
+      refused(await patch({ kitGroup: 'national' }));
+
+      // As with a kit whose back ships with the API: a new front alone would hide that back.
+      await prisma.designTemplate.update({
+        where: { id: card.id },
+        data: { kitGroup: 'national', imageFileId: null },
+      });
+      refused(await put('image'));
+      const kept = await prisma.designTemplate.findUniqueOrThrow({ where: { id: card.id } });
+      expect(kept.imageFileId).toBeNull();
+
+      // Hiding it still works, and the back first makes room for the new front.
+      await patch({ active: false }).expect(200);
+      expect((await put('back-image')).status).toBe(200);
+      const done = await put('image');
+      expect(done.status).toBe(200);
+      expect(done.body.backImage).toContain('?v=');
+    });
+
+    it('refuses a group on any other shirt', async () => {
+      for (const shirt of [{ ...fields }, { ...kitFields }]) {
+        const res = await form({ ...shirt, kitGroup: 'custom' }, await picture(900, 1200));
+        expect([res.status, res.body.code]).toEqual([400, 'football-only']);
+      }
+    });
+
     it('turns the live preview off, and replaces the back picture', async () => {
       const card = await addKit({}, false);
       expect(card.backImage).toBeNull();
@@ -431,8 +516,12 @@ describe('admin templates', () => {
     it('refuses kit fields on a printed template, and an unknown colour', async () => {
       const printed = await add();
       expect(printed.backImage).toBeNull();
-      const withColour = await form({ ...fields, colour: 'teal' }, await picture(10, 10));
-      expect([withColour.status, withColour.body.code]).toEqual([400, 'kit-fields-only']);
+      expect(printed.colour).toBe('black');
+      const kitColour = await form({ ...fields, colour: 'teal' }, await picture(10, 10));
+      expect([kitColour.status, kitColour.body.code]).toEqual([400, 'unknown-colour']);
+      const { colour: _, ...without } = fields;
+      const noColour = await form(without, await picture(10, 10));
+      expect([noColour.status, noColour.body.code]).toEqual([400, 'colour-required']);
       const withBack = await form({ ...fields }, await picture(10, 10)).attach(
         'backImage',
         await picture(10, 10),

@@ -19,9 +19,11 @@ import { AuthUser } from '../integrations/auth/auth.port.js';
 import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TaskAccessService } from '../task/task-access.service.js';
+import { releaseDesigner } from '../task/release-designer.js';
 import { lockSession, OPEN_TASK_STATUSES, TasksService } from '../task/tasks.service.js';
 import { Answers, uploadedFileIds } from './answers.js';
 import { assertBackAnswered, typedBackAnswers, withBackAnswers } from './back-answers.js';
+import { parseRegion, saveRegionMask } from './edit-region.js';
 import { DesignSessionService, SpecSnapshot } from './design-session.service.js';
 import {
   buildBackPrompt,
@@ -33,12 +35,10 @@ import {
   viewTexts,
 } from './prompt-builder.js';
 import { QUESTION_SETS } from './question-sets.js';
-import { showInView } from './show-in-view.js';
+import { allViewsApproved, generatedViews } from './required-views.js';
+import { goOnFrom, rememberBack, showInView, versionsOfView } from './show-in-view.js';
 import type { DesignTemplate } from './templates.js';
 import { TemplatesService } from './templates.service.js';
-
-const GENERATED_VIEWS = ['BACK', 'CLOSE_UP'] as const;
-const REQUIRED_VIEWS = ['FRONT', ...GENERATED_VIEWS] as const;
 
 /** Raw answers to the back questions; `withBackAnswers` checks them. */
 type BackInput = Record<string, unknown>;
@@ -82,7 +82,7 @@ export class DesignViewsService implements OnModuleInit {
         where: { id: session.id, status: 'ANSWERED', hiddenAt: null },
         data: { status: 'VIEWS' },
       });
-      return count ? this.createViews(tx, session.id, job.versionId!, 'READY') : [];
+      return count ? this.createViews(tx, session, job.versionId!, 'READY') : [];
     });
     await this.startViews(session, views);
   }
@@ -102,7 +102,7 @@ export class DesignViewsService implements OnModuleInit {
   /**
    * The OK image becomes the front view, already approved because the customer chose it.
    * This ends free editing. The close-up starts at once; so does a kit's back, whose name and
-   * number are known already. Any other back waits for the customer to say what it prints.
+   * number are known already. A back without them waits for the customer. A printed shirt has none.
    */
   async chooseMain(customer: AuthUser, sessionId: string, versionId: string) {
     const session = await this.sessions.getOwn(customer, sessionId);
@@ -124,7 +124,7 @@ export class DesignViewsService implements OnModuleInit {
       });
       if (!count) throw new ConflictException('A main image cannot be chosen now');
 
-      return this.createViews(tx, sessionId, versionId);
+      return this.createViews(tx, session, versionId);
     });
 
     const answers = session.answers as Answers;
@@ -141,13 +141,13 @@ export class DesignViewsService implements OnModuleInit {
   }
 
   /**
-   * A national team's kit: nothing on its front changes, so its own picture is the front, with no
-   * AI turn. The back and the close-up start at once.
+   * A national team's kit, or a print kept as it is: nothing on the front changes, so the template's
+   * own picture is the front, with no AI turn. The other pictures start at once.
    */
-  async startNationalKit(customer: AuthUser, sessionId: string, template: DesignTemplate) {
+  async startFromPicture(customer: AuthUser, sessionId: string, template: DesignTemplate) {
     const session = await this.sessions.getOwn(customer, sessionId);
-    assertBackAnswered(session);
-    await this.jobs.assertTurns(customer.id, KIT_TURNS.national);
+    if (template.kitGroup) assertBackAnswered(session);
+    await this.jobs.assertTurns(customer.id, template.kitGroup ? KIT_TURNS.national : 1);
     const fileId = await this.files.saveImage(
       customer.id,
       await this.templates.readImage(template),
@@ -184,10 +184,7 @@ export class DesignViewsService implements OnModuleInit {
       if (!count) throw new ConflictException({ code: 'not-ready' });
 
       // A manager may have paused this designer meanwhile, which stays as it is.
-      await tx.designerProfile.updateMany({
-        where: { id: task.designerId!, state: 'BUSY' },
-        data: { state: 'FREE' },
-      });
+      await releaseDesigner(tx, task.designerId!);
 
       if (viewTask) {
         // The customer approves the designer's image like any other.
@@ -206,7 +203,8 @@ export class DesignViewsService implements OnModuleInit {
       if (!moved.count) throw new ConflictException('This session is not with a designer');
 
       const finished = await tx.task.findUniqueOrThrow({ where: { id: taskId } });
-      const views = await this.createViews(tx, task.sessionId, finished.finalVersionId!);
+      const session = await tx.designSession.findUniqueOrThrow({ where: { id: task.sessionId } });
+      const views = await this.createViews(tx, session, finished.finalVersionId!);
       return { views, finished };
     });
 
@@ -215,6 +213,41 @@ export class DesignViewsService implements OnModuleInit {
     });
     // The task is finished whatever happens here.
     await this.startViews(session, views);
+
+    this.tasks.announce(task);
+  }
+
+  /**
+   * The customer's "Duyệt ảnh này" in the chat of a view task: the image the designer sent goes
+   * into the view, approved, and the task ends. One transaction, so none of it happens alone.
+   */
+  async approveInChat(customer: AuthUser, taskId: string, versionId: string) {
+    const task = await this.access.openAs(customer, taskId, 'CUSTOMER');
+    const viewId = task.targetViewId;
+    if (!viewId) throw new ConflictException({ code: 'not-view-task' });
+    const sent = await this.prisma.taskMessage.count({
+      where: { taskId, versionId, kind: { in: ['SAMPLE', 'FINAL'] } },
+    });
+    if (!sent) throw new NotFoundException('Image not found');
+
+    await this.prisma.$transaction(async (tx) => {
+      await lockSession(tx, task.sessionId);
+      const now = this.clock.now();
+      const { count } = await tx.task.updateMany({
+        where: { id: taskId, status: 'ASSIGNED' },
+        data: {
+          status: 'DONE',
+          doneAt: now,
+          agreedVersionId: versionId,
+          agreedAt: now,
+          finalVersionId: versionId,
+        },
+      });
+      if (!count) throw new ConflictException('This task is not open');
+      await releaseDesigner(tx, task.designerId!);
+      await showInView(tx, viewId, versionId);
+      await tx.productView.update({ where: { id: viewId }, data: { status: 'APPROVED' } });
+    });
 
     this.tasks.announce(task);
   }
@@ -238,45 +271,98 @@ export class DesignViewsService implements OnModuleInit {
    * "Tạo lại", for one unapproved view; approved views are never touched. With the customer's
    * note, the AI edits the view's current image as asked; without one, the view is drawn again
    * from the front, and a custom kit's front from the kit. New `back` content also draws it
-   * again. 1 credit each time.
+   * again. 1 credit each time. `versionId` is the image the customer has open, when it is an earlier
+   * one: the view goes back to it first, so the AI works from that image. `region` is the box the
+   * customer drew on it: only that part may change.
    */
   async regenerate(
     customer: AuthUser,
     sessionId: string,
     viewId: string,
-    { note = '', back }: { note?: string; back?: BackInput } = {},
+    {
+      note = '',
+      back,
+      versionId,
+      region,
+    }: {
+      note?: string;
+      back?: BackInput;
+      versionId?: string;
+      region?: Record<string, unknown>;
+    } = {},
   ) {
-    const { session, view } = await this.viewForChange(customer, sessionId, viewId);
+    let { session, view } = await this.viewForChange(customer, sessionId, viewId);
     if (view.status !== 'READY') throw new ConflictException('Only a view waiting for approval');
     if (back) return this.startJob(customer, await this.saveBack(session, view, back), view);
     const request = note.trim();
+    const box = region && parseRegion(region);
+    if (box && !request) throw new BadRequestException('An area to change needs a note');
+    if (request) {
+      await this.checkTyped([{ id: 'note', label: 'Ghi chú khi tạo lại', text: request }]);
+    }
+    if (versionId && versionId !== view.versionId) {
+      // Before anything changes, so a refused press leaves the view as it was.
+      await this.jobs.assertTurns(customer.id, 1);
+      await this.goBackTo(sessionId, viewId, versionId);
+      ({ session, view } = await this.viewForChange(customer, sessionId, viewId));
+    }
     if (!request || !view.versionId) return this.startJob(customer, session, view);
-    await this.checkTyped([{ id: 'note', label: 'Ghi chú khi tạo lại', text: request }]);
 
     // A back the designer described has no texts from the answers to hold it to.
     const designerBack = view.type === 'BACK' && (await this.hasDesignerBack(sessionId));
+    let maskFileId: string | undefined;
+    if (box) {
+      // Before the mask is stored, so a press without turns leaves no file behind.
+      await this.jobs.assertTurns(customer.id, 1);
+      const parent = await this.prisma.designVersion.findUniqueOrThrow({
+        where: { id: view.versionId },
+      });
+      maskFileId = await saveRegionMask(this.files, customer.id, parent.fileId, box);
+    }
     return this.jobs.enqueue({
       sessionId,
       customerId: customer.id,
       kind: 'VIEW',
       viewId: view.id,
       parentVersionId: view.versionId,
+      maskFileId,
       prompt: buildViewEditPrompt(
         request,
         designerBack ? [] : viewTexts(view.type, session.answers as Answers),
+        !!box,
       ),
       referenceFileIds: [],
       editRequest: request,
     });
   }
 
-  async approve(customer: AuthUser, sessionId: string, viewId: string) {
+  /** Makes an earlier image of a view waiting for approval the view's image again. */
+  private goBackTo(sessionId: string, viewId: string, versionId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await lockSession(tx, sessionId);
+      const active = await tx.aiJob.count({
+        where: { viewId, status: { in: ['QUEUED', 'RUNNING'] } },
+      });
+      if (active) throw new ConflictException('An image for this view is being created');
+      const view = await tx.productView.findUniqueOrThrow({ where: { id: viewId } });
+      if (view.status !== 'READY') throw new ConflictException('Only a view waiting for approval');
+      await goOnFrom(tx, view, versionId);
+    });
+  }
+
+  /** `versionId`: the image the customer has open, which may be an earlier one of the view. */
+  async approve(customer: AuthUser, sessionId: string, viewId: string, versionId?: string) {
     await this.viewForChange(customer, sessionId, viewId);
     return this.prisma.$transaction(async (tx) => {
+      await lockSession(tx, sessionId);
       const active = await tx.aiJob.count({
         where: { viewId, status: { in: ['QUEUED', 'RUNNING'] } },
       });
       if (active) throw new ConflictException('A new image for this view is being created');
+
+      const view = await tx.productView.findUniqueOrThrow({ where: { id: viewId } });
+      const chosen = versionId ?? view.versionId;
+      if (view.status === 'READY' && chosen) await goOnFrom(tx, view, chosen);
 
       const { count } = await tx.productView.updateMany({
         where: { id: viewId, status: 'READY' },
@@ -305,10 +391,7 @@ export class DesignViewsService implements OnModuleInit {
       const current = await tx.designSession.findUniqueOrThrow({ where: { id: sessionId } });
       const order = (current.specSnapshot as unknown as SpecSnapshot).kitOrder;
       if (order && !order.ready) throw new ConflictException('Incomplete team roster');
-      const approved = await tx.productView.count({
-        where: { sessionId, type: { in: [...REQUIRED_VIEWS] }, status: 'APPROVED' },
-      });
-      if (approved < REQUIRED_VIEWS.length) {
+      if (!(await allViewsApproved(tx, sessionId))) {
         throw new ConflictException('All required views must be approved');
       }
 
@@ -388,15 +471,17 @@ export class DesignViewsService implements OnModuleInit {
   /** The main image is approved already when the customer chose or agreed to it. */
   private async createViews(
     tx: Prisma.TransactionClient,
-    sessionId: string,
+    session: { id: string; specSnapshot: unknown },
     versionId: string,
     front: 'APPROVED' | 'READY' = 'APPROVED',
   ) {
     await tx.productView.create({
-      data: { sessionId, type: 'FRONT', versionId, status: front },
+      data: { sessionId: session.id, type: 'FRONT', versionId, status: front },
     });
     return Promise.all(
-      GENERATED_VIEWS.map((type) => tx.productView.create({ data: { sessionId, type } })),
+      generatedViews(session).map((type) =>
+        tx.productView.create({ data: { sessionId: session.id, type } }),
+      ),
     );
   }
 
@@ -424,10 +509,12 @@ export class DesignViewsService implements OnModuleInit {
   }
 
   /**
-   * The views drawn from an earlier front than the one shown now. Each image names what it was
+   * The pictures of the front, such as the close-up, drawn from an earlier front than the one shown
+   * now. The back does not show the front, so it is never outdated. Each image names what it was
    * made from, so following that back to the first front it meets tells which front it shows.
+   * Returns the ids of those images, the views' earlier ones included.
    */
-  async outdatedViews(sessionId: string) {
+  async outdatedVersions(sessionId: string) {
     const [views, versions, tasks] = await Promise.all([
       this.prisma.productView.findMany({ where: { sessionId } }),
       this.prisma.designVersion.findMany({
@@ -446,18 +533,40 @@ export class DesignViewsService implements OnModuleInit {
     const byId = new Map(versions.map((version) => [version.id, version]));
     const taskOf = new Map(tasks.map((task) => [task.finalVersionId, task]));
     for (const view of views) {
-      if (view.id === front.id) continue;
-      let at = view.versionId;
-      // Steps over this view's own images: its edits, and what a designer sent for it.
-      while (at) {
-        const task = taskOf.get(at);
-        const madeFor = task?.targetViewId ?? byId.get(at)?.aiJob?.viewId;
-        if (madeFor !== view.id) break;
-        at = task ? task.referenceVersionId : (byId.get(at)?.parentVersionId ?? null);
+      if (view.type === 'FRONT' || view.type === 'BACK') continue;
+      for (const { id } of versions) {
+        let at: string | null = id;
+        // Steps over this view's own images: its edits, and what a designer sent for it.
+        while (at) {
+          const task = taskOf.get(at);
+          const madeFor = task?.targetViewId ?? byId.get(at)?.aiJob?.viewId;
+          if (madeFor !== view.id) break;
+          at = task ? task.referenceVersionId : (byId.get(at)?.parentVersionId ?? null);
+        }
+        if (at && at !== id && at !== front.versionId) outdated.add(id);
       }
-      if (at && at !== view.versionId && at !== front.versionId) outdated.add(view.id);
     }
     return outdated;
+  }
+
+  /** A view's images, oldest first, for the customer to look at and go on from. */
+  async versionsOf(view: Parameters<typeof versionsOfView>[0], outdated: Set<string>) {
+    const versions = await this.prisma.designVersion.findMany({
+      where: versionsOfView(view),
+      orderBy: { createdAt: 'asc' },
+      include: { aiJob: { select: { editRequest: true } } },
+    });
+    return Promise.all(
+      versions.map(async (version) => ({
+        id: version.id,
+        source: version.source,
+        editRequest: version.aiJob?.editRequest ?? null,
+        backAnswers: version.backAnswers,
+        outdated: outdated.has(version.id),
+        createdAt: version.createdAt,
+        imageUrl: (await this.files.getLink(version.fileId)).url,
+      })),
+    );
   }
 
   /** Saves what the back prints before its image is made. The team list reads it too. */
@@ -478,6 +587,8 @@ export class DesignViewsService implements OnModuleInit {
         where: { viewId: view.id, status: { in: ['QUEUED', 'RUNNING'] } },
       });
       if (active) throw new ConflictException('An image for this view is being created');
+      // An image from before images kept their back answers: the old ones are about to go.
+      await rememberBack(tx, await tx.productView.findUniqueOrThrow({ where: { id: view.id } }));
       const { count } = await tx.designSession.updateMany({
         where: { id: session.id, status: 'VIEWS' },
         data: { answers: answers as Prisma.InputJsonObject },

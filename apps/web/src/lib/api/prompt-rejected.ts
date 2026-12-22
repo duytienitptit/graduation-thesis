@@ -14,7 +14,7 @@ const REASONS: Record<string, string> = {
 
 /** The typed fields, by question id, named as the studio forms label them. */
 const FIELDS: Record<string, string> = {
-  main_image: 'Mô tả hình',
+  main_image: 'Mô tả hình in',
   text_content: 'Chữ in kèm hình',
   team_name: 'Tên đội',
   sponsor: 'Nhà tài trợ',

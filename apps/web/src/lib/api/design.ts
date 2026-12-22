@@ -1,4 +1,4 @@
-import type { KitGroup } from '@shirt-design/shared';
+import type { EditRegion, KitGroup } from '@shirt-design/shared';
 import { type Option, type Quote } from './catalog';
 import { api } from './client';
 import { type DesignTask } from './tasks';
@@ -71,6 +71,18 @@ export interface DesignVersion {
   imageUrl: string;
 }
 
+/** One image a view has had. */
+export interface ViewVersion {
+  id: string;
+  source: 'AI' | 'DESIGNER';
+  editRequest: string | null;
+  /** The back only: what this image prints. Older images do not say. */
+  backAnswers: Answers | null;
+  outdated: boolean;
+  createdAt: string;
+  imageUrl: string;
+}
+
 export interface ProductView {
   versionId: string | null;
   id: string;
@@ -84,6 +96,8 @@ export interface ProductView {
   source: 'AI' | 'DESIGNER' | null;
   /** Drawn from a front that has changed since, so it may not match any more. */
   outdated: boolean;
+  /** Every image of this view, oldest first, the current one included. */
+  versions: ViewVersion[];
   /** The latest designer task for this view, if any. */
   task: DesignTask | null;
 }
@@ -102,9 +116,21 @@ export interface KitSpecs {
   quote?: Quote;
 }
 
+/** The customer's AI turns today. */
+export interface AiUsage {
+  used: number;
+  limit: number;
+  remaining: number;
+  resetsAt: string;
+}
+
+export const getAiUsage = () => api<AiUsage>('/design/usage');
+
 export interface Workspace {
   /** Set for a kit with lettering of its own, so the back offers no fonts. */
   kitGroup: KitGroup | null;
+  /** A print from the gallery: only its shirt changes colour, so there is no AI edit. */
+  galleryPrint: boolean;
   kitSpecs?: KitSpecs | null;
   status: SessionStatus;
   lockedProductId: string | null;
@@ -119,7 +145,7 @@ export interface Workspace {
     kind: 'CREATE' | 'EDIT';
     status: 'QUEUED' | 'RUNNING' | 'DONE' | 'FAILED';
   } | null;
-  usage: { used: number; limit: number; remaining: number; resetsAt: string };
+  usage: AiUsage;
   /** The texts the AI prints from the answers, on the front and on the back. */
   printedTexts: { front: string[]; back: string[] };
 }
@@ -129,10 +155,11 @@ export const getWorkspace = (id: string) => api<Workspace>(`/design/sessions/${i
 export const createImage = (id: string) =>
   api<{ id: string }>(`/design/sessions/${id}/images`, { method: 'POST' });
 
-export const editImage = (id: string, versionId: string, request: string) =>
+/** With `region`, the box the customer drew, only that part of the image may change. */
+export const editImage = (id: string, versionId: string, request: string, region?: EditRegion) =>
   api<{ id: string }>(`/design/sessions/${id}/edits`, {
     method: 'POST',
-    body: JSON.stringify({ versionId, request }),
+    body: JSON.stringify({ versionId, request, region }),
   });
 
 /** "Vẽ lại chữ": the AI redraws the answers' front texts on this image. 1 credit. */
@@ -158,15 +185,25 @@ const viewAction = (id: string, viewId: string, action: string, body: object = {
 export const generateView = (id: string, viewId: string, back?: Answers) =>
   viewAction(id, viewId, 'generate', { back });
 
-/** "Tạo lại": with a note, the AI edits the view's image as asked; without, it draws the view again. */
-export const regenerateView = (id: string, viewId: string, note = '') =>
-  viewAction(id, viewId, 'regenerate', note.trim() ? { note: note.trim() } : {});
+/**
+ * "Tạo lại": with a note, the AI edits the view's image as asked; without, it draws the view again.
+ * `versionId` is the image to go on from, which may be an earlier one. `region` is the box the
+ * customer drew on it; it needs a note.
+ */
+export const regenerateView = (
+  id: string,
+  viewId: string,
+  note = '',
+  versionId?: string,
+  region?: EditRegion,
+) => viewAction(id, viewId, 'regenerate', { note: note.trim() || undefined, versionId, region });
 
 /** Draws a made back again with other content. */
 export const changeBack = (id: string, viewId: string, back: Answers) =>
   viewAction(id, viewId, 'regenerate', { back });
 
-export const approveView = (id: string, viewId: string) => viewAction(id, viewId, 'approve');
+export const approveView = (id: string, viewId: string, versionId?: string) =>
+  viewAction(id, viewId, 'approve', { versionId });
 
 export const lockProduct = (id: string) =>
   api<unknown>(`/design/sessions/${id}/lock`, { method: 'POST' });

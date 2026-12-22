@@ -16,10 +16,14 @@ import {
 } from 'class-validator';
 import {
   KIT_COLOURS,
+  PRINTED_COLOURS,
   KIT_CUTS,
+  KIT_GROUPS,
   KIT_SLEEVES,
   type KitColour,
+  type PrintedColour,
   type KitCut,
+  type KitGroup,
   type KitInk,
   type KitSleeve,
 } from '@shirt-design/shared';
@@ -68,10 +72,17 @@ const Style = () => IsIn(STYLES);
 const PromptHint = () => applyDecorators(IsString(), Length(10, 1000));
 /** Answers the template fills in; checked against the shirt type's questions. */
 const Defaults = () => applyDecorators(IsOptional(), Transform(parseJson), IsObject());
+/** A kit's main colour or a print's shirt; the service checks which list fits the shirt type. */
+const Colour = () =>
+  applyDecorators(
+    IsOptional(),
+    IsIn([...new Set<string>([...KIT_COLOURS, ...PRINTED_COLOURS.map((colour) => colour.id)])]),
+  );
 /** Team kits: the gallery filters, and the live preview's text colour or "none". */
-const KitColourTag = () => applyDecorators(IsOptional(), IsIn(KIT_COLOURS));
 const KitCutTag = () => applyDecorators(IsOptional(), IsIn(KIT_CUTS));
 const KitSleeveTag = () => applyDecorators(IsOptional(), IsIn(KIT_SLEEVES));
+/** Football only: whose kit it is, or "none" for a plain kit without a sample name and number. */
+const KitGroupTag = () => applyDecorators(IsOptional(), IsIn([...KIT_GROUPS, 'none']));
 const PreviewInk = () => applyDecorators(IsOptional(), IsIn(['light', 'dark', 'none']));
 const SortOrder = () =>
   applyDecorators(
@@ -96,9 +107,10 @@ export class NewTemplateDto {
   @Defaults() defaults?: Record<string, unknown>;
   @SortOrder() sortOrder?: number;
   @Active() active?: boolean;
-  @KitColourTag() colour?: KitColour;
+  @Colour() colour?: KitColour | PrintedColour;
   @KitCutTag() cut?: KitCut;
   @KitSleeveTag() sleeve?: KitSleeve;
+  @KitGroupTag() kitGroup?: KitGroup | 'none';
   @PreviewInk() previewInk?: KitInk | 'none';
 }
 
@@ -112,9 +124,10 @@ export class TemplateChangesDto {
   @Defaults() defaults?: Record<string, unknown>;
   @SortOrder() sortOrder?: number;
   @Active() active?: boolean;
-  @KitColourTag() colour?: KitColour;
+  @Colour() colour?: KitColour | PrintedColour;
   @KitCutTag() cut?: KitCut;
   @KitSleeveTag() sleeve?: KitSleeve;
+  @KitGroupTag() kitGroup?: KitGroup | 'none';
   @PreviewInk() previewInk?: KitInk | 'none';
 }
 

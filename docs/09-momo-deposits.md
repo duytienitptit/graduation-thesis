@@ -27,11 +27,11 @@ Without credentials or a valid callback URL, checkout displays the amount and an
 
 - `GET /deposits/:lockedId`: authenticated owner-only amounts and payment status.
 - `POST /deposits/:lockedId/start`: owner-only creation, with the provider set by `DEPOSIT_PROVIDER` (MoMo or SePay; the MoMo-only `/momo` route was removed on 2026-12-09), with `expectedTotal`, `contactName`, `phone`, `deliveryAddress`, optional `note`, checked against the server quote. The gateway uses captureWallet and autoCapture.
-- `POST /deposits/:lockedId/check`: authenticated server-to-server query for delayed or missed notifications.
+- The customer's manual check (`POST /deposits/:lockedId/check` and its MoMo transaction query) was removed on 2026-12-22. The page reads the saved state every 5 seconds, so a MoMo payment is recorded only by its IPN; a missed IPN needs manual reconciliation.
 - `POST /deposits/momo/ipn`: public only for MoMo callbacks, with HMAC-SHA256 verification, merchant/reference/amount matching and HTTP 204 acknowledgement. Redirect query parameters never mark a deposit paid.
 - `GET /deposits/admin/list?page=`: admin-only reconciliation, including payments whose customer has not submitted an order.
 
-Request/response signing follows [one-time wallet payments](https://developers.momo.vn/v3/docs/payment/api/wallet/onetime/). Notification handling follows [MoMo IPN](https://developers.momo.vn/v3/docs/payment/api/result-handling/notification/) and the signed query follows [transaction query](https://developers.momo.vn/v3/docs/payment/api/payment-api/query/). Only a final resultCode 0 is credited; authorization and pending codes keep the checkout pending.
+Request/response signing follows [one-time wallet payments](https://developers.momo.vn/v3/docs/payment/api/wallet/onetime/). Notification handling follows [MoMo IPN](https://developers.momo.vn/v3/docs/payment/api/result-handling/notification/). Only a final resultCode 0 is credited; authorization and pending codes keep the checkout pending.
 
 Payment attempts are recorded before calling MoMo. A locked-product row lock serializes creation, and uncertain creates retry the same merchant reference instead of creating a second charge. Failed attempts remain in history. Paid status is immutable, duplicate callbacks are idempotent and MoMo transaction IDs are unique. All received attempts remain available to managers for reconciliation, including unexpected additional payments; refunds are not automated.
 

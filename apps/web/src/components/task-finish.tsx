@@ -66,11 +66,14 @@ export function TaskFinish({ task, reload }: { task: TaskDetail; reload: () => P
   const [closeReason, setCloseReason] = useState('');
   const [closing, setClosing] = useState(false);
 
-  // A view task's image is approved at the views step, so it needs no "Agree" or back.
+  // The customer approves a view task's image in the chat, or at the views step after "Done",
+  // so it needs no "Agree" or back.
   const viewTask = !!task.targetView;
   const agreed = viewTask || !!task.agreedVersionId;
   const hasFinal = !!task.finalVersionId;
-  const backMissing = !viewTask && !back && !description.trim();
+  // A printed shirt has a print on the front only.
+  const asksBack = !viewTask && task.product.shirtType !== 'PRINTED';
+  const backMissing = asksBack && !back && !description.trim();
 
   async function close() {
     setBusy(true);
@@ -126,20 +129,8 @@ export function TaskFinish({ task, reload }: { task: TaskDetail; reload: () => P
     }
   }
 
-  return (
-    <section aria-label="Hoàn thành task" className="mt-8 border-t border-border pt-6">
-      <h2 className="text-base font-medium text-foreground">
-        {viewTask ? `Ảnh ${task.targetView!.label}` : 'Bản cuối'}
-      </h2>
-
-      {!agreed && (
-        <p className="mt-2 text-sm text-muted-foreground" data-testid="final-hint">
-          Bản cuối gửi được sau khi khách đồng ý một mẫu.
-        </p>
-      )}
-
-      {error && <ErrorNote>{error}</ErrorNote>}
-
+  const handover = (
+    <>
       {agreed && (
         <form key={formKey} onSubmit={submit} className="mt-3 max-w-lg">
           {hasFinal && (
@@ -153,7 +144,7 @@ export function TaskFinish({ task, reload }: { task: TaskDetail; reload: () => P
             file={main}
             onPick={setMain}
           />
-          {!viewTask && (
+          {asksBack && (
             <>
               <label htmlFor="back-description" className="mt-4 block text-sm font-medium">
                 Mô tả mặt sau
@@ -189,7 +180,7 @@ export function TaskFinish({ task, reload }: { task: TaskDetail; reload: () => P
         </form>
       )}
 
-      <div className="mt-8">
+      <div className="mt-6 border-t border-border pt-5">
         <>
           <Button size="lg" disabled={!agreed || !hasFinal} onClick={() => setConfirming(true)}>
             Hoàn thành
@@ -217,8 +208,41 @@ export function TaskFinish({ task, reload }: { task: TaskDetail; reload: () => P
           </ConfirmDialog>
         )}
       </div>
+    </>
+  );
 
-      <details className="mt-10 border-t border-border pt-4" data-testid="close-task">
+  return (
+    <section aria-label="Hoàn thành task">
+      <h2 className="font-semibold">{viewTask ? `Ảnh ${task.targetView!.label}` : 'Bản cuối'}</h2>
+
+      {!agreed && (
+        <p className="mt-2 text-sm text-muted-foreground" data-testid="final-hint">
+          Bản cuối gửi được sau khi khách đồng ý một mẫu.
+        </p>
+      )}
+
+      {error && <ErrorNote>{error}</ErrorNote>}
+
+      {viewTask ? (
+        <>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Gửi ảnh mẫu trong chat. Khi khách bấm “Duyệt ảnh này”, yêu cầu tự hoàn thành.
+          </p>
+          <details
+            className="mt-6 border-t border-border pt-4"
+            data-testid="finish-without-approval"
+          >
+            <summary className="cursor-pointer text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+              Khách chưa bấm duyệt? Gửi bản cuối và hoàn thành
+            </summary>
+            {handover}
+          </details>
+        </>
+      ) : (
+        handover
+      )}
+
+      <details className="mt-6 border-t border-border pt-4" data-testid="close-task">
         <summary className="cursor-pointer text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           Khách không phản hồi? Đóng task
         </summary>

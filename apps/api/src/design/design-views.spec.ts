@@ -44,14 +44,15 @@ describe('choosing the main image', () => {
     return { id: user.id, token: (await loginAs(app, email)).token };
   }
 
+  /** A jersey with no kit from the gallery: its back is asked about after the front is chosen. */
   async function sessionWithImage(owner = customer) {
     const created = await request(server())
       .post('/design/sessions')
       .set(...bearer(owner.token))
       .send({
-        productId: 'printed-shirt',
+        productId: 'football-shirt',
         colourId: 'white',
-        materialId: 'cotton',
+        materialId: 'mesh',
         size: 'M',
         quantity: 1,
       })
@@ -62,13 +63,13 @@ describe('choosing the main image', () => {
       .set(...bearer(owner.token))
       .send({
         answers: {
-          main_image: 'Con hổ',
-          image_style: 'cartoon',
-          print_placement: 'large-centre-chest',
+          team_name: 'HỔ',
+          pattern: 'plain',
+          collar: 'round',
+          has_logo: 'no',
           back_print: 'plain',
           template: 'none',
-          theme: 'animals',
-          occasion: 'personal',
+          occasion: 'team',
           style: 'bold',
           has_text: 'no',
         },
@@ -296,11 +297,11 @@ describe('choosing the main image', () => {
       expect(view(views, 'BACK')).toMatchObject({ status: 'PENDING', jobStatus: null });
 
       // What the customer typed is kept, so the second try needs no content.
-      const back = { back_print: 'printed', back_description: 'Chữ CON HỔ ở lưng' };
+      const back = { back_print: 'printed', sample_name: 'CON HỔ' };
       await generate(id, view(views, 'BACK').id, owner, back).expect(429);
       await prisma.aiJob.deleteMany({ where: { sessionId: id, prompt: 'x' } });
       const job = await generate(id, view(views, 'BACK').id, owner).expect(201);
-      expect((await finished(job.body.id)).prompt).toContain('[Chữ CON HỔ ở lưng]');
+      expect((await finished(job.body.id)).prompt).toContain('"CON HỔ"');
       expect(view((await state(id, owner)).views, 'BACK').status).toBe('READY');
     });
 
@@ -342,11 +343,11 @@ describe('choosing the main image', () => {
         (await prisma.designSession.findUniqueOrThrow({ where: { id } })).answers as object;
       const before = await answers();
 
-      await generate(id, back, owner, { back_print: 'printed' }).expect(400);
-      await generate(id, back, owner, { back_print: 'plain', main_image: 'x' }).expect(400);
+      await generate(id, back, owner, { back_print: 'striped' }).expect(400);
+      await generate(id, back, owner, { back_print: 'plain', team_name: 'x' }).expect(400);
       expect(await answers()).toEqual(before);
 
-      const content = { back_print: 'printed', back_description: 'Số 9' };
+      const content = { back_print: 'printed', sample_number: '9' };
       await generate(id, back, owner, content).expect(201);
       await viewsFinished(id);
       expect(await answers()).toEqual({ ...before, ...content });
@@ -466,6 +467,27 @@ describe('choosing the main image', () => {
       expect(view(views, 'BACK')).toMatchObject({ versionId: job.versionId, status: 'READY' });
       expect(usage.used).toBe(4);
       await regenerate(id, back.id, owner, { note: 'x'.repeat(1001) }).expect(400);
+    });
+
+    it('changes only the chosen box of a view, and needs a note for it', async () => {
+      const { owner, id, back } = await readyViews();
+      provider.calls = [];
+      const region = { x: 0.4, y: 0.4, width: 0.2, height: 0.2 };
+
+      await regenerate(id, back.id, owner, { region }).expect(400);
+      await regenerate(id, back.id, owner, {
+        note: 'Bỏ số 7',
+        region: { ...region, width: 5 },
+      }).expect(400);
+      expect(provider.calls).toHaveLength(0);
+
+      const res = await regenerate(id, back.id, owner, { note: 'Bỏ số 7', region }).expect(201);
+      const job = await finished(res.body.id);
+      expect(job).toMatchObject({ status: 'DONE', parentVersionId: back.versionId });
+      expect(job.maskFileId).toBeTruthy();
+      expect(job.prompt).toContain('only what is inside the masked area');
+      expect(provider.calls[0].mask?.mimeType).toBe('image/png');
+      expect(provider.calls[0].images).toHaveLength(1);
     });
 
     it('will not regenerate an approved view or the front', async () => {
@@ -668,14 +690,14 @@ describe('choosing the main image', () => {
       const back = view(body, 'BACK');
       const before = (await prisma.designSession.findUniqueOrThrow({ where: { id } })).answers;
       checker.calls = [];
-      checker.next = { ok: false, reason: 'offensive-text', questionId: 'back_description' };
+      checker.next = { ok: false, reason: 'offensive-text', questionId: 'sample_name' };
       const res = await generate(id, back.id, owner, {
         back_print: 'printed',
-        back_description: 'Chữ tục ở lưng',
+        sample_name: 'CHỮ TỤC',
       }).expect(400);
-      expect(res.body).toMatchObject({ code: 'prompt-rejected', questionId: 'back_description' });
+      expect(res.body).toMatchObject({ code: 'prompt-rejected', questionId: 'sample_name' });
       // Only what the customer typed about the back, not the picks or the front answers.
-      expect(checker.calls[0].map((entry) => entry.id)).toEqual(['back_description']);
+      expect(checker.calls[0].map((entry) => entry.id)).toEqual(['sample_name']);
       expect((await prisma.designSession.findUniqueOrThrow({ where: { id } })).answers).toEqual(
         before,
       );
@@ -886,13 +908,14 @@ describe('choosing the main image', () => {
       }
     });
 
-    it('marks the views a new front leaves behind and takes back their approval', async () => {
+    it('marks the close-up a new front leaves behind, and leaves the approved back alone', async () => {
       const { owner, id } = await submittedSun();
       await press(id, owner).expect(201);
       await kitFinished(id);
       const { views } = await state(id, owner);
       const [front, back, closeUp] = ['FRONT', 'BACK', 'CLOSE_UP'].map((type) => view(views, type));
       await act(id, back.id, 'approve', owner).expect(200);
+      await act(id, closeUp.id, 'approve', owner).expect(200);
 
       const edit = await act(id, front.id, 'regenerate', owner, { note: 'Đổi thân áo sang đỏ' });
       expect(edit.status).toBe(201);
@@ -900,20 +923,20 @@ describe('choosing the main image', () => {
       await viewsFinished(id);
       const after = (await state(id, owner)).views;
       expect(view(after, 'FRONT').outdated).toBe(false);
-      expect(view(after, 'BACK')).toMatchObject({ status: 'READY', outdated: true });
+      expect(view(after, 'BACK')).toMatchObject({ status: 'APPROVED', outdated: false });
       expect(view(after, 'CLOSE_UP')).toMatchObject({ status: 'READY', outdated: true });
 
-      // Editing the old back keeps it behind; drawing it again takes it from the new front.
-      await act(id, back.id, 'regenerate', owner, { note: 'Số to hơn' }).expect(201);
+      // Editing the old close-up keeps it behind; drawing it again takes it from the new front.
+      await act(id, closeUp.id, 'regenerate', owner, { note: 'Logo rõ hơn' }).expect(201);
       await viewsFinished(id);
-      expect(view((await state(id, owner)).views, 'BACK').outdated).toBe(true);
-      await act(id, back.id, 'regenerate', owner).expect(201);
+      expect(view((await state(id, owner)).views, 'CLOSE_UP').outdated).toBe(true);
       await act(id, closeUp.id, 'regenerate', owner).expect(201);
       await viewsFinished(id);
       const redrawn = (await state(id, owner)).views;
       expect(redrawn.some((v: { outdated: boolean }) => v.outdated)).toBe(false);
 
-      for (const v of redrawn) await act(id, v.id, 'approve', owner).expect(200);
+      for (const v of redrawn.filter((v: { type: string }) => v.type !== 'BACK'))
+        await act(id, v.id, 'approve', owner).expect(200);
       const approved = (await state(id, owner)).views;
       expect(approved.every((v: { status: string }) => v.status === 'APPROVED')).toBe(true);
     });
@@ -927,9 +950,119 @@ describe('choosing the main image', () => {
       expect(body.referenceFileIds).toEqual(['template:custom-01-sun-group']);
       expect(body.parentVersionId).toBeNull();
       await viewsFinished(id);
-      expect(view((await state(id, owner)).views, 'BACK').outdated).toBe(true);
+      expect(view((await state(id, owner)).views, 'CLOSE_UP').outdated).toBe(true);
       await act(id, front.id, 'approve', owner).expect(200);
       await act(id, front.id, 'regenerate', owner).expect(409);
+    });
+
+    const backOf = async (id: string) => {
+      const { answers } = await prisma.designSession.findUniqueOrThrow({ where: { id } });
+      const { sample_name, sample_number, team_name } = answers as Record<string, string>;
+      return { sample_name, sample_number, team_name };
+    };
+    const first = { sample_name: 'BẢO', sample_number: '7', team_name: 'FC HOÀNG MAI' };
+
+    /** A kit whose back was made for BẢO 7, then drawn again for LAN 9. */
+    async function backMadeTwice() {
+      const { owner, id } = await submittedSun();
+      await press(id, owner).expect(201);
+      await kitFinished(id);
+      const back = view((await state(id, owner)).views, 'BACK');
+      await act(id, back.id, 'regenerate', owner, {
+        back: { back_print: 'printed', sample_name: 'LAN', sample_number: '9' },
+      }).expect(201);
+      await viewsFinished(id);
+      return { owner, id, back, old: back.versionId };
+    }
+
+    it('lists every image of a view, oldest first', async () => {
+      const { owner, id, old } = await backMadeTwice();
+      const { views } = await state(id, owner);
+      const back = view(views, 'BACK') as unknown as { versionId: string; versions: any[] };
+      expect(back.versions.map((v) => v.id)).toEqual([old, back.versionId]);
+      expect(back.versions.map((v) => v.backAnswers.sample_name)).toEqual(['BẢO', 'LAN']);
+      expect((view(views, 'FRONT') as any).versions).toHaveLength(1);
+      expect((view(views, 'CLOSE_UP') as any).versions).toHaveLength(1);
+    });
+
+    it('edits an earlier back, with the name and number that image shows', async () => {
+      const { owner, id, back, old } = await backMadeTwice();
+      expect(await backOf(id)).toMatchObject({ sample_name: 'LAN' });
+      const { body } = await act(id, back.id, 'regenerate', owner, {
+        note: 'Số to hơn',
+        versionId: old,
+      }).expect(201);
+      expect(body.parentVersionId).toBe(old);
+      expect(body.prompt).toContain('"BẢO"');
+      expect(body.prompt).not.toContain('"LAN"');
+      expect(await backOf(id)).toEqual(first);
+      await viewsFinished(id);
+      const now = view((await state(id, owner)).views, 'BACK') as any;
+      expect(now.versions).toHaveLength(3);
+      expect(now.versions.at(-1)).toMatchObject({ id: now.versionId, editRequest: 'Số to hơn' });
+    });
+
+    it('approves an earlier back, and refuses to change it afterwards', async () => {
+      const { owner, id, back, old } = await backMadeTwice();
+      await act(id, back.id, 'approve', owner, { versionId: old }).expect(200);
+      expect(view((await state(id, owner)).views, 'BACK')).toMatchObject({
+        versionId: old,
+        status: 'APPROVED',
+      });
+      expect(await backOf(id)).toEqual(first);
+      await act(id, back.id, 'regenerate', owner, { note: 'x', versionId: old }).expect(409);
+      await act(id, back.id, 'approve', owner, { versionId: old }).expect(409);
+    });
+
+    it('sends a designer the earlier image the customer picked', async () => {
+      const { owner, id, back, old } = await backMadeTwice();
+      const now = view((await state(id, owner)).views, 'BACK').versionId;
+      const { body } = await request(server())
+        .post(`/design/sessions/${id}/views/${back.id}/tasks`)
+        .set(...bearer(owner.token))
+        .send({ requirement: 'Chữ đậm hơn', expectedVersionId: now, versionId: old })
+        .expect(201);
+      const message = await prisma.taskMessage.findFirstOrThrow({ where: { taskId: body.id } });
+      expect(message.versionId).toBe(old);
+      expect(view((await state(id, owner)).views, 'BACK').versionId).toBe(old);
+      expect(await backOf(id)).toEqual(first);
+    });
+
+    it("refuses another view's image and changes nothing", async () => {
+      const { owner, id, back } = await backMadeTwice();
+      const before = (await state(id, owner)).views;
+      const versionId = view(before, 'CLOSE_UP').versionId;
+      await act(id, back.id, 'approve', owner, { versionId }).expect(404);
+      await act(id, back.id, 'regenerate', owner, { note: 'x', versionId }).expect(404);
+      expect(view((await state(id, owner)).views, 'BACK').versionId).toBe(
+        view(before, 'BACK').versionId,
+      );
+      expect(await backOf(id)).toMatchObject({ sample_name: 'LAN' });
+    });
+
+    it('keeps the current image when no turns are left for an edit of an earlier one', async () => {
+      const { owner, id, back, old } = await backMadeTwice();
+      await fillUsage(owner, id, DAILY_IMAGE_LIMIT);
+      await act(id, back.id, 'regenerate', owner, { note: 'x', versionId: old }).expect(429);
+      expect(view((await state(id, owner)).views, 'BACK').versionId).not.toBe(old);
+      expect(await backOf(id)).toMatchObject({ sample_name: 'LAN' });
+    });
+
+    it('matches the close-up again when the front goes back to the image it was drawn from', async () => {
+      const { owner, id } = await submittedSun();
+      await press(id, owner).expect(201);
+      await kitFinished(id);
+      const front = view((await state(id, owner)).views, 'FRONT');
+      await act(id, front.id, 'regenerate', owner, { note: 'Đổi thân áo sang đỏ' }).expect(201);
+      await viewsFinished(id);
+      expect(view((await state(id, owner)).views, 'CLOSE_UP').outdated).toBe(true);
+      await act(id, front.id, 'approve', owner, { versionId: front.versionId }).expect(200);
+      const { views } = await state(id, owner);
+      expect(view(views, 'FRONT')).toMatchObject({
+        versionId: front.versionId,
+        status: 'APPROVED',
+      });
+      expect(view(views, 'CLOSE_UP').outdated).toBe(false);
     });
 
     it('lets a designer redo the front while it waits for approval', async () => {
@@ -960,7 +1093,8 @@ describe('choosing the main image', () => {
       const now = await state(id, owner);
       expect(now.designerBack).toBe(false);
       const back = view(now.views, 'BACK');
-      expect(back.outdated).toBe(true);
+      expect(back.outdated).toBe(false);
+      expect(view(now.views, 'CLOSE_UP').outdated).toBe(true);
       const { body } = await act(id, back.id, 'regenerate', owner).expect(201);
       expect(body.prompt).toContain('"BẢO"');
       await viewsFinished(id);

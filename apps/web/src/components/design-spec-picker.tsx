@@ -29,7 +29,7 @@ export function SizePicker({
     <div className="overflow-hidden rounded-xl border border-border bg-background">
       <table className="w-full text-center text-[13px] tabular-nums">
         <caption className="sr-only">Bảng size áo tham khảo</caption>
-        <thead className="bg-[#e8efe7] text-[#24483d]">
+        <thead className="bg-surface-subtle text-foreground">
           <tr>
             <th scope="col" className="px-1 py-2.5">
               Size
@@ -50,7 +50,7 @@ export function SizePicker({
                 key={size.id}
                 className={
                   selected === size.id
-                    ? 'border-t border-border bg-[#e8efe7] font-semibold text-[#24483d]'
+                    ? 'border-t border-border bg-surface-subtle font-semibold text-foreground'
                     : 'border-t border-border even:bg-surface-subtle/55'
                 }
               >
@@ -63,7 +63,7 @@ export function SizePicker({
                       variant="ghost"
                       size="xs"
                       aria-pressed={selected === size.id}
-                      className="h-9 min-w-12 px-2 text-sm aria-pressed:bg-[#24483d] aria-pressed:text-white max-sm:min-h-10"
+                      className="h-9 min-w-12 px-2 text-sm aria-pressed:bg-foreground aria-pressed:text-white max-sm:min-h-10"
                       onClick={() => choose(size.id, size.name)}
                     >
                       {size.name}

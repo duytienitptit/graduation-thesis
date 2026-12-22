@@ -58,6 +58,10 @@ const say = async (page: Page, text: string) => {
   await page.getByRole('button', { name: 'Gửi', exact: true }).click();
 };
 
+/** The request or the hand-over, beside the designer's chat. */
+const openPanel = (page: Page, name: 'Yêu cầu' | 'Bàn giao') =>
+  page.getByRole('button', { name, exact: true }).click();
+
 test('a task goes from the customer through a designer to a locked product', async ({
   browser,
   request,
@@ -74,7 +78,9 @@ test('a task goes from the customer through a designer to a locked product', asy
     await customer.getByRole('button', { name: 'Cần designer hỗ trợ' }).click();
     await customer.getByLabel('Bạn cần designer giúp gì?').fill('Làm con mèo dễ thương hơn');
     await customer.getByRole('button', { name: 'Gửi cho designer' }).click();
-    await expect(customer.getByText('Đang tìm designer…')).toBeVisible();
+    // The request opens as a chat on the messages page, not inside the design page.
+    await expect(customer).toHaveURL(/\/messages\?chat=[0-9a-f-]+$/);
+    await expect(customer.getByTestId('task-waiting')).toBeVisible();
   });
 
   await test.step('the designer takes the task, and both pages update live', async () => {
@@ -86,15 +92,18 @@ test('a task goes from the customer through a designer to a locked product', asy
     const waiting = designer.getByTestId('waiting-tasks').getByRole('listitem').filter({
       hasText: 'Làm con mèo dễ thương hơn',
     });
-    await waiting.getByRole('button').click();
+    await waiting.getByRole('link').click();
     await expect(designer.getByAltText('Ảnh phiên bản đính kèm')).toBeVisible();
     await designer.getByLabel('Trả lời khách').fill('Chào bạn, mình xem mẫu rồi.');
     await designer.getByRole('button', { name: 'Gửi trả lời' }).click();
-    await expect(customer.getByText('Chào bạn, mình xem mẫu rồi.')).toBeVisible();
+    await expect(
+      customer.getByTestId('task-chat').getByText('Chào bạn, mình xem mẫu rồi.'),
+    ).toBeVisible();
     await expect(designer).toHaveURL(new RegExp(`/designer/tasks/${task.id}$`));
 
-    await expect(customer.getByText('Đã có designer nhận')).toBeVisible();
+    await expect(customer.getByTestId('task-waiting')).toHaveCount(0);
     await expect(customer.getByAltText('Ảnh phiên bản đính kèm')).toBeVisible();
+    await openPanel(designer, 'Yêu cầu');
     await expect(designer.getByTestId('task-requirement')).toHaveText('Làm con mèo dễ thương hơn');
     await expect(designer.getByText('Một con mèo đội mũ')).toBeVisible();
     await expect(designer.getByAltText('Ảnh AI khách gửi')).toBeVisible();
@@ -102,16 +111,20 @@ test('a task goes from the customer through a designer to a locked product', asy
 
   await test.step('they chat and send files', async () => {
     await say(customer, 'Chào bạn, mèo to hơn nhé');
-    await expect(designer.getByText('Chào bạn, mèo to hơn nhé')).toBeVisible();
+    await expect(
+      designer.getByTestId('task-chat').getByText('Chào bạn, mèo to hơn nhé'),
+    ).toBeVisible();
 
     await say(designer, 'Mình làm ngay');
-    await expect(customer.getByText('Mình làm ngay')).toBeVisible();
+    await expect(customer.getByTestId('task-chat').getByText('Mình làm ngay')).toBeVisible();
 
     await customer.getByTestId('chat-file').setInputFiles(pdf);
     await expect(designer.getByRole('link', { name: 'Mở tệp PDF' })).toBeVisible();
 
     await designer.reload();
-    await expect(designer.getByText('Chào bạn, mèo to hơn nhé')).toBeVisible();
+    await expect(
+      designer.getByTestId('task-chat').getByText('Chào bạn, mèo to hơn nhé'),
+    ).toBeVisible();
   });
 
   await test.step('Enter sends one message, also from a Vietnamese keyboard', async () => {
@@ -159,12 +172,12 @@ test('a task goes from the customer through a designer to a locked product', asy
     // Away from the website, then on another page of it, then back in the chat.
     await designer.goto('about:blank');
     await say(customer, 'Bạn còn đó không?');
-    await expect(customer.getByText('Bạn còn đó không?')).toBeVisible();
+    await expect(customer.getByTestId('task-chat').getByText('Bạn còn đó không?')).toBeVisible();
     await expect(status).toHaveText('Đã gửi');
     await designer.goto('/designer');
     await expect(status).toHaveText('Đã nhận');
     await say(customer, 'Nhắn mình nhé');
-    await expect(customer.getByText('Nhắn mình nhé')).toBeVisible();
+    await expect(customer.getByTestId('task-chat').getByText('Nhắn mình nhé')).toBeVisible();
     await expect(status).toHaveText('Đã nhận');
     await designer.goto(chat);
     await expect(status).toHaveText('Đã xem');
@@ -175,11 +188,13 @@ test('a task goes from the customer through a designer to a locked product', asy
   });
 
   await test.step('nothing can finish before the customer agrees', async () => {
+    await openPanel(designer, 'Bàn giao');
     await expect(designer.getByTestId('final-hint')).toBeVisible();
     await expect(designer.getByRole('button', { name: 'Hoàn thành', exact: true })).toBeDisabled();
   });
 
   await test.step('the designer sends a sample and the customer agrees', async () => {
+    // On a wide screen the chat stays open beside the panel.
     await designer.getByTestId('chat-sample').setInputFiles(image('mau.png', 214, 36, 110));
     const sample = customer.getByTestId('message-SAMPLE');
     await expect(sample.getByAltText('Ảnh mẫu')).toBeVisible();
@@ -198,16 +213,13 @@ test('a task goes from the customer through a designer to a locked product', asy
     await designer.setViewportSize({ width: 1280, height: 900 });
   });
 
-  await test.step('the final needs back content, then "Done" opens', async () => {
+  await test.step('a printed shirt needs only the final image, then "Done" opens', async () => {
     await designer.getByTestId('final-image').setInputFiles(image('cuoi.png', 31, 63, 209));
     const send = designer.getByRole('button', { name: 'Gửi bản cuối' });
-    await expect(send).toBeDisabled();
-
-    await designer.getByLabel('Mô tả mặt sau').fill('In chữ MÈO nhỏ giữa lưng');
+    await expect(designer.getByLabel('Mô tả mặt sau')).toHaveCount(0);
     await send.click();
 
     await expect(customer.getByTestId('message-FINAL').getByAltText('Bản cuối')).toBeVisible();
-    await expect(customer.getByText('In chữ MÈO nhỏ giữa lưng')).toBeVisible();
     // The newest message is in view, even though images grew the list after it rendered.
     await expect(customer.getByTestId('message-FINAL').getByAltText('Bản cuối')).toBeInViewport();
 
@@ -220,15 +232,16 @@ test('a task goes from the customer through a designer to a locked product', asy
     ).toBeVisible();
   });
 
-  await test.step('the customer moves to the views without reloading', async () => {
+  await test.step('the customer goes from the chat to the views', async () => {
+    await customer.getByRole('link', { name: 'Xem thiết kế' }).click();
     const front = customer.getByTestId('view-FRONT');
     await expect(front.getByText('Đã duyệt')).toBeVisible();
     await expect(front.getByAltText('Mặt trước')).toBeVisible();
 
-    for (const type of ['view-BACK', 'view-CLOSE_UP']) {
-      await customer.getByTestId(type).getByRole('button', { name: 'Duyệt' }).click();
-      await expect(customer.getByTestId(type).getByText('Đã duyệt')).toBeVisible();
-    }
+    await expect(customer.getByTestId('view-BACK')).toHaveCount(0);
+    const closeUp = customer.getByTestId('view-CLOSE_UP');
+    await closeUp.getByRole('button', { name: 'Duyệt' }).click();
+    await expect(closeUp.getByText('Đã duyệt')).toBeVisible();
 
     await orderAndLock(customer);
     await customer.screenshot({ path: 'test-results/customer-locked.png', fullPage: true });
@@ -246,7 +259,6 @@ test('a task goes from the customer through a designer to a locked product', asy
     ).json();
     expect(locked.source).toBe('DESIGNER');
     expect(locked.views.map((view: { type: string }) => view.type).sort()).toEqual([
-      'BACK',
       'CLOSE_UP',
       'FRONT',
     ]);
@@ -270,9 +282,8 @@ test('a customer asks a designer from the questions, before any AI image', async
   request,
 }) => {
   const customer = await open(browser, CUSTOMER);
-  await customer.goto('/studio?mau=printed-01-capybara-chill');
-  await customer.getByRole('button', { name: 'Giữa ngực', exact: true }).click();
-  await customer.getByRole('button', { name: 'Trắng', exact: true }).click();
+  await customer.goto('/studio?mau=trend-24-tra-sua-truoc-da');
+  await expect(customer.getByText('Màu áo: Trắng')).toBeVisible();
   await customer.setViewportSize({ width: 375, height: 812 });
   const overflow = await customer.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -287,8 +298,9 @@ test('a customer asks a designer from the questions, before any AI image', async
   await expect(customer).toHaveURL(/\/design\/[0-9a-f-]+\?buoc=1$/);
   await customer.getByLabel('Bạn cần designer giúp gì?').fill('Vẽ capybara từ đầu');
   await customer.screenshot({ path: 'test-results/ask-designer-form.png' });
+  const sessionId = new URL(customer.url()).pathname.split('/').pop()!;
   await customer.getByRole('button', { name: 'Gửi cho designer' }).click();
-  await expect(customer.getByText('Đang tìm designer…')).toBeVisible();
+  await expect(customer.getByTestId('task-waiting')).toBeVisible();
   // The customer writes before anyone has taken the task.
   await say(customer, 'Mình cần trước thứ Sáu');
   await expect(customer.getByTestId('message-status')).toHaveText('Đã gửi');
@@ -296,7 +308,6 @@ test('a customer asks a designer from the questions, before any AI image', async
   await customer.setViewportSize({ width: 375, height: 812 });
   await customer.screenshot({ path: 'test-results/waiting-chat-phone.png', fullPage: true });
   await customer.setViewportSize({ width: 1280, height: 900 });
-  const sessionId = new URL(customer.url()).pathname.split('/').pop()!;
   const token = await tokenFor(request, CUSTOMER.email);
   const { task, latestJob } = await workspaceOf(request, token, sessionId);
   expect(latestJob).toBeNull();
@@ -307,15 +318,18 @@ test('a customer asks a designer from the questions, before any AI image', async
     .getByTestId('waiting-tasks')
     .getByRole('listitem')
     .filter({ hasText: 'Vẽ capybara từ đầu' })
-    .getByRole('button')
+    .getByRole('link')
     .click();
   await designer.getByLabel('Trả lời khách').fill('Mình có thể thiết kế mẫu này.');
   await designer.getByLabel('Trả lời khách').press('Enter');
+  await openPanel(designer, 'Yêu cầu');
   await expect(designer.getByAltText('Mẫu khách chọn')).toBeVisible();
-  await expect(designer.getByText('Mình cần trước thứ Sáu')).toBeVisible();
+  await expect(designer.getByTestId('task-chat').getByText('Mình cần trước thứ Sáu')).toBeVisible();
   await expect(customer.getByTestId('message-status')).toHaveText('Đã xem');
   await say(customer, 'Chào bạn, mình muốn áo trắng');
-  await expect(designer.getByText('Chào bạn, mình muốn áo trắng')).toBeVisible();
+  await expect(
+    designer.getByTestId('task-chat').getByText('Chào bạn, mình muốn áo trắng'),
+  ).toBeVisible();
 
   // Leave the designer Free for other tests.
   const closed = await request.post(`${API}/tasks/${task.id}/close`, {
@@ -325,7 +339,7 @@ test('a customer asks a designer from the questions, before any AI image', async
   expect(closed.ok()).toBe(true);
 });
 
-/** The customer chose the AI image, and the AI made the back and close-up. */
+/** The customer chose the AI image, and the AI made the close-up. */
 async function sessionAtViews(request: APIRequestContext, token: string) {
   const sessionId = await sessionWithImage(request, token);
   await expect
@@ -337,12 +351,6 @@ async function sessionAtViews(request: APIRequestContext, token: string) {
     data: { versionId: versions[0].id },
   });
   expect(chosen.ok()).toBe(true);
-  const back = (await chosen.json()).find((view: { type: string }) => view.type === 'BACK');
-  const made = await request.post(`${API}/design/sessions/${sessionId}/views/${back.id}/generate`, {
-    headers: auth(token),
-    data: { back: { back_print: 'plain' } },
-  });
-  expect(made.ok()).toBe(true);
   await expect
     .poll(async () =>
       (await workspaceOf(request, token, sessionId)).views
@@ -350,7 +358,7 @@ async function sessionAtViews(request: APIRequestContext, token: string) {
         .sort()
         .join(),
     )
-    .toBe('APPROVED,READY,READY');
+    .toBe('APPROVED,READY');
   return sessionId;
 }
 
@@ -379,45 +387,49 @@ test('a designer redoes one view, and the customer approves it and locks', async
   const designer = await open(browser, DESIGNER);
   await customer.goto(`/design/${sessionId}`);
 
-  const back = customer.getByTestId('view-BACK');
-  await expect(
-    customer.getByTestId('view-FRONT').getByRole('button', { name: 'Nhờ designer' }),
-  ).toHaveCount(0);
-  await back.getByRole('button', { name: 'Nhờ designer' }).click();
-  await back.getByLabel('Góc này cần sửa gì?').fill('Chữ ở lưng bị lệch');
-  await back.getByRole('button', { name: 'Gửi cho designer' }).click();
-  await expect(back.getByText('Đang tìm designer')).toBeVisible();
-  await expect(customer.getByRole('button', { name: 'Tiếp tục: Số lượng và size' })).toBeDisabled();
-
-  const { views } = await workspaceOf(request, tokens.customer, sessionId);
-  const backTask = views.find((view: { type: string }) => view.type === 'BACK').task;
-  await claimLatest(request, tokens, backTask.id);
-  await expect(back.getByText('Designer đang làm góc này')).toBeVisible();
-
-  await designer.goto(`/designer/tasks/${backTask.id}`);
-  await expect(designer.getByText('Chỉ làm một góc: mặt sau.')).toBeVisible();
-  await say(designer, 'Mình sửa chữ cho thẳng nhé');
-  await expect(customer.getByText('Mình sửa chữ cho thẳng nhé')).toBeVisible();
-  await customer.screenshot({ path: 'test-results/view-task-open.png', fullPage: true });
-
-  await designer.getByTestId('final-image').setInputFiles(image('lung.png', 15, 27, 61));
-  await designer.getByRole('button', { name: 'Gửi bản cuối' }).click();
-  await designer.getByRole('button', { name: 'Hoàn thành', exact: true }).click();
-  await designer.getByRole('button', { name: 'Xác nhận hoàn thành' }).click();
-  await expect(
-    designer.getByRole('status').filter({ hasText: 'Task đã hoàn thành.' }),
-  ).toBeVisible();
-
-  await expect(back.getByText('Designer đang làm góc này')).toHaveCount(0);
-  await back.getByRole('button', { name: 'Duyệt' }).click();
   const closeUp = customer.getByTestId('view-CLOSE_UP');
   // "Tạo lại" asks what to change; with a note the AI edits this view's image.
   const before = await closeUp.getByRole('img').getAttribute('src');
   await closeUp.getByRole('button', { name: 'Tạo lại' }).click();
-  await closeUp.getByLabel('Góc này cần sửa gì?').fill('Logo to hơn một chút');
-  await closeUp.getByRole('button', { name: 'Sửa góc này' }).click();
+  const redo = customer.getByTestId('view-redo-CLOSE_UP');
+  await redo.getByLabel('Viết bạn muốn sửa gì').fill('Chụp gần hơn một chút');
+  await redo.getByRole('button', { name: 'Sửa góc này' }).click();
   await expect(closeUp.getByRole('img')).not.toHaveAttribute('src', before!);
-  await closeUp.getByRole('button', { name: 'Duyệt' }).click();
+
+  await expect(
+    customer.getByTestId('view-FRONT').getByRole('button', { name: 'Nhờ designer' }),
+  ).toHaveCount(0);
+  await closeUp.getByRole('button', { name: 'Nhờ designer' }).click();
+  await closeUp.getByLabel('Góc này cần sửa gì?').fill('Hình in bị mờ');
+  await closeUp.getByRole('button', { name: 'Gửi cho designer' }).click();
+  await expect(customer).toHaveURL(/\/messages\?chat=[0-9a-f-]+$/);
+  await customer.getByRole('link', { name: 'Xem thiết kế' }).click();
+  await expect(closeUp.getByText('Đang tìm designer')).toBeVisible();
+  await expect(customer.getByRole('button', { name: 'Tiếp tục: Số lượng và size' })).toBeDisabled();
+
+  const { views } = await workspaceOf(request, tokens.customer, sessionId);
+  const viewTask = views.find((view: { type: string }) => view.type === 'CLOSE_UP').task;
+  await claimLatest(request, tokens, viewTask.id);
+  await expect(closeUp.getByText('Designer đang làm góc này')).toBeVisible();
+
+  await designer.goto(`/designer/tasks/${viewTask.id}`);
+  await expect(designer.getByText('Chỉ làm một góc: ảnh cận logo hoặc hình in.')).toBeVisible();
+  await say(designer, 'Mình làm nét lại nhé');
+  await closeUp.getByRole('link', { name: 'Mở tin nhắn' }).click();
+  await expect(customer.getByTestId('task-chat').getByText('Mình làm nét lại nhé')).toBeVisible();
+  await customer.screenshot({ path: 'test-results/view-task-open.png', fullPage: true });
+
+  // An attached image asks what it is for; a sample can be approved in the chat.
+  await designer.getByTestId('chat-file').setInputFiles(image('can-canh.png', 15, 27, 61));
+  await designer.getByRole('button', { name: 'Ảnh mẫu để khách duyệt' }).click();
+  await customer.getByRole('button', { name: 'Duyệt ảnh này' }).click();
+  await customer.getByRole('button', { name: 'Duyệt ảnh', exact: true }).click();
+  await expect(
+    designer.getByRole('status').filter({ hasText: 'Task đã hoàn thành.' }),
+  ).toBeVisible();
+
+  await customer.getByRole('link', { name: 'Tiếp tục thiết kế' }).click();
+  await expect(closeUp.getByText('Designer đang làm góc này')).toHaveCount(0);
   await expect(closeUp.getByText('Đã duyệt')).toBeVisible();
   await orderAndLock(customer);
 
@@ -427,8 +439,8 @@ test('a designer redoes one view, and the customer approves it and locks', async
       headers: auth(tokens.customer),
     })
   ).json();
-  const lockedBack = locked.views.find((view: { type: string }) => view.type === 'BACK');
-  expect(lockedBack.source).toBe('DESIGNER');
+  const lockedCloseUp = locked.views.find((view: { type: string }) => view.type === 'CLOSE_UP');
+  expect(lockedCloseUp.source).toBe('DESIGNER');
   await customer.screenshot({ path: 'test-results/view-task-locked.png', fullPage: true });
 
   // Step 2 of a locked design only shows its list: nothing tries to save it again.
@@ -479,6 +491,7 @@ test('a designer closes a task with a reason, and the customer can go on with AI
   await claimLatest(request, tokens, task.id);
   await designer.goto(`/designer/tasks/${task.id}`);
 
+  await openPanel(designer, 'Bàn giao');
   await designer.getByText('Khách không phản hồi? Đóng task').click();
   await designer.getByLabel('Lý do đóng').fill('Khách không trả lời sau 3 ngày');
   await designer.getByRole('button', { name: 'Đóng task' }).click();
@@ -487,6 +500,7 @@ test('a designer closes a task with a reason, and the customer can go on with AI
     designer.getByText('Task đã đóng. Lý do: Khách không trả lời sau 3 ngày'),
   ).toBeVisible();
 
+  await customer.getByRole('link', { name: 'Xem thiết kế' }).click();
   await expect(
     customer.getByText('Designer đã đóng yêu cầu với lý do: "Khách không trả lời sau 3 ngày".'),
   ).toBeVisible();

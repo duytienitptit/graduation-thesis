@@ -1,5 +1,6 @@
 import type {
   KitColour,
+  PrintedColour,
   KitCut,
   KitSleeve,
   KitGroup,
@@ -34,14 +35,6 @@ export interface Product extends Option {
   discounts: { minQuantity: number; percent: number }[];
 }
 
-export interface ChosenSpecs {
-  productId: string;
-  colourId: string;
-  materialId: string;
-  size: string;
-  quantity: number;
-}
-
 export interface Quote {
   listUnitPrice: number;
   discountPercent: number;
@@ -62,9 +55,6 @@ export const colourFromDesign = (spec: { colourFromDesign?: boolean; colour: { n
 
 export const listProducts = () => api<Product[]>('/catalog/products');
 
-export const getQuote = (specs: ChosenSpecs) =>
-  api<Quote>('/catalog/quote', { method: 'POST', body: JSON.stringify(specs) });
-
 export interface DesignTemplate {
   id: string;
   shirtType: string;
@@ -78,7 +68,8 @@ export interface DesignTemplate {
   image: string | null;
   /** Team kits: the back's picture, or null when only the front has one. */
   backImage: string | null;
-  colour: KitColour | null;
+  /** A kit's main colour, or the shirt a print is on: a colour id of the printed shirt. */
+  colour: KitColour | PrintedColour | null;
   cut: KitCut | null;
   sleeve: KitSleeve | null;
   /** Where the logo and the team name go; null when the picture is not a blank base. */

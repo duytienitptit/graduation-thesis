@@ -89,12 +89,12 @@ describe('catalog', () => {
     await app.close();
   });
 
-  it('lists the 3 seeded shirt types with prices, to visitors too', async () => {
+  it('lists the shirts on sale with prices, to visitors too, without volleyball', async () => {
     const res = await request(server()).get('/catalog/products').expect(200);
     const products: Product[] = res.body;
-    expect(products.map((product) => product.shirtType).sort()).toEqual(
-      expect.arrayContaining(['FOOTBALL', 'PRINTED', 'VOLLEYBALL']),
-    );
+    const ids = products.map((product) => product.id);
+    expect(ids).toEqual(expect.arrayContaining(['football-shirt', 'printed-shirt']));
+    expect(ids).not.toContain('volleyball-shirt');
     for (const product of products) {
       expect(product.basePrice).toBeGreaterThan(0);
       expect(product.colours[0]).toEqual(expect.objectContaining({ hex: expect.any(String) }));

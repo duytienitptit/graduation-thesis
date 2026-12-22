@@ -45,24 +45,23 @@ All sample accounts use the password `Demo@123456`.
 
 | Email | Role | Lands on |
 |---|---|---|
-| `khach@example.test` | Customer | home page |
-| `designer@example.test` | Designer | `/designer` |
-| `designer2@example.test` | Designer | `/designer` |
-| `quanli@example.test` | Admin (manager) | `/admin` |
-| `xuong@example.test` | Workshop | `/workshop` |
+| `minhkhang.nguyen@gmail.com` | Customer | home page |
+| `designer.nhi@faxtech.vn` | Designer | `/designer` |
+| `designer.bao@faxtech.vn` | Designer | `/designer` |
+| `quanly.anh@faxtech.vn` | Admin (manager) | `/admin` |
+| `xuong.cong@faxtech.vn` | Workshop | `/workshop` |
 
-The sample data also adds 3 products: printed shirt, football shirt and volleyball shirt.
+The sample data also adds 3 products: printed shirt, football shirt and volleyball shirt (switched off, not offered).
 
-## Optional: real AI images
+## AI images
 
-By default `IMAGE_PROVIDER=fake`. It makes coloured placeholder images and costs nothing. To use real AI images, edit `.env`:
+Images come from Google. Without a key the rest of the site works, but every image fails. Put the key in `.env`:
 
 ```
-IMAGE_PROVIDER=nano-banana
 GEMINI_API_KEY=<your Google AI Studio key, with billing on>
 ```
 
-Each image costs money (about 0.067 USD).
+Each image costs money (about 0.067 USD). `pnpm test:e2e` also makes about 20 real images per run; `pnpm test` makes none.
 
 Restart `pnpm dev` after changing `.env`.
 

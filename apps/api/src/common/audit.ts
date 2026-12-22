@@ -6,7 +6,6 @@ export type AuditAction =
   | 'PASSWORD_RESET'
   | 'PRODUCT_CREATED'
   | 'PRODUCT_UPDATED'
-  | 'TICKET_ANSWERED'
   | 'DESIGNER_STATE'
   | 'TASK_REQUEUED'
   | 'TASK_CANCELLED'

@@ -11,7 +11,12 @@ import { pageArgs } from '../common/paging.js';
 import type { AuthUser } from '../integrations/auth/auth.port.js';
 import type { OrderSnapshot } from './order-snapshot.js';
 import { CreateDiscountDto } from './discount.dto.js';
-import { depositBreakdown } from '@shirt-design/shared';
+import { DEPOSIT_PERCENT, depositBreakdown } from '@shirt-design/shared';
+
+/** The payment providers refuse less than this, in VND. */
+const MIN_DEPOSIT = 1000;
+/** The smallest order total whose deposit, rounded up, reaches MIN_DEPOSIT. */
+const MIN_TOTAL = Math.floor(((MIN_DEPOSIT - 1) * 100) / DEPOSIT_PERCENT) + 1;
 
 @Injectable()
 export class DiscountsService {
@@ -125,10 +130,13 @@ export class DiscountsService {
   ) {
     if (!coupon.active || (coupon.expiresAt && coupon.expiresAt <= new Date()))
       throw new ConflictException({ code: 'coupon-invalid' });
-    const own = await tx.discountReservation.findUnique({
-      where: { discountCodeId_customerId: { discountCodeId: coupon.id, customerId } },
+    // No unique index backs the one-use rule: `price` locks the code's row before it reserves.
+    const reservations = await tx.discountReservation.findMany({
+      where: { discountCodeId: coupon.id, customerId },
+      select: { lockedProductId: true },
     });
-    if (own && own.lockedProductId !== lockedId)
+    const own = reservations.some((r) => r.lockedProductId === lockedId);
+    if (!coupon.reusable && !own && reservations.length)
       throw new ConflictException({ code: 'coupon-used' });
     const count = await tx.discountReservation.count({ where: { discountCodeId: coupon.id } });
     if (!own && count >= coupon.maxUses) throw new ConflictException({ code: 'coupon-exhausted' });
@@ -141,10 +149,14 @@ export class DiscountsService {
     const subtotal = base.quote.total;
     const amount =
       coupon.kind === 'PERCENT'
-        ? Number((BigInt(subtotal) * BigInt(coupon.value)) / 100n)
+        ? // A small order gets the largest reduction that still leaves a payable deposit.
+          Math.min(
+            Number((BigInt(subtotal) * BigInt(coupon.value)) / 100n),
+            Math.max(0, subtotal - MIN_TOTAL),
+          )
         : coupon.value;
     const total = subtotal - amount;
-    if (total <= 0 || depositBreakdown(total).deposit < 1000)
+    if (total <= 0 || depositBreakdown(total).deposit < MIN_DEPOSIT)
       throw new ConflictException({ code: 'coupon-too-large' });
     return {
       ...base,

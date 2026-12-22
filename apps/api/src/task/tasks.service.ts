@@ -8,11 +8,13 @@ import {
 import { Clock } from '../common/clock.js';
 import { isWorkingHours } from '../common/vietnam-time.js';
 import { withBackAnswers } from '../design/back-answers.js';
+import { goOnFrom, rememberBack } from '../design/show-in-view.js';
 import type { Prisma } from '../generated/prisma/client.js';
-import { Role } from '../generated/prisma/enums.js';
+import { Role, type TaskStatus } from '../generated/prisma/enums.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
+import { releaseDesigner } from './release-designer.js';
 import { TaskAccessService } from './task-access.service.js';
 
 export const TASK_EVENT = 'design.task';
@@ -29,11 +31,13 @@ type SummaryTask = Prisma.TaskGetPayload<{
 }>;
 
 export type ClaimResult =
-  { ok: true; taskId: string } | { ok: false; reason: 'already-taken' | 'designer-busy' };
+  { ok: true; taskId: string } | { ok: false; reason: 'already-taken' | 'designer-paused' };
 
 export interface TaskRequest {
   requirement: string;
   expectedVersionId?: string | null;
+  /** An earlier image of the view to start from. */
+  versionId?: string;
   /** Raw answers to the back questions. */
   back?: Record<string, unknown>;
 }
@@ -51,7 +55,7 @@ function openingMessage(
 }
 
 class ClaimRefused extends Error {
-  constructor(readonly reason: 'already-taken' | 'designer-busy') {
+  constructor(readonly reason: 'already-taken' | 'designer-paused') {
     super(reason);
   }
 }
@@ -130,7 +134,7 @@ export class TasksService {
     customer: AuthUser,
     sessionId: string,
     viewId: string,
-    { requirement, back, expectedVersionId }: TaskRequest,
+    { requirement, back, expectedVersionId, versionId }: TaskRequest,
   ) {
     const session = await this.prisma.designSession.findUnique({ where: { id: sessionId } });
     if (!session) throw new NotFoundException();
@@ -160,6 +164,7 @@ export class TasksService {
         where: { targetViewId: viewId, status: { in: [...OPEN_TASK_STATUSES] } },
       });
       if (open) throw new ConflictException({ code: 'view-with-designer' });
+      if (versionId) await goOnFrom(tx, view, versionId);
 
       const front = await tx.productView.findFirstOrThrow({
         where: { sessionId, type: 'FRONT' },
@@ -175,6 +180,7 @@ export class TasksService {
         if (front.version?.source === 'DESIGNER' && !frontOnly) {
           throw new ConflictException({ code: 'designer-back' });
         }
+        if (!versionId) await rememberBack(tx, view);
         await tx.designSession.update({
           where: { id: sessionId },
           data: { answers: withBackAnswers(current, back) as Prisma.InputJsonObject },
@@ -190,7 +196,7 @@ export class TasksService {
           messages: openingMessage(
             customer.id,
             requirement,
-            view.versionId ?? front.versionId,
+            versionId ?? view.versionId ?? front.versionId,
             now,
           ),
           targetViewId: viewId,
@@ -204,15 +210,31 @@ export class TasksService {
     return task;
   }
 
+  /** Never cancel a request that changed state while the confirmation dialog was open. */
+  async removeFromInbox(customer: AuthUser, taskId: string, expected: TaskStatus) {
+    if (expected === 'WAITING') return this.cancel(customer, taskId, { hideFromInbox: true });
+    const task = await this.access.openAs(customer, taskId, 'CUSTOMER');
+    const { count } = await this.prisma.task.updateMany({
+      where: { id: taskId, customerId: customer.id, status: expected },
+      data: { customerInboxHiddenAt: this.clock.now() },
+    });
+    if (!count) throw new ConflictException({ code: 'task-changed' });
+    this.realtime.emitToUser(customer.id, TASK_EVENT, { sessionId: task.sessionId, taskId });
+  }
+
   /** Any time while nobody has taken it; once taken, cancelling belongs to an admin. */
-  async cancel(customer: AuthUser, taskId: string) {
+  async cancel(customer: AuthUser, taskId: string, { hideFromInbox = false } = {}) {
     const task = await this.access.openAs(customer, taskId, 'CUSTOMER');
     const now = this.clock.now();
 
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.task.updateMany({
         where: { id: taskId, status: 'WAITING' },
-        data: { status: 'CANCELLED', cancelledAt: now },
+        data: {
+          status: 'CANCELLED',
+          cancelledAt: now,
+          ...(hideFromInbox ? { customerInboxHiddenAt: now } : {}),
+        },
       });
       if (!count) throw new ConflictException({ code: 'not-waiting' });
       await this.reopenSession(tx, task);
@@ -235,10 +257,7 @@ export class TasksService {
       if (!count) throw new ConflictException('This task is not open');
 
       // A manager may have paused this designer meanwhile, which stays as it is.
-      await tx.designerProfile.updateMany({
-        where: { id: task.designerId!, state: 'BUSY' },
-        data: { state: 'FREE' },
-      });
+      await releaseDesigner(tx, task.designerId!);
       await this.reopenSession(tx, task);
     });
 
@@ -261,23 +280,24 @@ export class TasksService {
   }
 
   /**
-   * Keep the assignment and first reply atomic. A competing reply rolls back in full.
+   * Keep the assignment and first reply atomic. A competing reply rolls back in full. A
+   * designer can hold several tasks (owner's choice, 2026-12-22); only Paused stops new ones.
    */
   async claim(designerId: string, taskId: string, reply?: string): Promise<ClaimResult> {
     let result;
     try {
       result = await this.prisma.$transaction(async (tx) => {
         const designer = await tx.designerProfile.updateMany({
-          where: { id: designerId, state: 'FREE' },
+          where: { id: designerId, state: { not: 'PAUSED' } },
           data: { state: 'BUSY' },
         });
-        if (!designer.count) throw new ClaimRefused('designer-busy');
+        if (!designer.count) throw new ClaimRefused('designer-paused');
 
         const assigned = await tx.task.updateMany({
           where: { id: taskId, status: 'WAITING' },
           data: { status: 'ASSIGNED', designerId, assignedAt: this.clock.now() },
         });
-        // Throwing rolls back the designer, who stays Free.
+        // Throwing rolls back the designer's state.
         if (!assigned.count) throw new ClaimRefused('already-taken');
 
         const task = await tx.task.findUniqueOrThrow({
@@ -365,25 +385,26 @@ export class TasksService {
     return Object.fromEntries(entries);
   }
 
+  /** Why a waiting task may wait longer right now. */
+  async waitReason() {
+    if (!isWorkingHours(this.clock.now())) return 'out-of-hours' as const;
+    // A designer who already has customers can take more, so only Paused ones do not count.
+    const working = await this.prisma.designerProfile.count({
+      where: { state: { not: 'PAUSED' }, user: { active: true } },
+    });
+    return working ? null : ('no-working-designer' as const);
+  }
+
   /** What the customer sees about a task. */
   private async summary(task: SummaryTask) {
     const waiting = task.status === 'WAITING';
-    const free = waiting
-      ? await this.prisma.designerProfile.count({ where: { state: 'FREE' } })
-      : 0;
     return {
       id: task.id,
       status: task.status,
       requirement: task.requirement,
       createdAt: task.createdAt,
       designerName: task.designer?.user.name ?? null,
-      waitReason: !waiting
-        ? null
-        : !isWorkingHours(this.clock.now())
-          ? 'out-of-hours'
-          : free === 0
-            ? 'no-free-designer'
-            : null,
+      waitReason: waiting ? await this.waitReason() : null,
       noTakerNotice: waiting && task.noTakerNoticeAt !== null,
       closeReason: task.closeReason,
       cancelReason: task.cancelReason,

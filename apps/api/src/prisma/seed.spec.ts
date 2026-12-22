@@ -43,5 +43,9 @@ describe('seeded users', () => {
       'VOLLEYBALL',
     ]);
     expect(products.every((product) => product.basePrice > 0)).toBe(true);
+    // Volleyball is not offered; its product stays for old designs and orders.
+    expect(products.filter((product) => !product.active).map(({ id }) => id)).toEqual([
+      'volleyball-shirt',
+    ]);
   });
 });

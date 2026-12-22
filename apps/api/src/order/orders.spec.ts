@@ -188,7 +188,7 @@ describe('orders', () => {
         material: SPECS.material,
         size: 'M',
         quantity: 2,
-        quote: expect.objectContaining({ unitPrice: 95_000, total: 190_000 }),
+        quote: expect.objectContaining({ unitPrice: 145_000, total: 290_000 }),
         priceSource: 'CATALOG',
       });
       expect(created.originalSnapshot).toEqual(created.snapshot);
@@ -502,7 +502,7 @@ describe('orders', () => {
       }).expect(200);
       expect(res.body.snapshot).toMatchObject({
         quantity: 5,
-        quote: { unitPrice: 95_000, quantity: 5, total: 475_000 },
+        quote: { unitPrice: 145_000, quantity: 5, total: 725_000 },
         priceSource: 'CATALOG',
       });
     });

@@ -26,6 +26,7 @@ import {
 } from '@/lib/api';
 import { useUser } from '@/lib/use-user';
 import { hasLogo, viewLabel } from '@/lib/views';
+import { ZoomableView } from '@/components/zoomable-view';
 
 /** One order: where it stands, what was ordered, the locked images and what happened. */
 export default function OrderPage() {
@@ -177,8 +178,7 @@ export default function OrderPage() {
                   return (
                     <li key={i}>
                       <div className="aspect-square overflow-hidden rounded-sm bg-surface-stone p-1">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={view.imageUrl} alt={label} className="size-full object-contain" />
+                        <ZoomableView src={view.imageUrl} label={label} />
                       </div>
                       <p className="mt-2.5 text-sm font-medium text-foreground">{label}</p>
                     </li>

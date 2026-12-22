@@ -128,6 +128,7 @@ export interface DepositState {
   couponCode: string | null;
   couponIssue: string | null;
   canChangeCoupon: boolean;
+  canCancelQr: boolean;
   total?: number;
   percent: number;
   deposit?: number;
@@ -166,8 +167,12 @@ export const beginDeposit = (id: string, expectedTotal: number, details: Checkou
 export const completeDepositCheckout = (id: string, details: CheckoutDetails) =>
   api<DepositState>(`/deposits/${id}/checkout`, { method: 'POST', body: JSON.stringify(details) });
 
-export const checkDeposit = (id: string) =>
-  api<DepositState>(`/deposits/${id}/check`, { method: 'POST', body: '{}' });
+/** Drops the unpaid bank QR, so the discount code can change and a new QR be made. */
+export const cancelDepositQr = (id: string, paymentId: string) =>
+  api<DepositState>(`/deposits/${id}/cancel`, {
+    method: 'POST',
+    body: JSON.stringify({ paymentId }),
+  });
 
 export const applyDiscount = (id: string, code: string) =>
   api<DepositState>(`/deposits/${id}/coupon`, { method: 'POST', body: JSON.stringify({ code }) });

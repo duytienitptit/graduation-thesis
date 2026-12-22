@@ -360,38 +360,6 @@ describe('MoMo deposit gate (provider calls mocked, no real payments)', () => {
     const next = (await begin(id).expect(201)).body.paymentId;
     expect(next).not.toBe(first);
   });
-  it('checks MoMo server-to-server if the IPN was missed', async () => {
-    const fetch = fakeFetch();
-    const id = await locked();
-    const payment = (await begin(id).expect(201)).body.paymentId;
-    fetch.mockImplementation(async (_url, init) => {
-      const body = JSON.parse(String(init?.body));
-      expect(body.signature).toBe(
-        sign({ ...body, accessKey: SETTINGS.accessKey }, [
-          'accessKey',
-          'orderId',
-          'partnerCode',
-          'requestId',
-        ]),
-      );
-      return new Response(JSON.stringify({ ...callback(payment), requestId: body.requestId }), {
-        status: 200,
-      });
-    });
-    await request(server())
-      .post(`/deposits/${id}/check`)
-      .set(...auth(other))
-      .send({})
-      .expect(404);
-    const checked = (
-      await request(server())
-        .post(`/deposits/${id}/check`)
-        .set(...auth())
-        .send({})
-        .expect(200)
-    ).body;
-    expect(checked).toMatchObject({ status: 'PAID', orderId: expect.any(String) });
-  });
   it('lets only managers reconcile payments and their automatically created orders', async () => {
     fakeFetch();
     const id = await locked();

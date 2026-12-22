@@ -1,3 +1,18 @@
 {
-  "buildPath": "code"
+  "buildPath": "code",
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "files": [
+          "apps/api/src/order/order-email.service.ts"
+        ],
+        "createdAt": "2026-12-19T19:07:55.457Z",
+        "reason": "Claude: HTML email body; mail clients do not load web fonts, so a system face like Arial is the safe choice"
+      }
+    ]
+  }
 }

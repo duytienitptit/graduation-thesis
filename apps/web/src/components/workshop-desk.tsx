@@ -28,7 +28,7 @@ const STAGES: Partial<
   HANDED_OFF: {
     label: 'Chờ tiếp nhận',
     title: 'Kiểm tra hồ sơ để tiếp nhận đơn',
-    help: 'Xem thông số, ghi chú bàn giao và đủ 3 góc thiết kế bên dưới. Khi hồ sơ đã đầy đủ, hãy tiếp nhận đơn.',
+    help: 'Xem thông số, ghi chú bàn giao và đủ các góc thiết kế bên dưới. Khi hồ sơ đã đầy đủ, hãy tiếp nhận đơn.',
     next: 'Kiểm tra hồ sơ và tiếp nhận đơn',
     tone: 'amber',
   },
@@ -67,7 +67,7 @@ export const WORKSHOP_ACTION_HELP: Partial<
 > = {
   RECEIVE: {
     result: 'Đơn sẽ chuyển sang Đã tiếp nhận. Chỉ xác nhận khi xưởng đã nhận đủ hồ sơ.',
-    example: 'Ví dụ: Đã kiểm tra đủ 3 ảnh, màu áo và số lượng.',
+    example: 'Ví dụ: Đã kiểm tra đủ ảnh, màu áo và số lượng.',
   },
   START_PRODUCTION: {
     result:

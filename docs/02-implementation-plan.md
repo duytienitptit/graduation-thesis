@@ -270,7 +270,7 @@ Steps (the owner reviews each one before the next):
   Done 2026-11-27, API only. As in the overview, the customer orders after locking and the order takes the price at that moment. Owner's choices: an admin may change size, quantity, unit price and contact, not colour, material or shirt type; if the catalog no longer offers the specs, the order still goes in with the saved price for the admin to check; production sees what to print without the price or the customer's contact; the order screens come in 10.7 and 10.8. Also: Socket.IO role rooms (`emitToRole`). 306 API tests and the 3 Playwright tests pass, and an order went from the customer through the admin to production on the dev server.
 - ✅ 10.5 Admin and support: figures from this part's tables, users, products, audit log, AI jobs, tickets
 
-  Done 2026-11-27, API only. Owner's choices: only FaxTech-1's admin part now, with task tools left to phase 9; an audit log of admins' changes and no separate log of AI and Telegram calls; FaxTech-1's account rules (a designer switched off or moved becomes Paused, refused while holding a task; at least one active admin; every change logs the account out); revenue counts confirmed orders onwards. The figures count this project's tables, and slow tasks are the task checks' own signals. 331 API tests and the 3 Playwright tests pass, and the admin routes were called on the dev server. Found in dev data, not fixed: two tasks from 2026-11-06 assigned to `designer@example.test`, who is Free; so the account check counts held tasks as well as the Busy state.
+  Done 2026-11-27, API only. Owner's choices: only FaxTech-1's admin part now, with task tools left to phase 9; an audit log of admins' changes and no separate log of AI and Telegram calls; FaxTech-1's account rules (a designer switched off or moved becomes Paused, refused while holding a task; at least one active admin; every change logs the account out); revenue counts confirmed orders onwards. The figures count this project's tables, and slow tasks are the task checks' own signals. 331 API tests and the 3 Playwright tests pass, and the admin routes were called on the dev server. Found in dev data, not fixed: two tasks from 2026-11-06 assigned to `designer@example.test` (now `designer.nhi@faxtech.vn`), who is Free; so the account check counts held tasks as well as the Busy state.
 - ✅ 10.6 Web shell: sidebar, header and colours, login and register, the catalog with options and a live price that starts a design session
 
   Done 2026-11-27. Owner's choices: the name FaxTech; a route per screen in a shared layout (`AppShell` in `apps/web/src/components/app-shell.tsx`), not FaxTech-1's single page; the old pages sit in the shell with their old look until 10.7; Be Vietnam Pro as the body font. FaxTech-1's stylesheet is in `globals.css` inside `@layer base` and `@layer components`, so Tailwind classes on a page still win. `/` is the public catalog (a dialog with options and a live quote starts a session), `/designs` is the customer's list (the old home), `/design/new` is gone, `/login` and a login dialog share `AuthForm`, and logging out reloads the home page. The sidebar shows only screens that exist; orders, admin, support and account come in 10.8. The 3 Playwright tests pass, and the catalog, quote, login dialog, logout and old pages were checked in a browser.
@@ -768,3 +768,195 @@ Steps:
   - A made back has "Đổi tên, số" (team kits) or "Đổi nội dung" (printed shirts), which draws it again for 1 credit. An approved back does not change, so the team list stays right.
   - Step 1 says that it is about the front. Answering the questions again keeps the back answers of the design.
   - API tests: 602 pass. Playwright: 11 pass; `team-list.spec.ts` goes from choosing the front to the team list. Checked on desktop and at 375 px.
+
+## Real clubs and players out of the gallery (2026-12-17)
+
+The owner's choice of 2026-12-17: reword the football meme templates `printed-04` to `printed-14` and `printed-21`, and hide the ones whose picture is the problem.
+
+- ✅ `templates.data.ts`: no name, card line, shirt text or prompt names a real club or player. The ids stay, because drafts and image files use them; they still contain words like `cr7` and show in `/studio?mau=…`.
+- ✅ `printed-07`, `printed-11` and `printed-14` are hidden (`active: false`, a new field of `TemplateSeed`). Their pictures show a club-like crest, a player's celebration and catchphrase, and a player's nickname. Make new pictures before showing them again.
+- ✅ Migration `20261217100000_templates_without_real_names` changes databases that exist. It only touches values that are still the seeded ones, so a manager's edits stay.
+- ✅ Both demo seeds use the new wording. Orders made before this keep their old text until `pnpm db:demo` runs again.
+
+## Forgotten password (2026-12-17)
+
+The login page told customers to phone for a reset that no manager could do. The owner's choices of 2026-12-17:
+
+- Customers reset it themselves with a link sent by email. Knowing the email alone is not enough, because then anyone who knows it could take the account. This replaces the earlier choice to send no email at all; the link is the only email.
+- Managers can also set a temporary password, for someone who cannot open the mailbox.
+- The accounts page gets a search by name or email.
+
+Steps:
+
+- ✅ API. `POST /auth/password/forgot` and `/reset` (`integrations/password-reset/`, table `PasswordReset`, migration `20261217110000_password_reset`), `POST /admin/users/:id/password` and `GET /admin/users?q=`. Routes and rules are in `docs/03`, sections 4.1 and 4.5b.
+- ✅ Email. `integrations/mail/` with `nodemailer`. `MAIL_PROVIDER=log` writes the email to the API's log; `smtp` sends it. Tested against a local stand-in mail server, not yet with a real account.
+- ✅ Web. "Quên mật khẩu?" in the login form and dialogs, `/login/reset`, and "Đặt lại mật khẩu" with the search on `/admin/users`. The hotline stays as the way out for a lost mailbox.
+- Tests: API 616 pass. Playwright: 13 pass, with the new `password-reset.spec.ts`. Checked in the browser; the accounts page also at 375 px.
+- ⬜ To send real email, the owner puts an SMTP account in `.env` (for Gmail, an app password) and sets `MAIL_PROVIDER=smtp`.
+
+## When the AI fails (2026-12-17)
+
+The owner asked what happens when the image model breaks. The owner's choices: let the customer go to a designer when the first image fails, add a backup Google model, and remove the fake image provider, because testing is on real images from now on.
+
+Steps:
+
+- ✅ Designer without an AI image. Until now a task needed an AI image, so a customer whose first image failed could only try again.
+  - `Task.referenceVersionId` may be null (migration `20261217120000_task_without_ai_image`). The API allows it while the design has no AI image.
+  - Later the same day the owner asked for it before any AI image too, not only after a failure. The questions have "Nhờ designer" beside "Tạo mẫu đầu tiên": it sends the answers, makes no image and opens the request form. In the studio, "Cần designer hỗ trợ" shows whenever there is no image. The designer's list and task page, and the customer's chat, show the chosen template's picture instead.
+- ✅ Fake provider removed, with `IMAGE_PROVIDER`. Jest uses a stand-in in `src/testing/image-stub.ts` and an empty key, so it never pays Google. Playwright uses real images, with longer waits.
+- ✅ Backup model. A job has 3 tries: main model, backup, main. `IMAGE_BACKUP_MODEL` sets the backup; empty means the lite model, or Nano Banana 2 when the main one is the lite model. A model that is gone (404) now goes on to the next try. A bad key or a reached spend cap still fails at once, because the backup shares the key. `/admin/logs` shows which model made each image.
+  - Checked against Google with a main model that does not exist: 404, then a real image from the backup in 7 seconds.
+- Tests: API 621 pass; Playwright 13 pass on real images (9 in a full run, then the other 4 after the test setup learned to ask again).
+- ✅ Refusals are retried. In that run Google refused a harmless prompt ("Một con mèo đội mũ") twice with `PROHIBITED_CONTENT` and then made it twice, word for word the same. The owner chose to let any reply without an image go on to the next try, so the second try is on the backup model. A prompt that is really forbidden fails after 3 tries.
+- ✅ Chat while waiting, the owner's choice of 2026-12-17. The customer may send messages and files while the task waits; the "Đang tìm designer…" panel has the chat. Other designers still cannot read it: whoever takes the task reads everything then, and the messages turn to "Đã xem".
+- Tests after the waiting chat: API 622 pass. Playwright: the 5 designer tests pass on real images; the template flow passed before this change, and the other 8 were not run again. Of the 9 images in that run, 2 came from the backup model and 1 from the third try.
+- ✅ A try gives up after 45 seconds instead of 120, the owner's choice. One run had every first image still running after 60 seconds, while normal images took 4 to 15, and the backup model only starts when a try ends. Three hanging tries now take about 2.5 minutes instead of 6.
+
+## Prompt injection check (2026-12-18)
+
+The owner asked what happens when a customer types "draw a cat" or asks the AI for secrets. What the image model sees holds nothing secret: only that customer's answers and files, no keys, no database, no tools, and it answers with an image only. What was weak: a customer's words could still ask for a picture with no shirt, harmful content or obscene text to print. The owner chose to check the customer's words with a cheap Gemini text model before any image, and to let the words through when the check itself fails.
+
+Steps:
+
+- ✅ Checker. `PromptChecker` (`apps/api/src/ai/prompt-checker.ts`) and `GeminiPromptChecker` call `gemini-3.5-flash-lite` (`PROMPT_CHECK_MODEL` to change it) with a fixed instruction and the texts as a JSON array. The answer is JSON with a schema: `ok`, `reason` (`off-topic`, `injection`, `harmful`, `offensive-text`) and the field. A text that Google's own filter blocks counts as `harmful`. No key, an error, a timeout (8 s) or an unreadable answer lets the texts through, with a log line that leaves the customer's words out. Checked against Google: a cat on a shirt passes; a picture with no shirt, a request for the system prompt and key, a text that tells the checker to answer `ok=true`, and an obscene team name are refused. About 370 tokens and under a second a check.
+- ✅ Where it checks. Submitting the answers (only the typed ones, with their labels; checked while the answers can still change), an edit request, a "Tạo lại" note, and the typed back answers. Each refusal is 400 `prompt-rejected` with `reason` and `questionId`, and makes no image or credit use. Not checked: a designer's back content (people read it, not the AI) and old `EXTRA` views (no route makes them).
+- ✅ Second guard in the image prompts. `BRACKET_GUARD` goes with every prompt that carries the customer's words in brackets: they only describe this shirt, and anything in them asking for something else is ignored. The words already cannot leave their brackets or quotes, or start a new line.
+- ✅ Web. `lib/api/prompt-rejected.ts` turns the error into a Vietnamese message that names the field as the form labels it. Checked in the browser with a note asking for a cat with no shirt.
+- Tests: API 646 pass (`StubPromptChecker` in `src/testing/image-stub.ts`; API tests never call Google). Playwright not run.
+- ⬜ Not decided: whether to also refuse political content, and whether a customer who keeps being refused should use up credits.
+
+## Phase 19. The customer confirms the order (2026-12-20)
+
+The owner asked to cut the calls that only read the order back to the customer. Design and options in `docs/14-customer-order-confirmation.md`. The owner's choices of 2026-12-20:
+
+- After the deposit creates an order, the customer gets an email with the order and two buttons, "Đơn đúng, xác nhận" and "Cần sửa". Both open the order page, which has the same buttons; opening the link changes nothing.
+- "Đơn đúng" lets the manager confirm with one click, without a call. "Cần sửa" puts the order on the phone path at once.
+- The customer has **1 day** (24 hours on the clock). With no answer by then, the manager phones. A late answer still counts.
+- Stored as fields on `Order`, status list unchanged; login needed to answer (no one-time link); "Cần sửa" moves the order to `NEGOTIATING`; the 1-day deadline is worked out when the order is read, with no job; a separate customer route, so `ACTION_FROM` and `actionsFor` stay as they are; an HTML email.
+
+Steps:
+
+- ✅ 19.1 API.
+  - `Order.customerReply` (enum `CustomerReply`: `CONFIRMED`, `CHANGES`), `customerRepliedAt` and `confirmDueAt` (migration `20261220100000_customer_order_reply`). `orderFromDeposit` and `POST /orders` set `confirmDueAt` to 24 hours after the order. Older and seeded orders keep `null` and are phoned as before.
+  - `packages/shared`: `CUSTOMER_REPLIES`, `CUSTOMER_REPLY_FROM` (`WAITING_CONTACT`), `CONFIRM_WINDOW_MS` and `customerCheck()`, which gives `CONFIRMED`, `CHANGES`, `WAITING`, `OVERDUE` or `null`. Every order the API returns (not production's) carries it as `customerCheck`. `shared-enums.ts` also checks `CustomerReply`.
+  - `POST /orders/:id/reply` (customer, own order): `{ reply, revision, note? }`. Writes a `CUSTOMER_CONFIRMED` or `CUSTOMER_CHANGES` event and sends `order.changed`.
+  - A manager's `ADJUST` clears the customer's answer, because the customer saw the order before the change. The design draft compared revisions instead; that was dropped because `CALLBACK` also raises the revision.
+  - `OrderEmailService` sends the email after the order is created, once however many payment callbacks arrive, not awaited; a failure is only logged. `Mail` has an optional `html`.
+  - Tests: API 650 of 651 pass. The one failure is `seed.spec.ts`, because the dev database held the demo data (`pnpm db:demo`) instead of the seeded accounts.
+- ✅ 19.2 Web.
+  - Customer: `components/order-check.tsx` puts a "Xác nhận đơn" card (`#xac-nhan`, `data-testid="order-check"`) on `/orders/[id]`, with "Đơn đúng, xác nhận" and "Cần sửa" (an optional "Bạn muốn sửa gì?"). After "Đơn đúng" only "Cần sửa" stays, until the shop confirms. The status line follows the answer. In the studio, after the deposit, "Xem đơn hàng" becomes "Xem và xác nhận đơn".
+  - Manager: a label under the status in the order list (`data-testid="customer-check"`): "Khách đã tự xác nhận", "Khách báo cần sửa", "Chờ khách tự xác nhận" or "Quá hạn, cần gọi". The order page has a panel (`data-testid="manager-check"`) with the customer's note, a call button, or, for a self-confirmed order, a one-click "Xác nhận đơn" (note "Khách đã tự xác nhận qua email"). The call-based "Xác nhận đơn" in the action row hides then, so there is only one.
+  - Checked in the browser with the demo data: the customer's card, both buttons and the confirmation; the labels in the list; the one-click confirm; an overdue order. Playwright not run (it makes paid images).
+- ✅ 19.3 Docs: this phase, CLAUDE.md, `docs/03` (4.5a and 4.1), `docs/00` and `docs/14`.
+- ⬜ Not done: the order list is sorted by date only, so overdue orders are not put first; the open manager page does not redraw by itself at the deadline (it does on any `order.changed`). The email is tested against the log mailer, not a real mailbox.
+
+## Phase 20. Kit first (2026-12-21)
+
+The owner chose option B, "kit first", of the redesign proposal: a team starts from a real kit, sees it front and back, tries logo and team name on it, then chooses AI or a designer.
+
+- ✅ 20.1 Template data. `DesignTemplate` has `backImageFileId`, `colour`, `cut`, `sleeve` and `zones` (migration `20261221100000_template_kit_data`, which also fills the tags of the 99 older kits). `packages/shared/src/kits.ts` holds the lists, the print zones and the sizes. The manager's form edits all of them.
+- ✅ 20.2 Answers. `logo_size` and `team_name_size` are optional answers that the image prompt and the designer's brief read. With no size the prompt text is the same as before.
+- ✅ 20.3 Kit pictures. 24 (12 football, 12 volleyball) new kits with matching front and back, original designs made with Antigravity (Gemini), never the paid API. They lead the gallery. The 99 older kits keep their one front picture and have no print preview.
+- ✅ 20.4 Web. Kit page `/gallery/[id]` with live price by quantity and print preview; gallery with front and back on each card, price, 2 columns on mobile and filters for colour, cut and sleeve; studio step 1 with the same preview and the kit page's choices carried over, the picked logo file included; new home page. Printed shirts still go straight to the studio.
+- ✅ 20.5 Tests. API 674 of 675 pass; the one failure is `seed.spec.ts`, because it still looks for the old `example.test` accounts that `seed.ts` no longer creates. Type checks and the build pass. New free Playwright spec `e2e/kit-page.spec.ts`; it and `gallery-filters.spec.ts` pass against the dev server. `admin-templates.spec.ts` was updated but not run, and the specs that make paid images were not run. Checked by hand at 1360 px and 375 px up to, not including, "Tạo mẫu đầu tiên".
+- Defaults, all easy to change: no model in the pictures, the existing price and the "/áo" wording, logo sizes small, medium and large with no cm.
+- ⬜ Needed from the owner: whether the kit price includes the shorts, and the real print sizes in cm.
+- ⬜ Not decided: how the AI uses the preview. Today it still redraws the kit from the template picture and the answers, so its result can differ from the preview. The proposal is to give it the picture with logo and text already placed and let it only blend them, crop the close-up from that, and draw front and back together. Nothing of this is built.
+- ✅ 20.6 Owner's feedback after seeing it (2026-12-21).
+  - Back name and number, and the team name, follow real shirts: the number is 62% of the chest width tall, about a third of the shirt's length. The same shares go to the AI (migration `20261221120000_kit_print_zones` moves the print points).
+  - The kit page has the studio's step bar (step 1), the front and the back as two separate pictures, and options for each side. The price, quantity, size and deposit block is gone from the kit page, and the price card from studio step 1: the price comes at step 2.
+  - 5 lettering styles for the team name and the player name, 5 for the number (`TEXT_STYLES`, `NUMBER_STYLES` in `packages/shared/src/kits.ts`), drawn with Google fonts that have Vietnamese marks (`apps/web/src/lib/lettering-fonts.ts`). New optional answers `team_name_font` and `number_font`; `back_font` keeps the style's label or a font the customer typed.
+  - The back is chosen on the kit page or in studio step 1. It fills in the "Mặt sau" card, which still asks when the name or number is missing.
+  - A note says the text and number are a demo; another asks for any name to preview the back.
+- ✅ 20.7 Ares football kits replace the team kits (2026-12-21). 100 kits are on the site since 2026-12-22, 50 in each group: `national-*` and `club-*` (6 + 44), and `custom-*`.
+  - `custom-46` to `custom-50` have no logo or words on the front in the shop's pictures. The shop cut off the bottom of their backs, and of `custom-16` and `custom-17`, so Gemini drew the missing hem.
+  - Source: the owner's chosen shop, which gave permission for the demo. Gemini (through `agy`, never the API key) removes only the shop's own marks. The sample name "TÊN RIÊNG", the number and the pattern stay. The scripts and prompts are in `exports/backup/ares-kits` (git-ignored); the working pictures were deleted on 2026-12-22.
+  - `DesignTemplate.kitGroup` is `national` or `custom` (migration `20261221140000_kit_groups`, which also hides every older football and volleyball template; nothing is deleted).
+  - National kits: the customer changes only the name and number. The kit's own picture becomes the approved front without an AI turn; AI edits the back picture.
+  - Custom kits: logo (kind, side, size), team name, name and number. AI edits the kit's own front, then its back. Lettering follows the kit, so no font or text size is asked.
+  - The two groups are two parts of the shop: "Đội tuyển & CLB" (`national`, clubs included) and "Tự thiết kế" (`custom`), each with its own gallery tab (`?loai=national`, `?loai=custom`), home page section and studio filter (`SHOP_SECTIONS` in `apps/web/src/lib/template-labels.ts`).
+  - Gemini misspells the tiny words in crests, so `exports/backup/ares-kits/tools/patch.py` (`patch3.py` for the last 76) puts the source crest back over the chest. The crests on the shorts are left as Gemini drew them.
+  - Volleyball is no longer offered on the site. The product, its orders and old designs still work.
+  - Tests use a stand-in for the AI. The real result of replacing a name and number has not been checked, because it uses the paid key.
+  - Not built: choosing the group in the `/admin/templates` form.
+- ✅ 20.8 The kit page starts the design, and one press makes all 3 pictures (2026-12-21, owner's feedback on the site).
+  - Kit page: "Thiết kế với AI" on both kit groups uploads the logo, saves and sends the answers, starts the images and opens the design. The studio form is not shown again. Missing fields show above the button; a visitor logs in in a dialog and the press then goes on by itself. The code is `useSendDesign` (`components/studio/use-send-design.tsx`), shared with step 1. "Nhờ designer" still goes to step 1.
+  - Hover: a kit card shows "Chọn mẫu này" (`CardAction`; always shown on wide touch screens, left out on a phone's narrow cards, like the printed cards). On the kit page the mouse zooms a picture 2 times inside its own frame and moves it, as on the reference shop (`HoverZoom`). No zoom for touch or reduced motion; a press still opens the large picture.
+  - Football no longer asks the logo's side and size, or notes, on the kit page and in step 1. The kit prompt puts the logo where the sample logo was, at its size; with no kit it goes on the left chest. `logo_position` is now optional in the question sets. Older drafts still open; their side, size and note are not sent again. Printed shirts keep their notes.
+  - One press: a custom kit makes the front, then the back and the close-up by themselves (`DesignViewsService.continueKit`, called by the image worker through `ImageJobsService.onDone`). It needs 3 turns, a national kit 2 (`KIT_TURNS`), else 429 `daily-limit` and nothing is made. A failed front starts nothing else and can be tried again; so can a failed back or close-up. Two presses make one set.
+  - The custom front now waits for approval in the views step, where the customer can approve it, redo it with or without a note, or ask a designer for it. A new front puts the other approved views back to waiting and marks them `outdated`, with "Vẽ lại theo mặt trước mới" (1 turn each); the AI does not redraw them unasked.
+  - No database change.
+  - Tests: all 36 API spec files were run; only `seed.spec.ts` fails, as before. `e2e/kit-page.spec.ts` (free: the API's answers are faked in the browser) and `gallery-filters.spec.ts` pass. Seen at 1360 px and 375 px.
+  - Not checked: real AI images, so also how well the logo keeps the sample's place and size, and the paid Playwright specs.
+- ✅ 20.9 One way to start a kit, old kits removed (2026-12-21, owner's feedback on the site).
+  - The back no longer says "Mặt trước đã đổi" and keeps its approval when the front changes. Only the close-up, which shows the front, is marked `outdated` and goes back to waiting.
+  - Football has no studio form any more, so "Tự mô tả" and "Gửi ảnh áo mẫu" are gone. `/studio` asks for the kind of shirt: the two kit groups lead to the gallery, and the form (`DesignSetup`) is for printed shirts only.
+  - "Quay lại mẫu áo" and "Làm lại từ mẫu này" on a kit's design open its kit page with the design's choices (`/gallery/[id]?thiet-ke=<session>`). A draft not sent yet is continued there; any other design makes a new one. A design whose kit is gone offers "Chọn mẫu khác".
+  - The 123 hidden football and volleyball kits are deleted from the table (migration `20261221160000_remove_old_kits`), from `templates.data.ts` and from `assets/templates`. Designs and orders made from them keep their own images. `pnpm db:demo` uses the grouped kits; its volleyball orders became football ones.
+  - The API still accepts `custom-description` and `custom-image`, because older designs hold them. The live preview and the lettering styles stay for kits a manager adds without a group.
+  - Tests: 604 of 606 API tests pass. `seed.spec.ts` fails as before; `designers.spec.ts` fails while designer Bảo has an open task in the dev database. `e2e/kit-page.spec.ts` and `gallery-filters.spec.ts` pass. The paid Playwright specs were not run.
+- ✅ 20.10 No "which shirt" step (2026-12-22, owner's feedback on the site). Every design starts from a sample, so `/studio` without `mau` or `loai=PRINTED` redirects to `/gallery`, and "Thiết kế với AI" is gone from the menu and the footer. On the home page "Chọn mẫu áo" opens the gallery and "Chat với designer" opens `/messages`, which asks a customer without a chat to pick a sample first. The home hero has a serif statement (`Fraunces`) beside the Japan kit.
+- ✅ 20.11 Printed shirts redone (2026-12-22, owner's decision).
+  - Catalog: the 50 old prints are deleted (migration `20261222100000_remove_old_printed_templates`, `templates.data.ts` and `assets/templates`). 42 new ones replace them in `src/design/printed-templates.data.ts`: 30 funny ones (`trend-*`, on black, white or navy) and 12 graphic ones (`graphic-*`, 2 on each colour). All are on one shirt form, made with Codex, never the paid API.
+  - Colours: `PRINTED_COLOURS` in `packages/shared/src/kits.ts` holds the 6 shirt colours: black, white, beige, navy, washed grey and washed black. Migration `20261222140000_printed_shirt_colours` puts them on the product. A blank picture per colour, with nobody wearing it, is in `apps/api/assets/blanks` (for the AI) and `apps/web/public/demo/shirt-*.webp` (for the page).
+  - Way 1, "Sửa từ mẫu có sẵn" (replaced by 20.13): only a box that asks what to change in the print. The AI edits the template's picture with that change. The shirt keeps the colour in the picture, held in the existing `DesignTemplate.colour`. With the box left empty the picture itself is the front, without an AI turn.
+  - Way 2, "Tự tạo hình in của bạn": the customer's own artwork, a description or both, and one of the 6 colours. The AI prints it on the blank picture of that colour (`blank:<colour>` reference). Words in quotes are drawn with that exact spelling.
+  - A printed shirt has a front and a close-up only (`required-views.ts`). The AI makes no back, a designer is not asked for one, and the product locks with the two. Designs that already had a back keep it, and it still has to be approved.
+  - The manager's form asks "Màu áo trong ảnh" for a printed template.
+  - The old answers (occasion, style, theme, placement, text, notes, back) stay in the question set as optional, because older designs hold them.
+  - Tests: 681 of 683 API tests and the web build pass; `seed.spec.ts` and `designers.spec.ts` fail as before (see 20.9). The Playwright specs were updated and type-checked, not run, because they make paid images. Seen at desktop and 375 px width.
+  - Not checked: real AI images from the two new prompts.
+- ✅ 20.12 Simpler gallery (2026-12-22, owner's decision). The occasion filter and the search by name (step 17.17) are gone from `/gallery`; the shirt-type tabs and the kit filters for colour, cut and sleeve stay. Templates keep their occasions, which managers still set at `/admin/templates`, where the search by name also stays. `gallery-filters.spec.ts` now covers the kit filters.
+- ✅ 20.13 Two clear ways into a printed shirt (2026-12-22, owner's decision). It replaces the two-way switch of 20.11.
+  - ✅ Step 1: the first card of "Áo in hình" is "Tự thiết kế mẫu của bạn" (`OwnPrintCard`). It opens `/studio?loai=PRINTED`, which asks the shirt colour, then the customer's own print. The switch at the top of the studio is gone: with a template the page is about that template, without one it is the customer's own print. A guest's draft comes back only on the page of its own way.
+  - ✅ Step 2: a ready template only changes the shirt colour. The studio shows the template's picture and the 6 colours, its own colour picked; "Chọn mẫu khác" goes back to the gallery, and the template picker and the change box are gone. In its own colour the picture is the front without an AI turn. In another colour `buildPrintRecolourPrompt` sends the template's picture and the blank shirt of that colour (`blank:<colour>`) and asks to keep the print, letter by letter; only a part that would vanish into the shirt may change colour. `POST /images` on such a design makes the picture again ("Tạo lại ảnh", an `EDIT` job, 1 turn), and `POST /edits` refuses it with 409 `gallery-print`. The workspace says `galleryPrint`, and the studio then shows "Tạo lại ảnh" and "Cần designer hỗ trợ" in place of "Sửa bằng AI". `POST /design/kits` takes the colour picked, else the template's. Older template designs follow the same rule; a change they described is no longer sent.
+  - Tests: the chat, task and design suites pass (402); the whole API run had only the 2 failures known from 20.9 (`seed.spec.ts`, `designers.spec.ts`) besides 3 that a fix to the workspace then cleared. The web type-checks. `template-flow.spec.ts` was updated and listed, not run, because it makes paid images. The studio was seen at desktop and 375 px; the screen after the first image was not, because it needs a paid image.
+  - Not checked: how well the real image model keeps a print when the shirt colour changes.
+- ✅ 20.14 Nano Banana 3 is the main image model (2026-12-22, owner's decision). `gemini-nano-banana-3` goes through the same `generateContent` call; the backup stays the lite model, or Nano Banana 3 when `IMAGE_MODEL` is the lite one. Prices in the provider now come from Google's price list.
+  - Tests: the provider tests pass with a stubbed Google.
+  - Not checked: a real image from the new model, and whether it fits the 45-second limit (it thinks at the `medium` level by default).
+- ✅ 20.15 A designer can answer several customers at once (2026-12-22, owner's decision). Taking a task needs only a designer who is not Paused; there is no limit. Busy now means "holds at least one task", and `releaseDesigner` sets Free when the last one ends. `/designer` lists every task in progress with its unread messages, and shows the waiting list newest first. The refusal code `designer-busy` became `designer-paused`.
+  - Still as before: a manager can pause a designer only while they hold no task.
+- ✅ 20.16 One place for the customer's chat (2026-12-22, owner's feedback). Sending a request to a designer, for the whole shirt, one view or from a kit page, opens `/messages?chat=<task>`. The design page no longer holds a chat: it says who has the design or the view, with "Mở tin nhắn". Why the request waits and "Hủy yêu cầu" are above the chat on the messages page, so `GET /messages/inbox` also returns `waitReason` and `noTakerNotice`.
+- ✅ 20.17 Every image of a view, and going on from any of them (2026-12-22, owner's request).
+  - A view with 2 images or more shows them under its picture ("Bản 1", "Bản 2"…, `components/view-versions.tsx`). Picking one only shows it; "Duyệt", "Tạo lại" and "Nhờ designer" then work on that image, which becomes the view's image. An edit adds a new one, so none is lost.
+  - Each image of the back keeps the back answers it was made with (`DesignVersion.backAnswers`, migration `20261222150000_version_back_answers`). Going on from an earlier back puts its name and number back into the saved answers. Images from before this have none, except the current one when it is next replaced; going on from one without them keeps the saved answers.
+  - An approved view can be looked through, not changed. A locked product shows only its approved images.
+  - Tests: 7 new API tests and a free Playwright test in `kit-page.spec.ts`. Seen at 1360 px and 375 px with faked data; no real AI image was made.
+- ✅ 20.18 The customer can draw a box around the part an AI edit may change (2026-12-22, owner's request). Built for the front image and for every view waiting for approval. Approved by the owner 2026-12-22.
+  - `components/region-picker.tsx`: drag to draw the box, drag inside to move it, drag a corner to resize it; what stays goes dark. It replaced a brush the same day (owner's feedback). It is optional: without a box an edit works as before.
+  - "Tạo lại" on a view is a popup (`components/view-redo-dialog.tsx`, owner's feedback): a large image that takes the box at once, a small moving picture that shows how, then the note. A press beside the popup does not close it. "Sửa bằng AI" on the front image has the same box behind "Khoanh vùng cần sửa".
+  - The browser sends the box (`EditRegion` in `packages/shared`) as `region` with `POST /design/sessions/:id/edits` or `.../views/:viewId/regenerate`, where it needs a note. `design/edit-region.ts` turns it into a black and white PNG as large as the image, kept as `AiJob.maskFileId` (migration `20261222160000_edit_mask`).
+  - The image goes to Google as `BASE_IMAGE` and the PNG as `MASK`. Only Nano Banana 3 takes a mask, so all 3 tries use it, each with a 120-second limit.
+  - Tests: the mask, the request to Google and both edit flows, with a stubbed Google; a free Playwright test in `kit-page.spec.ts` draws, moves and resizes the box with the mouse. Drawing by touch was tried once at 375 px.
+  - Not checked: a real masked edit, because it costs money. Also open, for the front image only: whether Google takes the customer's logo as a third image beside the mask. An edit of a view sends no logo.
+- ✅ 20.19 The designer's inbox looks like the customer's (2026-12-22, owner's request). Approved by the owner 2026-12-22.
+  - `/designer` has the customer's header and two-pane box (`components/designer-inbox.tsx`, in the designer layout): "Chờ trả lời", "Đang trao đổi" and "Đã kết thúc" on the left, the open chat on the right. Both inboxes use `components/conversation-row.tsx`. A waiting request opens at `/designer?cho=<task>`.
+  - "Yêu cầu" (what the customer sent) and "Bàn giao" (final image, finish, close) open beside the chat on a wide screen and over it on a narrow one.
+  - `GET /designers/me/tasks` also returns `title`, `image`, `preview`, `own` and `updatedAt`, newest message first.
+  - Seen at 1280 px and 375 px with the demo data. The Playwright tests were changed to match but not run, because they make paid images.
+- ✅ 20.20 The customer approves a view in the chat (2026-12-22, owner's choice). Approved by the owner 2026-12-22.
+  - In a task for one view, every sample or final has "Duyệt ảnh này". After one confirmation the image becomes the view's approved image, the task is done and the designer is freed, in one transaction (`approveInChat`, `POST /tasks/:id/approve`). Until then the customer can keep asking for changes in the same chat. A finished chat links to the design ("Tiếp tục thiết kế").
+  - A designer who attaches an image with "+" is asked whether it is a sample to approve or only a reference: a plain attachment has no button, which is how the owner's test got stuck.
+  - "Bàn giao" of a view task says to send a sample; the final image and "Hoàn thành" stay there, folded, for a customer who does not press the button. Whole-shirt tasks work as before.
+  - Tests: 1 new API test; 707 of 709 API tests pass, with the 2 failures known from 20.9. The whole flow was run in a browser as customer and designer, also at 375 px. `designer-branch.spec.ts` was changed to match but not run, because it makes paid images.
+- ✅ 20.21 Words in an AI-drawn logo are found without quotes (2026-12-22, owner's request). Approved by the owner 2026-12-22.
+  - "logo có chữ PTIT màu đỏ" used to tell the AI both to follow the brief and to draw no letters, so the crest came out without "PTIT". `crestLettering` in `prompt-builder.ts` now also takes names after "chữ", "tên", "ghi" or "viết", and words in capitals. Words in quotes still win.
+  - When the brief asks for words but which ones is unclear ("có chữ ptit"), the AI is told to write only the words the brief asks for. A brief with no sign of words still gives a picture only.
+  - The logo field says to upload a real logo, because the AI only draws a new one.
+  - Not checked: a real AI image with the new prompt, because it costs money.
+- ✅ 20.22 Fixes from the Antigravity UI review (2026-12-22, owner's request). Approved by the owner 2026-12-22.
+  - AI turns: the kit page shows the turns left and switches "Thiết kế với AI" off when they are too few (`GET /design/usage`). Every "generate" press asks first, so no empty design is left behind.
+  - Managers pick "Nhóm áo" (`kitGroup`) for a football kit at `/admin/templates`. A grouped kit needs a back picture and has no live preview. Cut and sleeve may stay unset; before, saving a kit without them stored "Nam" and "Tay ngắn".
+  - Waiting note: designers who already have customers count as working; only when all are Paused does the customer read that they are resting (`no-working-designer`, was `no-free-designer`).
+  - `/admin/tasks/[id]` shows a task's chat and request to a manager, read-only and without live updates.
+  - The volleyball product is switched off (migration `20261222170000_hide_volleyball`, and in the seed).
+  - One Socket.IO connection per tab (`apps/web/src/lib/socket.ts`). A new final no longer shows as replaced. The waiting count stays in the tab title. A notice for one new task opens that task.
+  - The chat, inboxes, size table and kit page follow the monochrome rule in place of green. No Zalo button for staff. The customer's inbox no longer runs off a 375 px screen.
+  - Not reproduced: the cut hero text and the two arrows on selects. The hero grid got a safe column anyway, and selects more room for their text.
+  - Not a bug: the cut and sleeve filters hide while no kit has these tags.
+  - Tests: new API tests for turns, groups and the waiting note; the free `kit-page.spec.ts` and `gallery-filters.spec.ts` pass. Seen in a browser as customer, designer and manager.
+  - Checked live in a review of this step: a final, a newer final and "Duyệt ảnh này" on a one-view task, and "Hoàn thành" on a printed shirt with no turns left. Not checked: the images that start by themselves after "Hoàn thành", since they cost money.
+  - Fixed after the review: a print in its own colour asks for its 1 turn (the close-up) before a design is made. A grouped kit never loses its back: the form asks for a new back with a new front, and the API refuses with `back-required`.
+  - Also fixed: the chat marks a final as "không còn dùng" whenever the task no longer counts it (newer final, new sample, back to the queue), not only after a newer final.
+  - Also fixed: `pnpm db:seed:workshop` reads products from the database and uses football shirts in place of volleyball; opening a chat, a design or the designer's inbox from another page loads once, not twice; no Zalo link in a designer's footer; the orders page and the locked size list describe the customer's own confirmation, not a phone call.

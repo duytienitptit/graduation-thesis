@@ -121,7 +121,7 @@ sequenceDiagram
 ```
 
 Giải thích:
-- **Không bao giờ có hai designer cùng nhận một task:** việc kiểm tra "task còn trống và designer còn rảnh" và việc giao task chạy trong cùng một thao tác của database.
+- **Không bao giờ có hai designer cùng nhận một task:** việc kiểm tra "task còn trống và designer không tạm dừng" và việc giao task chạy trong cùng một thao tác của database.
 - Ngoài giờ, khách vẫn tạo được task. Task chờ và được gửi lúc 9:00 sáng hôm sau.
 - Hệ thống **không quy định cách designer làm việc**; chỉ cung cấp chat, gửi ảnh mẫu, nút "Đồng ý" cho khách và nút "Hoàn thành" cho designer.
 - Nút "Hoàn thành" chỉ bấm được khi khách đã đồng ý một mẫu **và** designer đã gửi bản cuối có nội dung mặt sau. Nếu designer gửi mẫu mới, lần đồng ý cũ mất hiệu lực.
@@ -148,7 +148,7 @@ stateDiagram-v2
 | `CLOSED` | Designer đóng sớm, thường vì khách không phản hồi; khách thấy lý do |
 | `CANCELLED` | Khách hủy khi chưa designer nào nhận |
 
-Designer chỉ làm **một task một lúc**. Khi task kết thúc bằng `DONE` hoặc `CLOSED`, designer về Rảnh ngay trong cùng thao tác, nên không bao giờ bị kẹt ở Bận. Designer vừa rảnh sẽ nhận luôn các task đang chờ.
+Designer được giữ **nhiều task cùng lúc** (đổi ngày 2026-12-22, trước đó chỉ một). Bận nghĩa là đang giữ ít nhất một task. Khi task cuối cùng kết thúc, designer về Rảnh ngay trong cùng thao tác, nên không bao giờ bị kẹt ở Bận. Designer vừa rảnh sẽ nhận luôn các task đang chờ.
 
 ## 6. Trạng thái của một phiên thiết kế
 

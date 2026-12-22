@@ -18,6 +18,7 @@ interface Discount {
   kind: 'PERCENT' | 'FIXED';
   value: number;
   maxUses: number;
+  reusable: boolean;
   minimumTotal: number;
   expiresAt: string | null;
   active: boolean;
@@ -86,7 +87,7 @@ function DiscountCodes() {
     try {
       await navigator.clipboard.writeText(
         message
-          ? `FaxTech gửi bạn mã ${item.code}, giảm ${offer(item)}${item.minimumTotal ? ` cho đơn từ ${money(item.minimumTotal)}` : ''}${item.expiresAt ? `, hạn dùng ${time(item.expiresAt)}` : ''}. Nhập mã tại bước đặt cọc, trước khi tạo QR. Mỗi tài khoản dùng một lần; áp dụng khi mã còn lượt.`
+          ? `FaxTech gửi bạn mã ${item.code}, giảm ${offer(item)}${item.minimumTotal ? ` cho đơn từ ${money(item.minimumTotal)}` : ''}${item.expiresAt ? `, hạn dùng ${time(item.expiresAt)}` : ''}. Nhập mã tại bước đặt cọc, trước khi tạo QR. Mỗi tài khoản dùng ${item.reusable ? 'được nhiều lần' : 'một lần'}; áp dụng khi mã còn lượt.`
           : item.code,
       );
       notify(message ? 'Đã sao chép lời nhắn.' : `Đã sao chép mã ${item.code}.`);

@@ -1,6 +1,6 @@
 'use client';
 
-import { Send } from 'lucide-react';
+import { Plus, Send } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/input';
 
@@ -10,6 +10,8 @@ export function MessageComposer({
   onChange,
   disabled,
   placeholder,
+  onAttach,
+  integrated = false,
   sendLabel = 'Gửi',
 }: {
   label: string;
@@ -17,10 +19,32 @@ export function MessageComposer({
   onChange: (value: string) => void;
   disabled: boolean;
   placeholder: string;
+  onAttach?: () => void;
+  integrated?: boolean;
   sendLabel?: string;
 }) {
   return (
-    <div className="flex items-end gap-2">
+    <div
+      className={
+        integrated
+          ? 'flex items-end gap-1 rounded-lg border border-border-strong p-1.5 transition-shadow focus-within:border-foreground focus-within:ring-2 focus-within:ring-ring/15'
+          : 'flex items-end gap-2'
+      }
+    >
+      {onAttach && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Gửi tệp"
+          title="Gửi tệp PNG, JPG hoặc PDF, tối đa 10 MB"
+          disabled={disabled}
+          onClick={onAttach}
+          className="size-11 text-foreground hover:bg-surface-subtle"
+        >
+          <Plus className="size-6" aria-hidden="true" />
+        </Button>
+      )}
       <Textarea
         aria-label={label}
         rows={1}
@@ -34,7 +58,11 @@ export function MessageComposer({
           }
         }}
         placeholder={placeholder}
-        className="max-h-36 min-h-11 min-w-0 resize-none rounded-3xl border-transparent bg-surface-subtle px-4 py-2.5 leading-6 [field-sizing:content]"
+        className={
+          integrated
+            ? 'max-h-36 min-h-11 min-w-0 resize-none border-0 bg-transparent px-2.5 py-2.5 text-base leading-6 focus-visible:shadow-none focus-visible:ring-0 [field-sizing:content]'
+            : 'max-h-36 min-h-11 min-w-0 resize-none rounded-3xl border-transparent bg-surface-subtle px-4 py-2.5 leading-6 [field-sizing:content]'
+        }
       />
       <Button
         type="submit"
@@ -42,7 +70,7 @@ export function MessageComposer({
         aria-label={sendLabel}
         title={sendLabel}
         disabled={disabled || !value.trim()}
-        className="size-11 bg-[#24584b] hover:bg-[#183d35]"
+        className="size-11"
       >
         <Send className="size-5" aria-hidden="true" />
       </Button>

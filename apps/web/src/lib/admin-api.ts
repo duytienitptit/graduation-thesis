@@ -2,7 +2,9 @@ import {
   actionsFor,
   type CustomerCheck,
   type KitColour,
+  type PrintedColour,
   type KitCut,
+  KitGroup,
   type KitSleeve,
   type KitZones,
   type OrderAction,
@@ -309,25 +311,6 @@ export interface AiJobRow {
 export const listLogs = (n: number) => api<AuditRow[]>(`/admin/logs?${page(n)}`);
 export const listAiJobs = (n: number) => api<AiJobRow[]>(`/admin/ai-jobs?${page(n)}`);
 
-/* Support. */
-
-export interface Ticket {
-  id: string;
-  subject: string;
-  body: string;
-  status: 'OPEN' | 'RESOLVED';
-  response: string | null;
-  createdAt: string;
-  updatedAt: string;
-  user?: { id: string; name: string; email: string; role: Role };
-}
-
-export const listTickets = (n: number) => api<Ticket[]>(`/tickets?${page(n)}`);
-export const createTicket = (subject: string, body: string) =>
-  send<Ticket>('/tickets', 'POST', { subject, body });
-export const answerTicket = (id: string, status: 'OPEN' | 'RESOLVED', response: string) =>
-  send<Ticket>(`/tickets/${id}`, 'PATCH', { status, response });
-
 /** A gallery template as a manager sees it (`/admin/templates`), hidden ones included. */
 export interface AdminTemplate {
   id: string;
@@ -341,9 +324,11 @@ export interface AdminTemplate {
   image: string | null;
   /** Team kits only: the back, when there is one. */
   backImage: string | null;
-  colour: KitColour | null;
+  colour: KitColour | PrintedColour | null;
   cut: KitCut | null;
   sleeve: KitSleeve | null;
+  /** Football only: whose kit it is; null for a plain kit without a sample name and number. */
+  kitGroup: KitGroup | null;
   /** Team kits only: where the live preview puts the logo and team name; null when it is off. */
   zones: KitZones | null;
   active: boolean;
@@ -359,10 +344,13 @@ export interface TemplateFields {
   occasions: string[];
   style: string;
   promptHint: string;
+  /** A kit's main colour, or the shirt a print is on. */
+  colour?: KitColour | PrintedColour;
   /** Team kits only: the API refuses these for a printed shirt. */
-  colour?: KitColour;
   cut?: KitCut;
   sleeve?: KitSleeve;
+  /** Football only; the API switches the live preview off for a kit in a group. */
+  kitGroup?: KitGroup | 'none';
   previewInk?: 'light' | 'dark' | 'none';
 }
 
@@ -382,7 +370,7 @@ export function createTemplate(
   form.set('occasions', JSON.stringify(fields.occasions));
   form.set('style', fields.style);
   form.set('promptHint', fields.promptHint);
-  for (const key of ['colour', 'cut', 'sleeve', 'previewInk'] as const) {
+  for (const key of ['colour', 'cut', 'sleeve', 'kitGroup', 'previewInk'] as const) {
     if (fields[key]) form.set(key, fields[key]);
   }
   form.set('image', image);

@@ -8,6 +8,8 @@
 >
 > **Update, 2026-12-09:** Telegram was removed (phase 16 of the plan). Designers see waiting tasks live in the designer area, take them on the web and get browser notices; there is no bot.
 >
+> **Update, 2026-12-20:** the customer pays a 30% deposit online, and the order is then checked by the customer first (phase 19 of the plan, [14-customer-order-confirmation.md](14-customer-order-confirmation.md)). An email and the order page ask "Đơn đúng, xác nhận" or "Cần sửa". The manager confirms a self-confirmed order with one click and phones in stage D below only when the customer asks for changes or has not answered within 1 day.
+>
 > The product UI is in Vietnamese. Button and status names are translated here, for example "Take task" is `Nhận task`, Free is `Rảnh`, Busy is `Bận`.
 
 ---
@@ -76,7 +78,7 @@ Customer describes idea ─▶ AI creates sample ─▶ Customer views sample �
 3. Submits → the system creates an order with status **"Awaiting contact"** and **saves the price at order time** (so later price changes do not affect old orders).
 
 ### Stage D — Manager confirms the order
-The manager phones the customer and records the result:
+Since 2026-12-20 the customer is asked first, by email and on the order page, and a self-confirmed order needs no call (see the update at the top). Otherwise the manager phones the customer and records the result:
 
 | Contact result | Action | Next |
 |---|---|---|

@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils';
 /** What the customer chose to print. Code places it on the picture, so it shows at once. */
 export type KitPrint = Pick<
   StudioValues,
-  'logo' | 'logoPosition' | 'logoSize' | 'teamName' | 'teamNameSize' | 'teamNameFont' | 'back'
+  'logo' | 'teamName' | 'teamNameSize' | 'teamNameFont' | 'back'
 > & { logoUrl?: string };
 
 interface Metrics {
@@ -152,18 +152,12 @@ function BackPrint({ zones, back }: { zones: KitZones; back?: BackValues }) {
 
 function LogoMark({ zones, print }: { zones: KitZones; print: KitPrint }) {
   if (print.logo === 'none') return null;
-  const centre = print.logoPosition === 'centre-chest';
-  const point = centre
-    ? { x: 0.5, y: zones.logoLeft.y }
-    : print.logoPosition === 'right-chest'
-      ? zones.logoRight
-      : zones.logoLeft;
-  const width = `${LOGO_WIDTH[print.logoSize] * zones.chest * 100}%`;
+  const width = `${LOGO_WIDTH.medium * zones.chest * 100}%`;
   return (
     <span
       data-testid="kit-logo"
       className="absolute flex aspect-square -translate-x-1/2 -translate-y-1/2 items-center justify-center"
-      style={{ ...at(point), width }}
+      style={{ ...at(zones.logoLeft), width }}
     >
       {print.logo === 'upload' && print.logoUrl ? (
         // eslint-disable-next-line @next/next/no-img-element

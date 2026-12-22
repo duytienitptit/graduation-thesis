@@ -86,7 +86,7 @@ describe('the whole path', () => {
       quantity: 20,
     };
     const quote = (await request(server()).post('/catalog/quote').send(specs).expect(200)).body;
-    expect(quote).toMatchObject({ discountPercent: 5, unitPrice: 90_250, total: 1_805_000 });
+    expect(quote).toMatchObject({ discountPercent: 5, unitPrice: 137_750, total: 2_755_000 });
 
     // The visitor signs up and keeps the session cookie.
     const signedUp = await request(server())
@@ -111,14 +111,7 @@ describe('the whole path', () => {
       .send({
         answers: {
           main_image: 'Con mèo đội mũ',
-          image_style: 'cartoon',
-          print_placement: 'large-centre-chest',
-          back_print: 'plain',
           template: 'none',
-          theme: 'animals',
-          occasion: 'personal',
-          style: 'minimal',
-          has_text: 'no',
         },
       })
       .expect(200);
@@ -140,16 +133,10 @@ describe('the whole path', () => {
     }, 'The first image');
 
     // The main image, the generated views, approval and the lock.
-    const chosen = await request(server())
+    await request(server())
       .post(`${base}/main-image`)
       .set(...customer)
       .send({ versionId })
-      .expect(201);
-    const back = chosen.body.find((v: { type: string }) => v.type === 'BACK');
-    await request(server())
-      .post(`${base}/views/${back.id}/generate`)
-      .set(...customer)
-      .send({ back: { back_print: 'printed', back_description: 'Chữ MÈO nhỏ giữa lưng' } })
       .expect(201);
     await until(
       async () =>
@@ -190,7 +177,7 @@ describe('the whole path', () => {
     ).body;
     expect(order).toMatchObject({
       status: 'WAITING_CONTACT',
-      snapshot: { quote: { total: 1_805_000 }, priceSource: 'CATALOG' },
+      snapshot: { quote: { total: 2_755_000 }, priceSource: 'CATALOG' },
     });
 
     // The admin sees it, calls, confirms and hands it off.
@@ -216,9 +203,9 @@ describe('the whole path', () => {
         .set(...admin)
         .expect(200)
     ).body;
-    expect(stats.revenue).toBeGreaterThanOrEqual(1_805_000);
+    expect(stats.revenue).toBeGreaterThanOrEqual(2_755_000);
 
-    // The workshop sees what to print, with the three views and no price, and receives it.
+    // The workshop sees what to print, with the front, the close-up and no price, and receives it.
     const workshop = bearer((await loginAs(app, 'xuong.cong@faxtech.vn')).token);
     const toPrint = (
       await request(server())
@@ -228,7 +215,6 @@ describe('the whole path', () => {
     ).body;
     expect(toPrint.snapshot).not.toHaveProperty('quote');
     expect(toPrint.design.views.map((v: { type: string }) => v.type).sort()).toEqual([
-      'BACK',
       'CLOSE_UP',
       'FRONT',
     ]);

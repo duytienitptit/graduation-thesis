@@ -75,6 +75,7 @@
 @theme inline {
   --font-sans: var(--font-sans);
   --font-display: var(--font-display);
+  --font-serif: var(--font-serif);
   --font-mono: var(--font-sans);
 
   --color-background: var(--background);
@@ -253,18 +254,6 @@
     padding: 1.5rem;
   }
 
-  .notice {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    background-color: var(--surface-subtle);
-    border: 1px solid var(--border);
-    padding: 0.875rem 1rem;
-    border-radius: var(--radius-md);
-    font-size: 0.875rem;
-    color: var(--foreground);
-  }
-
   .badge {
     display: inline-flex;
     align-items: center;
@@ -424,5 +413,25 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* The guide to "Khoanh vùng": the box opens from its corner with the pointer, then rests. */
+@keyframes region-box {
+  0% {
+    transform: scale(0);
+  }
+  50%,
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes region-pointer {
+  0% {
+    transform: translate(-28px, -34px);
+  }
+  50%,
+  100% {
+    transform: translate(0, 0);
   }
 }

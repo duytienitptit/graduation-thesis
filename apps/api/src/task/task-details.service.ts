@@ -3,14 +3,17 @@ import { answerList, Answers, uploadedFileIds } from '../design/answers.js';
 import { TemplatesService } from '../design/templates.service.js';
 import type { SpecSnapshot } from '../design/design-session.service.js';
 import { QUESTION_SETS } from '../design/question-sets.js';
+import type { Prisma } from '../generated/prisma/client.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
 import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { DesignersService } from './designers.service.js';
 import { TaskAccessService } from './task-access.service.js';
+import { TasksService } from './tasks.service.js';
 
 /** What the designer area and the chat show about a task. */
 const VIEW_LABELS: Record<string, string> = {
+  FRONT: 'mặt trước',
   BACK: 'mặt sau',
   CLOSE_UP: 'ảnh cận logo hoặc hình in',
   EXTRA: 'góc thêm',
@@ -23,6 +26,22 @@ export function viewLabel(view: { type: string; description: string | null }) {
     : (VIEW_LABELS[view.type] ?? view.type);
 }
 
+/** The newest message of a task, for the inbox lists. */
+const LAST_MESSAGE = {
+  orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+  take: 1,
+  select: { text: true, createdAt: true, kind: true, senderId: true },
+} satisfies Prisma.Task$messagesArgs;
+
+const previewOf = (last: { text: string | null; kind: string } | undefined, requirement: string) =>
+  last
+    ? last.text ||
+      (last.kind === 'SAMPLE' ? 'Ảnh mẫu' : last.kind === 'FINAL' ? 'Bản cuối' : 'Tệp đính kèm')
+    : requirement;
+
+const templateIdOf = (session: { answers: unknown }) =>
+  String((session.answers as Answers | null)?.template ?? '');
+
 @Injectable()
 export class TaskDetailsService {
   constructor(
@@ -31,42 +50,115 @@ export class TaskDetailsService {
     private readonly access: TaskAccessService,
     private readonly files: FilesPort,
     private readonly templates: TemplatesService,
+    private readonly tasks: TasksService,
   ) {}
+
+  /** One thread per request, including completed designs and individual views. */
+  async listForCustomer(user: AuthUser) {
+    const rows = await this.prisma.task.findMany({
+      where: { customerId: user.id, session: { hiddenAt: null } },
+      select: {
+        id: true,
+        sessionId: true,
+        status: true,
+        createdAt: true,
+        requirement: true,
+        customerInboxHiddenAt: true,
+        noTakerNoticeAt: true,
+        session: { select: { answers: true, specSnapshot: true } },
+        designer: { select: { user: { select: { name: true } } } },
+        targetView: { select: { type: true, description: true } },
+        messages: LAST_MESSAGE,
+        _count: { select: { messages: { where: { senderId: { not: user.id }, seenAt: null } } } },
+      },
+    });
+    const tasks = rows.filter(
+      ({ customerInboxHiddenAt, messages }) =>
+        !customerInboxHiddenAt || (messages[0] && messages[0].createdAt > customerInboxHiddenAt),
+    );
+    const cards = await this.templateCards(tasks);
+    const waiting = tasks.some((task) => task.status === 'WAITING');
+    const waitReason = waiting ? await this.tasks.waitReason() : null;
+    return tasks
+      .map((task) => {
+        const last = task.messages[0];
+        const templateId = templateIdOf(task.session);
+        const card = cards.get(templateId);
+        const spec = task.session.specSnapshot as unknown as SpecSnapshot;
+        return {
+          id: task.id,
+          sessionId: task.sessionId,
+          status: task.status,
+          waitReason: task.status === 'WAITING' ? waitReason : null,
+          noTakerNotice: task.status === 'WAITING' && task.noTakerNoticeAt !== null,
+          designerName: task.designer?.user.name ?? null,
+          templateId,
+          title: card?.name ?? spec.product.name,
+          image: card?.image ?? null,
+          view: task.targetView ? viewLabel(task.targetView) : null,
+          preview: previewOf(last, task.requirement),
+          own: !last || last.senderId === user.id,
+          updatedAt: last?.createdAt ?? task.createdAt,
+          unread: task._count.messages,
+        };
+      })
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
+  }
 
   async listForDesigner(user: AuthUser) {
     const designer = await this.designers.getByUser(user.id);
     const tasks = await this.prisma.task.findMany({
       where: { designerId: designer.id },
       orderBy: { assignedAt: 'desc' },
-      include: { session: true, customer: { select: { name: true } }, targetView: true },
+      include: {
+        session: true,
+        customer: { select: { name: true } },
+        targetView: true,
+        messages: LAST_MESSAGE,
+        _count: { select: { messages: { where: { senderId: { not: user.id }, seenAt: null } } } },
+      },
     });
 
-    const rows = tasks.map((task) => ({
-      id: task.id,
-      status: task.status,
-      requirement: task.requirement,
-      productName: (task.session.specSnapshot as unknown as SpecSnapshot).product.name,
-      customerName: task.customer.name,
-      assignedAt: task.assignedAt,
-      doneAt: task.doneAt,
-      closedAt: task.closedAt,
-      viewLabel: task.targetView ? viewLabel(task.targetView) : null,
-    }));
+    const cards = await this.templateCards(tasks);
+    const rows = tasks
+      .map((task) => {
+        const last = task.messages[0];
+        const productName = (task.session.specSnapshot as unknown as SpecSnapshot).product.name;
+        const card = cards.get(templateIdOf(task.session));
+        return {
+          id: task.id,
+          status: task.status,
+          requirement: task.requirement,
+          productName,
+          title: card?.name ?? productName,
+          image: card?.image ?? null,
+          customerName: task.customer.name,
+          assignedAt: task.assignedAt,
+          doneAt: task.doneAt,
+          closedAt: task.closedAt,
+          viewLabel: task.targetView ? viewLabel(task.targetView) : null,
+          preview: previewOf(last, task.requirement),
+          own: last?.senderId === user.id,
+          updatedAt: last?.createdAt ?? task.assignedAt ?? task.createdAt,
+          unread: task._count.messages,
+        };
+      })
+      .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
     return {
-      current: rows.find((row) => row.status === 'ASSIGNED') ?? null,
+      current: rows.filter((row) => row.status === 'ASSIGNED'),
       waiting: await this.waiting(),
       past: rows.filter((row) => row.status === 'DONE' || row.status === 'CLOSED'),
     };
   }
 
   /**
-   * Every task nobody has taken yet, oldest first, for taking on the web. Shown to every designer, also out of hours and while busy or paused; the
-   * take itself checks that the designer is Free.
+   * Every task nobody has taken yet, newest first, for taking on the web. Shown to every
+   * designer, also out of hours and while paused; the take itself refuses a paused designer.
    */
   private async waiting() {
     const tasks = await this.prisma.task.findMany({
       where: { status: 'WAITING' },
-      orderBy: { queuedAt: 'asc' },
+      orderBy: { queuedAt: 'desc' },
       take: 50,
       include: {
         session: true,
@@ -103,6 +195,13 @@ export class TaskDetailsService {
         };
       }),
     );
+  }
+
+  /** The templates these tasks started from, by id. */
+  private async templateCards(tasks: { session: { answers: unknown } }[]) {
+    const ids = [...new Set(tasks.map(({ session }) => templateIdOf(session)).filter(Boolean))];
+    const templates = await this.prisma.designTemplate.findMany({ where: { id: { in: ids } } });
+    return new Map(templates.map((t) => [t.id, this.templates.card(t)]));
   }
 
   /** The template the customer picked: its name, and the address of its picture on this API. */
@@ -154,6 +253,7 @@ export class TaskDetailsService {
         : null,
       product: {
         name: specs.product.name,
+        shirtType: specs.product.shirtType,
         colour: specs.colour.name,
         material: specs.material.name,
         size: specs.size,

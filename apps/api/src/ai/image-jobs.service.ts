@@ -26,6 +26,7 @@ export interface ImageJobRequest {
   prompt: string;
   referenceFileIds: string[];
   parentVersionId?: string;
+  maskFileId?: string;
   editRequest?: string;
   viewId?: string;
 }

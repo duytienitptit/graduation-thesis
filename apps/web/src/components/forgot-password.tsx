@@ -5,7 +5,7 @@ import { ErrorNote } from '@/components/error-note';
 import { Button } from '@/components/ui/button';
 import { FieldLabel, Input } from '@/components/ui/input';
 import { ApiError, forgotPassword } from '@/lib/api';
-import { SHOP_PHONE_LABEL, SHOP_PHONE_URL } from '@/lib/contact';
+import { SHOP_PHONE_LABEL, SHOP_ZALO_URL } from '@/lib/contact';
 
 function explain(error: ApiError) {
   if (error.code === 'too-many-tries')
@@ -76,9 +76,11 @@ export function ForgotPassword({
         </form>
       )}
       <p className="mt-4 text-sm text-muted-foreground">
-        Không mở được hộp thư? Gọi{' '}
+        Không mở được hộp thư? Nhắn Zalo{' '}
         <a
-          href={SHOP_PHONE_URL}
+          href={SHOP_ZALO_URL}
+          target="_blank"
+          rel="noreferrer"
           className="font-medium text-foreground underline underline-offset-4 tabular-nums"
         >
           {SHOP_PHONE_LABEL}

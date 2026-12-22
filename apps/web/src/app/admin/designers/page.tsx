@@ -58,10 +58,11 @@ function Designers() {
                       ? d.currentTasks.map((t) => (
                           <Link
                             key={t.id}
-                            href={`/admin/tasks?status=ASSIGNED`}
-                            className="block underline"
+                            href={`/admin/tasks/${t.id}`}
+                            title={t.requirement}
+                            className="block max-w-xs truncate underline"
                           >
-                            {t.requirement.slice(0, 50)}
+                            {t.requirement}
                           </Link>
                         ))
                       : '—'}

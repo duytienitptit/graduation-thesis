@@ -20,6 +20,7 @@ const REASONS: Record<string, string> = {
   'amount-mismatch': 'Số tiền không khớp',
   'unknown-payment-code': 'Không khớp mã đặt cọc',
   'extra-transfer': 'Có thêm giao dịch sau khi nhận đủ cọc',
+  'cancelled-qr': 'Chuyển vào mã QR khách đã hủy',
   'missing-checkout-details': 'Thiếu thông tin nhận hàng',
 };
 
@@ -44,6 +45,7 @@ const LABELS: Record<string, string> = {
   PENDING: 'Chờ thanh toán',
   PAID: 'Đã nhận cọc',
   FAILED: 'Chưa thành công',
+  CANCELLED: 'Khách đã hủy QR',
 };
 
 function Transactions() {
@@ -101,7 +103,9 @@ function Transactions() {
                           ? 'success'
                           : item.status === 'FAILED'
                             ? 'danger'
-                            : 'pending'
+                            : item.status === 'CANCELLED'
+                              ? 'neutral'
+                              : 'pending'
                       }
                     >
                       {LABELS[item.status]}
@@ -132,7 +136,9 @@ function Transactions() {
                       <p className="mt-3">
                         {item.status === 'PAID'
                           ? 'Đã nhận cọc, cần kiểm tra thông tin đặt hàng'
-                          : 'Chờ nhận đủ cọc để tự tạo đơn'}
+                          : item.status === 'CANCELLED'
+                            ? 'Khách đổi mã giảm giá và tạo QR khác'
+                            : 'Chờ nhận đủ cọc để tự tạo đơn'}
                       </p>
                     )}
                   </div>

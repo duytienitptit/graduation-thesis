@@ -56,7 +56,6 @@ test('a designer on another tab hears about a new task and a customer message', 
     });
   });
   await designer.goto('/designer');
-  await expect(designer.getByRole('heading', { name: 'Thông báo' })).toBeVisible();
   await designer.getByRole('button', { name: 'Bật thông báo' }).click();
   await expect(designer.getByTestId('notice-state')).toContainText('Đã bật.');
   await designer.screenshot({ path: 'test-results/designer-notices.png', fullPage: true });

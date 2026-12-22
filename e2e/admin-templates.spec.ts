@@ -26,6 +26,7 @@ test('a manager adds a template that customers then see in the gallery, and hide
     .setInputFiles({ name: 'mau.png', mimeType: 'image/png', buffer: PNG });
   await form.getByLabel('Phong cách').selectOption('cute');
   await form.getByText('Bạn bè', { exact: true }).click();
+  await form.getByLabel('Màu áo trong ảnh *').selectOption('black');
   await form
     .getByLabel('Mô tả cho AI *')
     .fill('A small test robot holding a paper lantern, with no text.');
@@ -56,4 +57,44 @@ test('a manager adds a template that customers then see in the gallery, and hide
   await visitor.reload();
   await expect(visitor.getByRole('heading', { name: 'Thư viện mẫu' })).toBeVisible();
   await expect(visitor.getByRole('img', { name })).toHaveCount(0);
+});
+
+test('a new front for a grouped kit needs a new back, which is sent first', async ({ browser }) => {
+  const admin = await open(browser, ADMIN);
+  const sent: string[] = [];
+  // Nothing is saved: the kits belong to the shared database.
+  await admin.route(/\/admin\/templates\/custom-01-sun-group(\/|$)/, (route) => {
+    const request = route.request();
+    if (!['PUT', 'PATCH'].includes(request.method())) return route.fallback();
+    sent.push(
+      `${request.method()} ${new URL(request.url()).pathname.split('/').slice(4).join('/')}`,
+    );
+    return route.fulfill({
+      json: {},
+      headers: {
+        'access-control-allow-origin': new URL(admin.url()).origin,
+        'access-control-allow-credentials': 'true',
+      },
+    });
+  });
+  await admin.goto('/admin/templates');
+  await admin.getByRole('button', { name: 'Áo đá bóng' }).click();
+  await admin
+    .getByTestId('admin-template')
+    .filter({ has: admin.locator('img[src*="/custom-01-sun-group/"]') })
+    .getByRole('button', { name: /^Sửa mẫu/ })
+    .click();
+
+  const form = admin.getByRole('dialog');
+  const picture = { name: 'moi.png', mimeType: 'image/png', buffer: PNG };
+  await form.locator('input[type=file]').first().setInputFiles(picture);
+  await expect(form.getByTestId('kit-front-note')).toContainText('ảnh mặt sau mới');
+  await form.getByRole('button', { name: 'Lưu mẫu' }).click();
+  await expect(form.getByRole('alert')).toContainText('chọn cả ảnh mặt sau mới');
+  expect(sent).toEqual([]);
+
+  await form.locator('input[type=file]').nth(1).setInputFiles(picture);
+  await form.getByRole('button', { name: 'Lưu mẫu' }).click();
+  await expect(form).toBeHidden();
+  expect(sent).toEqual(['PUT back-image', 'PATCH ', 'PUT image']);
 });

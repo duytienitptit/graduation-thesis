@@ -9,9 +9,9 @@
 5. One database transaction records the receipt, marks the deposit PAID, creates one order in WAITING_CONTACT and adds its CREATED history event. The browser does not need to remain open or submit the order.
 6. Customer and ADMIN receive `deposit.changed` / `order.changed` after commit. The manager reviews the order at `/admin/orders`, calls the customer, confirms and then hands it to production. Payment never automatically approves or hands off an order.
 
-Duplicate callbacks are idempotent by SePay transaction ID and checkout row lock. Changed payloads for an existing transfer ID are rejected. Additional transfers, unknown codes and incorrect amounts are retained in BankWebhookReceipt for manager reconciliation at `/admin/deposits`; they do not create another order. Partial transfers are not summed automatically. Transfers outside the configured account and outgoing transfers are recorded as ignored. No automatic refunds are implemented.
+Duplicate callbacks are idempotent by SePay transaction ID and checkout row lock. Changed payloads for an existing transfer ID are rejected. Additional transfers, unknown codes and incorrect amounts are retained in BankWebhookReceipt for manager reconciliation at `/admin/deposits`; they do not create another order. Partial transfers are not summed automatically. A transfer to a QR the customer cancelled is kept for review with the reason `cancelled-qr` and creates no order, because its discount use was given back. Transfers outside the configured account and outgoing transfers are recorded as ignored. No automatic refunds are implemented.
 
-Recipient details are immutable during a pending payment. The manager may correct them during order confirmation. Old PAID attempts without saved recipient details can use authenticated `POST /deposits/:lockedId/checkout` with validated recipient data to create their order without a second charge. Legacy orders are preserved and are not retroactively charged.
+Recipient details are immutable during a pending payment; cancelling the QR (see `11-discount-codes.md`) opens them again. The manager may correct them during order confirmation. Old PAID attempts without saved recipient details can use authenticated `POST /deposits/:lockedId/checkout` with validated recipient data to create their order without a second charge. Legacy orders are preserved and are not retroactively charged.
 
 ## Owner configuration
 
@@ -33,14 +33,13 @@ SEPAY_WEBHOOK_URL=
 - Configure SePay's payment-code prefix as FAX. The code has FAX followed by 32 hexadecimal characters; ensure the bank preserves the full memo. The handler can also find the full code in the original content when SePay's `code` is null. Ambiguous codes are held for review.
 - Restart the API after changing `.env`. Do not expose a tunnel or enable real collection before linking and verifying the account. Do not share bank passwords, OTPs or webhook secrets in chat.
 - Start with SePay Test mode and test credentials. Never use real transfers for the test-mode QR. Use separate production configuration with `SEPAY_ENVIRONMENT=production` only after the provider test works.
-- Bank-only configuration enables QR creation without webhook credentials. API status separates `available` (QR creation) from `automaticConfirmation` (signed receipt processing). Without a configured webhook, attempts remain PENDING, checks cannot mark them PAID, and the customer and admin see a reconciliation warning. Local bank details live only in the ignored `.env`; never copy owner account numbers into public example configuration. Real bank delivery has not been tested.
+- Bank-only configuration enables QR creation without webhook credentials. API status separates `available` (QR creation) from `automaticConfirmation` (signed receipt processing). Without a configured webhook, attempts remain PENDING and the customer and admin see a reconciliation warning. Local bank details live only in the ignored `.env`; never copy owner account numbers into public example configuration. Real bank delivery has not been tested.
 
 Apply additive migration `20261206100000_auto_checkout_bank_qr` with `pnpm --filter api prisma:deploy`, then run `pnpm --filter api prisma:generate`. The preceding MoMo migration is also required. Local `pnpm dev` applies migrations on startup.
 
 ## Other routes
 
 - GET `/deposits/:lockedId`: owner-only state, safe bank details, saved recipient details, QR and eventual orderId.
-- POST `/deposits/:lockedId/check`: read latest bank receipt state; the browser cannot confirm a bank transfer.
 - GET `/deposits/admin/list`: ADMIN-only payment history and latest 20 transfers requiring review.
 - The optional merchant MoMo flow remains available with `DEPOSIT_PROVIDER=momo`. Its begin endpoint now requires the same recipient details and verified success also automatically creates the order. See `09-momo-deposits.md` for credentials.
 

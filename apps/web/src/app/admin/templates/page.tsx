@@ -14,7 +14,10 @@ import {
   KIT_CUTS,
   KIT_SLEEVES,
   type KitColour,
+  type PrintedColour,
+  PRINTED_COLOURS,
   type KitCut,
+  type KitGroup,
   type KitSleeve,
 } from '@shirt-design/shared';
 import {
@@ -32,6 +35,7 @@ import {
   KIT_COLOUR_LABEL,
   KIT_COLOUR_TAGS,
   KIT_CUT_LABEL,
+  KIT_GROUP_LABEL,
   KIT_SLEEVE_LABEL,
   matchesWords,
   OCCASION_LABEL,
@@ -45,12 +49,18 @@ type ShirtType = AdminTemplate['shirtType'];
 const SHIRT_TYPES: [ShirtType, string][] = [
   ['PRINTED', 'Áo in hình'],
   ['FOOTBALL', 'Áo đá bóng'],
-  ['VOLLEYBALL', 'Áo bóng chuyền'],
 ];
 const SHIRT_LABEL = Object.fromEntries(SHIRT_TYPES) as Record<ShirtType, string>;
 
 const MAX_IMAGE = 10 * 1024 * 1024;
 const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+
+/** What choosing a group does for the customer. */
+const GROUP_HELP: Record<KitGroup | 'none', string> = {
+  national: 'Khách chỉ đổi tên và số. Ảnh mặt sau cần có tên và số mẫu.',
+  custom: 'Khách đổi logo, tên đội, tên và số. Ảnh cần có sẵn chữ mẫu ở hai mặt.',
+  none: 'Khách tự chọn kiểu chữ. Mẫu nằm trong mục Tự thiết kế.',
+};
 
 type Shown = 'all' | 'active' | 'hidden';
 type PreviewInk = 'light' | 'dark' | 'none';
@@ -245,10 +255,15 @@ function TemplateCard({
           {STYLE_LABEL[t.style] ?? t.style} ·{' '}
           {t.occasions.map((o) => OCCASION_LABEL[o] ?? o).join(', ')}
         </p>
-        {isKit(t.shirtType) && (t.colour || t.cut || t.sleeve) && (
+        {(t.kitGroup || t.colour || t.cut || t.sleeve) && (
           <p className="mt-0.5 text-xs text-muted-foreground">
             {[
-              t.colour && (KIT_COLOUR_LABEL[t.colour] ?? t.colour),
+              t.kitGroup && KIT_GROUP_LABEL[t.kitGroup],
+              t.colour &&
+                (PRINTED_COLOURS.find((c) => t.shirtType === 'PRINTED' && c.id === t.colour)
+                  ?.name ??
+                  KIT_COLOUR_LABEL[t.colour] ??
+                  t.colour),
               t.cut && KIT_CUT_LABEL[t.cut],
               t.sleeve && KIT_SLEEVE_LABEL[t.sleeve],
             ]
@@ -298,11 +313,19 @@ function TemplateForm({
   const [preview, setPreview] = useState<string | null>(null);
   const [backImage, setBackImage] = useState<File | null>(null);
   const [backPreview, setBackPreview] = useState<string | null>(null);
-  const [colour, setColour] = useState<KitColour | ''>(template?.colour ?? '');
-  const [cut, setCut] = useState<KitCut>(template?.cut ?? 'men');
-  const [sleeve, setSleeve] = useState<KitSleeve>(template?.sleeve ?? 'short');
+  const [colour, setColour] = useState<KitColour | PrintedColour | ''>(template?.colour ?? '');
+  const [cut, setCut] = useState<KitCut | ''>(template?.cut ?? '');
+  const [sleeve, setSleeve] = useState<KitSleeve | ''>(template?.sleeve ?? '');
+  const [group, setGroup] = useState<KitGroup | 'none'>(
+    template ? (template.kitGroup ?? 'none') : 'custom',
+  );
   const [previewInk, setPreviewInk] = useState<PreviewInk>(inkOf(template));
   const kit = isKit(shirtType);
+  const football = shirtType === 'FOOTBALL';
+  // A kit in a group shows its own sample text, so code draws nothing on it.
+  const grouped = football && group !== 'none';
+  // Both sides show the same sample name and number, so a new front needs its own back.
+  const needsNewBack = grouped && !!template && !!image && !backImage;
   const { busy, error, run, setError } = useAction();
 
   // The chosen picture shows before it is sent; its address is freed when it changes.
@@ -342,23 +365,30 @@ function TemplateForm({
     e.preventDefault();
     if (!fields.occasions.length) return setError('Chọn ít nhất một dịp cho mẫu.');
     if (!template && !image) return setError('Mẫu mới cần một ảnh.');
-    if (kit && !colour) return setError('Chọn màu chính của bộ áo.');
+    if (!colour) return setError(kit ? 'Chọn màu chính của bộ áo.' : 'Chọn màu áo trong ảnh mẫu.');
+    if (grouped && !backImage && !template?.backImage)
+      return setError('Nhóm áo này cần cả ảnh mặt sau, có tên và số mẫu.');
+    if (needsNewBack) return setError('Đổi ảnh mặt trước thì chọn cả ảnh mặt sau mới.');
     const clean: TemplateFields = {
       ...fields,
       name: fields.name.trim(),
       detail: fields.detail.trim(),
       promptHint: fields.promptHint.trim(),
+      colour,
     };
     if (kit) {
-      // A kit's tags are always sent; the live preview only when it changed, so custom zones stay.
-      Object.assign(clean, { colour: colour as KitColour, cut, sleeve });
-      if (!template || previewInk !== inkOf(template)) clean.previewInk = previewInk;
+      if (cut) clean.cut = cut;
+      if (sleeve) clean.sleeve = sleeve;
+      if (football) clean.kitGroup = group;
+      // Only when it changed, so custom zones stay.
+      if (!grouped && (!template || previewInk !== inkOf(template))) clean.previewInk = previewInk;
     }
     const ok = await run(async () => {
       if (!template) return createTemplate(shirtType, clean, image!, backImage);
+      // The back goes first: the API refuses a group, or a new front, that leaves a kit without one.
+      if (backImage) await replaceTemplateBack(template.id, backImage);
       await updateTemplate(template.id, clean);
       if (image) await replaceTemplateImage(template.id, image);
-      if (backImage) await replaceTemplateBack(template.id, backImage);
     });
     if (ok)
       done(template ? `Đã lưu mẫu “${clean.name}”.` : `Đã thêm mẫu “${clean.name}” vào thư viện.`);
@@ -405,11 +435,19 @@ function TemplateForm({
               PNG, JPG hoặc WebP, tối đa 10 MB.{' '}
               {kit ? 'Ảnh dọc 3:4 đẹp nhất.' : 'Ảnh vuông đẹp nhất.'}
             </p>
-            {kit && template?.zones && image && (
+            {needsNewBack ? (
               <p className="text-xs text-muted-foreground" data-testid="kit-front-note">
-                Hãy tắt xem thử logo nếu ảnh mới không cùng khung với ảnh cũ. Ảnh mặt sau đi kèm ảnh
-                cũ sẽ không còn được hiện.
+                Đổi ảnh mặt trước thì chọn cả ảnh mặt sau mới ở bên dưới.
               </p>
+            ) : (
+              kit &&
+              template?.zones &&
+              image && (
+                <p className="text-xs text-muted-foreground" data-testid="kit-front-note">
+                  Hãy tắt xem thử logo nếu ảnh mới không cùng khung với ảnh cũ. Ảnh mặt sau đi kèm
+                  ảnh cũ sẽ không còn được hiện.
+                </p>
+              )
             )}
             {kit && (
               <>
@@ -453,7 +491,7 @@ function TemplateForm({
                 maxLength={80}
                 value={fields.detail}
                 onChange={(e) => set({ detail: e.target.value })}
-                placeholder="Ví dụ: Meme hài · Minh họa giữa ngực"
+                placeholder="Ví dụ: Hài hước · Mèo lười"
               />
             </FieldLabel>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -466,7 +504,10 @@ function TemplateForm({
                 ) : (
                   <Select
                     value={shirtType}
-                    onChange={(e) => setShirtType(e.target.value as ShirtType)}
+                    onChange={(e) => {
+                      setShirtType(e.target.value as ShirtType);
+                      setColour('');
+                    }}
                   >
                     {SHIRT_TYPES.map(([key, label]) => (
                       <option key={key} value={key}>
@@ -513,8 +554,44 @@ function TemplateForm({
                 })}
               </div>
             </fieldset>
+            {!kit && (
+              <FieldLabel>
+                Màu áo trong ảnh *
+                <Select
+                  value={colour}
+                  onChange={(e) => setColour(e.target.value as PrintedColour | '')}
+                >
+                  <option value="">Chọn màu…</option>
+                  {PRINTED_COLOURS.map(({ id, name }) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </Select>
+                <span className="text-xs font-normal text-muted-foreground">
+                  Khách chọn mẫu này sẽ đặt áo đúng màu này.
+                </span>
+              </FieldLabel>
+            )}
             {kit && (
               <>
+                {football && (
+                  <FieldLabel>
+                    Nhóm áo
+                    <Select
+                      value={group}
+                      onChange={(e) => setGroup(e.target.value as KitGroup | 'none')}
+                      aria-describedby="kit-group-help"
+                    >
+                      <option value="national">{KIT_GROUP_LABEL.national}</option>
+                      <option value="custom">{KIT_GROUP_LABEL.custom}</option>
+                      <option value="none">Áo trơn, chưa có chữ mẫu</option>
+                    </Select>
+                    <span id="kit-group-help" className="text-xs font-normal text-muted-foreground">
+                      {GROUP_HELP[group]}
+                    </span>
+                  </FieldLabel>
+                )}
                 <div className="grid gap-4 sm:grid-cols-3">
                   <FieldLabel>
                     Màu chính *
@@ -533,6 +610,7 @@ function TemplateForm({
                   <FieldLabel>
                     Dáng áo
                     <Select value={cut} onChange={(e) => setCut(e.target.value as KitCut)}>
+                      {!template?.cut && <option value="">Không ghi</option>}
                       {KIT_CUTS.map((value) => (
                         <option key={value} value={value}>
                           {KIT_CUT_LABEL[value]}
@@ -543,6 +621,7 @@ function TemplateForm({
                   <FieldLabel>
                     Kiểu tay
                     <Select value={sleeve} onChange={(e) => setSleeve(e.target.value as KitSleeve)}>
+                      {!template?.sleeve && <option value="">Không ghi</option>}
                       {KIT_SLEEVES.map((value) => (
                         <option key={value} value={value}>
                           {KIT_SLEEVE_LABEL[value]}
@@ -551,22 +630,27 @@ function TemplateForm({
                     </Select>
                   </FieldLabel>
                 </div>
-                <FieldLabel>
-                  Xem thử logo và tên đội
-                  <Select
-                    value={previewInk}
-                    onChange={(e) => setPreviewInk(e.target.value as PreviewInk)}
-                    aria-describedby="preview-ink-help"
-                  >
-                    <option value="none">Không bật</option>
-                    <option value="light">Bật, chữ mẫu màu trắng</option>
-                    <option value="dark">Bật, chữ mẫu màu đen</option>
-                  </Select>
-                  <span id="preview-ink-help" className="text-xs font-normal text-muted-foreground">
-                    Chỉ bật khi ảnh là bộ áo không người mẫu, chụp thẳng, đúng khung chuẩn 3:4; bật
-                    nhầm thì logo sẽ nằm sai chỗ.
-                  </span>
-                </FieldLabel>
+                {!grouped && (
+                  <FieldLabel>
+                    Xem thử logo và tên đội
+                    <Select
+                      value={previewInk}
+                      onChange={(e) => setPreviewInk(e.target.value as PreviewInk)}
+                      aria-describedby="preview-ink-help"
+                    >
+                      <option value="none">Không bật</option>
+                      <option value="light">Bật, chữ mẫu màu trắng</option>
+                      <option value="dark">Bật, chữ mẫu màu đen</option>
+                    </Select>
+                    <span
+                      id="preview-ink-help"
+                      className="text-xs font-normal text-muted-foreground"
+                    >
+                      Chỉ bật khi ảnh là bộ áo không người mẫu, chụp thẳng, đúng khung chuẩn 3:4;
+                      bật nhầm thì logo sẽ nằm sai chỗ.
+                    </span>
+                  </FieldLabel>
+                )}
               </>
             )}
           </div>

@@ -8,7 +8,7 @@ web
 
 ## Users
 
-- **Primary: groups ordering matching shirts.** Classes, sports teams and clubs (often students) who need a batch of shirts, usually without a ready design. One person orders for the group. Shirt types today: printed shirts (`Áo in hình`), football kits (`Đá bóng`), volleyball kits (`Bóng chuyền`).
+- **Primary: groups ordering matching shirts.** Classes, sports teams and clubs (often students) who need a batch of shirts, usually without a ready design. One person orders for the group. Shirt types today: printed shirts (`Áo in hình`), football kits (`Đá bóng`). Volleyball is not offered since 2026-12-21.
 - **Designers.** Real designers who take tasks in the designer area, then chat with the customer and send samples on the web.
 - **Staff.** Admins (managers) who manage accounts, products and prices, phone customers to confirm orders and watch tasks; production (workshop) staff who receive locked orders and print files.
 
@@ -24,8 +24,10 @@ The customer chooses, each time, between designing with AI and hiring a real des
 
 ## Operating Context
 
-- Customer flow: choose a product and options, see the estimated price, design (AI generate and edit, or designer task with chat and samples), lock the product with 3 views, order with a required phone number, follow the order status.
-- Designer flow: browser notice and live waiting list, take the task (first to press wins), chat and send samples, send the final version.
+- Kit first (2026-12-21): football customers always start from a real kit; the studio form is for printed shirts only. There is no "which shirt" step (2026-12-22): `/studio` without a sample opens the gallery, and the home page offers "Chọn mẫu áo" and "Chat với designer" (`/messages`). The kit page shows the front and the back as two pictures, each with its own options: logo, team name, sample name and number, before they choose AI or a designer. "Thiết kế với AI" starts from this page and makes all 3 pictures from one press; the studio form is not shown again. "Nhờ designer" opens the chat on the kit page. Going back from a design opens its kit page with the same choices. Kits with a sample name and number come in two groups: national team kits change only the name and number, custom kits also the logo and team name. Both keep the kit's own lettering, so no font is offered.
+- Printed shirts (2026-12-22) have two ways and no other questions. The gallery card decides which: the first card, "Tự thiết kế mẫu của bạn", takes one of 6 shirt colours (shown on a blank shirt with nobody wearing it), then artwork or a description; a ready template asks only for the shirt colour, and the AI puts the same print on that shirt. Its print is never edited by AI: the customer makes the picture again or asks a designer.
+- Customer flow: choose a product and options, see the estimated price, design (AI generate and edit, or designer task with chat and samples), lock the product with 3 views (2 for a printed shirt: front and close-up), order with a required phone number, follow the order status.
+- Designer flow, in one inbox laid out like the customer's (`/designer`): browser notice and live waiting list, take the task (first to press wins), chat and send samples, send the final version.
 - Staff flow: admin screens for orders, users, products, tasks, designers, support tickets and logs; workshop screens for receiving handed-off orders, starting production, completing production and recording shipment. Managers have a dedicated workshop monitor with global stage counts, search and event history. Orders carry recipient name, phone and delivery address for the workshop. Production steps are sequential and kept in the order history; customers and admins receive live status updates.
 - A customer can cancel within 48 hours.
 - Discount flow: managers create custom percentage/fixed codes with limits and copy them for customers. Customers apply a code before generating a QR; the deposit is 30% of the discounted total. Issued payment requests retain their price.

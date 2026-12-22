@@ -212,6 +212,12 @@ describe('AI image flow', () => {
     expect(image.status).toBe(200);
     expect(image.headers.get('content-type')).toBe('image/png');
     expect(usage.limit).toBe(DAILY_IMAGE_LIMIT);
+    // The same count, for a page without a design yet.
+    const today = await request(server())
+      .get('/design/usage')
+      .set(...bearer(customer.token))
+      .expect(200);
+    expect(today.body).toEqual(usage);
   });
 
   it('retries a passing error and then succeeds', async () => {
@@ -385,6 +391,31 @@ describe('AI image flow', () => {
         editRequest: 'đổi cổ áo sang cổ tròn',
       });
       expect((await fetch(versions[0].imageUrl)).status).toBe(200);
+    });
+
+    it('sends the chosen box as a mask, and keeps it for the retries', async () => {
+      const sessionId = await answeredSession();
+      const first = await firstImage(sessionId);
+      provider.calls = [];
+      provider.failures = [RETRYABLE()];
+      const body = { versionId: first.versionId, request: 'bỏ số ở ngực' };
+      const region = { x: 0.4, y: 0.4, width: 0.2, height: 0.2 };
+
+      const job = await finished((await edit(sessionId, { ...body, region }).expect(201)).body.id);
+      expect(job).toMatchObject({ status: 'DONE', attempts: 2 });
+      expect(job.maskFileId).toBeTruthy();
+      expect(provider.calls).toHaveLength(2);
+      for (const call of provider.calls) expect(call.mask?.mimeType).toBe('image/png');
+      expect(provider.calls[0].prompt).toContain('only what is inside the masked area');
+
+      // Without an area the request goes as before.
+      provider.calls = [];
+      const plain = await finished((await edit(sessionId, body).expect(201)).body.id);
+      expect(plain.maskFileId).toBeNull();
+      expect(provider.calls[0].mask).toBeUndefined();
+
+      const outside = { ...region, x: 2 };
+      await edit(sessionId, { ...body, region: outside }).expect(400);
     });
 
     it('can start from an older version', async () => {

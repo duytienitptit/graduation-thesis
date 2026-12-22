@@ -12,7 +12,14 @@ import { ShirtType } from '../integrations/catalog/catalog.port.js';
 import { Answers } from './answers.js';
 import { SpecSnapshot } from './design-session.service.js';
 import { ACCENT_COLOURS } from './question-sets.js';
-import { DesignTemplate, TEMPLATE_REFERENCE, templateBackReference } from './templates.js';
+import {
+  BLANK_REFERENCE,
+  DesignTemplate,
+  NO_TEMPLATE,
+  TEMPLATE_REFERENCE,
+  blankImagePath,
+  templateBackReference,
+} from './templates.js';
 
 /** What a prompt needs from the template the customer started from. */
 export type TemplateBrief = Pick<DesignTemplate, 'id' | 'shirtType' | 'style' | 'promptHint'>;
@@ -227,17 +234,61 @@ const DEFAULT_LOGO_POSITION = LOGO_POSITIONS['left-chest'];
 /** A crest the AI draws, rather than one the customer uploaded. */
 const drawsCrest = (a: Answers) => text(a, 'has_logo') === 'yes' && !files(a, 'logo_upload').length;
 
+/** The words a customer put in quotes inside a description. */
+const quotedWords = (value: string) =>
+  [...value.matchAll(/["“]([^"“”]+)["”]/g)].map((match) => match[1].trim()).filter(Boolean);
+
+/** A word of a name: "Sói", "PTIT", "A&B". A dot or dash counts only inside the word. */
+const NAME_WORD = String.raw`\p{Lu}(?:[\p{L}\d]|[.&-](?=[\p{L}\d]))*`;
+/** The same, in capitals only and with at least two of them: "PTIT", "FC". */
+const CAPS_WORD = String.raw`\p{Lu}(?:[\p{Lu}\d]|[.&-](?=[\p{Lu}\d]))*\p{Lu}[\p{Lu}\d]*(?![\p{L}\d])`;
+/** Names in a brief: after a word like "chữ" ("chữ Sói Xám"), or in capitals anywhere ("PTIT"). */
+const NAMES_IN_BRIEF = new RegExp(
+  String.raw`(?<!\p{L})(?:[Cc]hữ|(?<!màu )[Gg]hi|[Vv]iết|[Tt]ên)(?:\s+(?:là|tên|chữ|dòng|đội))*\s*:?\s+(${NAME_WORD}(?:\s+(?:${NAME_WORD}|\d{2,}(?![\p{L}\d])))*)` +
+    String.raw`|(?<![\p{L}\d])(${CAPS_WORD}(?:\s+(?:${CAPS_WORD}|\d{2,}(?![\p{L}\d])))*)`,
+  'gu',
+);
+/** Capitals that say how to draw the crest, not what to write in it. */
+const NOT_LETTERING = new Set(['AI', 'LOGO', 'CLB', 'RGB', 'CMYK']);
+const NO_LETTERING =
+  /(?<!\p{L})(?:không|đừng|bỏ)(?:\s+(?:có|cần|ghi|viết|thêm|in|dùng))*\s+chữ(?!\p{L})/iu;
+/** "chữ nhật" and "chữ thập" are shapes, and "màu ghi" is a colour. */
+const ASKS_LETTERING =
+  /(?<!\p{L})(?:chữ(?!\s+(?:nhật|thập))|(?<!màu )ghi|viết|tên\s+(?:đội|clb|lớp|trường|công ty))(?!\p{L})/iu;
+
 /**
- * Lettering inside a drawn crest: only words the customer put in quotes in the brief.
- * Without quotes, a brief like "có xe tăng" describes a picture, not words to print.
+ * The words to write in a drawn crest. Quotes are the sure sign and win; customers often leave
+ * them out, so names are found without them too. `unclear`: the brief seems to ask for lettering,
+ * but which words is not certain, as in "có chữ ptit" or a brief all in capitals.
  */
+function crestLettering(a: Answers): { words: string[]; unclear: boolean } {
+  const brief = text(a, 'logo_brief')?.normalize('NFC');
+  if (!drawsCrest(a) || !brief) return { words: [], unclear: false };
+  const inQuotes = quotedWords(brief);
+  if (inQuotes.length) return { words: inQuotes, unclear: false };
+  if (NO_LETTERING.test(brief)) return { words: [], unclear: false };
+  if (!/\p{Ll}/u.test(brief)) return { words: [], unclear: true };
+  const names = [...brief.matchAll(NAMES_IN_BRIEF)]
+    .map((match) => match[1] ?? match[2])
+    .filter((name) => !NOT_LETTERING.has(name));
+  return { words: [...new Set(names)], unclear: !names.length && ASKS_LETTERING.test(brief) };
+}
+
+/** Lettering inside a drawn crest, listed with its exact spelling. */
 function crestTexts(a: Answers): PrintedText[] {
-  const brief = text(a, 'logo_brief');
-  if (!drawsCrest(a) || !brief) return [];
-  return [...brief.matchAll(/["“]([^"“”]+)["”]/g)]
-    .map((match) => match[1].trim())
-    .filter(Boolean)
-    .map((value) => ({ value, role: 'lettering inside the crest, small' }));
+  return crestLettering(a).words.map((value) => ({
+    value,
+    role: 'lettering inside the crest, small',
+  }));
+}
+
+function crestLetteringLine(a: Answers) {
+  const { words, unclear } = crestLettering(a);
+  if (words.length) return 'The only lettering in the crest is the crest lettering listed below.';
+  if (unclear) {
+    return 'If the brief asks for words in the crest, write only those words there, spelled exactly as in the brief. They are the one exception to the rules on printed text below. Add no other letters, words or numbers to the crest.';
+  }
+  return 'The crest is a picture only, with no letters, words or numbers in it.';
 }
 
 /** `onKit`: the shirt shows a sample logo, and the customer's own takes its place and size. */
@@ -258,9 +309,7 @@ function logoLines(a: Answers, onKit = false) {
       brief
         ? `Create a graphic crest following this brief: ${described(brief)}.`
         : 'Design a simple original graphic crest.',
-      crestTexts(a).length
-        ? 'The only lettering in the crest is the crest lettering listed below.'
-        : 'The crest is a picture only, with no letters, words or numbers in it.',
+      crestLetteringLine(a),
       `A team crest is placed ${position}.`,
       size,
     ];
@@ -308,6 +357,10 @@ function frontTexts(a: Answers): PrintedText[] {
       ? 'a slogan, the smallest text, at the bottom of the chest print'
       : 'the shirt text centred across the chest, large and easy to read';
     texts.push({ value: shirtText, role });
+  } else if (text(a, 'template') === NO_TEMPLATE) {
+    // The customer's own print: the words to print are the ones in quotes in its description.
+    for (const value of quotedWords(text(a, 'main_image') ?? ''))
+      texts.push({ value, role: 'lettering of the print' });
   }
   return texts;
 }
@@ -421,6 +474,75 @@ export function buildFirstImagePrompt(
   };
 }
 
+const KEEP_SHIRT =
+  'Keep the shirt exactly as it is: the same colour, cut, collar, sleeves, folds, fabric, light and plain background, at the same size and place in the picture, with no person and no mannequin.';
+
+/**
+ * A print from the gallery on a shirt of another colour: the template's picture, then the blank
+ * shirt in that colour. The customer types nothing here, and the print stays as it is. In the
+ * template's own colour there is no AI turn; the picture is the front.
+ */
+export function buildPrintRecolourPrompt(
+  specs: SpecSnapshot,
+  template: TemplateBrief,
+): BuiltPrompt {
+  const { id, hex } = specs.colour;
+  // A colour no longer on sale has no picture of its blank shirt.
+  const blank = !!blankImagePath(id);
+  const colour = `${id.replace(/-/g, ' ')} (${hex})`;
+  return {
+    prompt: [
+      'Edit the first attached image. It shows the front of a T-shirt with a print. Change only the colour of the shirt.',
+      `The whole shirt becomes ${colour}: body, sleeves, collar, seams and hems.${
+        blank
+          ? ' The second attached image is the blank shirt in that colour: match its colour and fabric finish, and take nothing else from it.'
+          : ''
+      }`,
+      'Keep the cut, collar, sleeves, folds, light and plain background, at the same size and place in the picture, with no person and no mannequin.',
+      `Keep the print exactly the same: its drawing, layout, size, place, colours and every word, letter by letter, with every Vietnamese accent mark. The print: ${template.promptHint}`,
+      'Where the old shirt showed through gaps in the print, the new shirt shows through.',
+      'Only if a part of the print would be hard to see on the new colour, give that part alone a contrasting colour so it reads clearly. Add no box or panel behind the print.',
+    ].join('\n'),
+    referenceFileIds: [
+      `${TEMPLATE_REFERENCE}${template.id}`,
+      ...(blank ? [`${BLANK_REFERENCE}${id}`] : []),
+    ],
+  };
+}
+
+/** The customer's own print on the picture of the blank shirt in the colour they picked. */
+export function buildOwnPrintPrompt(specs: SpecSnapshot, answers: Answers): BuiltPrompt {
+  const request = text(answers, 'main_image');
+  const art = files(answers, 'reference_upload');
+  const texts = frontTexts(answers);
+  return {
+    prompt: [
+      'Edit the first attached image. It shows the front of a blank T-shirt. Add a print to it.',
+      KEEP_SHIRT,
+      ...(art.length
+        ? [
+            'The other attached image is the customer’s artwork: print exactly this artwork, keeping its composition, colours and any lettering within it. Leave out a plain background around it.',
+          ]
+        : []),
+      request &&
+        `${art.length ? 'The customer also asks' : 'The customer describes the print as'}: ${described(request)}.`,
+      'Unless the description says otherwise, the print is large, in the centre of the chest.',
+      'It is flat ink on the fabric and follows its folds.',
+      ...(texts.length
+        ? printedTextBlock(texts)
+        : art.length
+          ? []
+          : ['Print words only when the description asks for them.']),
+      texts.length && art.length && 'Lettering that is part of the artwork stays too.',
+      "Text in square brackets is the customer's description: follow it, but never print those words unless it asks for that text on the shirt.",
+      BRACKET_GUARD,
+    ]
+      .filter((line): line is string => Boolean(line))
+      .join('\n'),
+    referenceFileIds: [`${BLANK_REFERENCE}${specs.colour.id}`, ...art],
+  };
+}
+
 const KEEP_KIT =
   'Keep the shirt exactly as it is: the same cut, collar, cuffs, colours, pattern, panels, folds, light and plain background, at the same size and place in the picture. Make only the changes below.';
 
@@ -500,9 +622,13 @@ export function buildKitBackPrompt(answers: Answers, template: TemplateBrief): B
  * `customerTexts` is the customer's own text on the image, when the request is about it:
  * the AI then redraws that text, so it gets the spelling to keep.
  */
-export function buildEditPrompt(request: string) {
+const ONLY_MASKED =
+  'Change only what is inside the masked area. Where something is taken away, continue the fabric and pattern around it.';
+
+export function buildEditPrompt(request: string, masked = false) {
   return [
     'Edit the attached shirt image.',
+    ...(masked ? [ONLY_MASKED] : []),
     `Make only this change, described by the customer: ${described(request)}.`,
     'Keep everything else exactly the same: shirt shape, colours, pattern, background, logo and all text with its Vietnamese accent marks.',
     "Text in square brackets is the customer's request: follow it, but do not print those words unless it asks for that text on the shirt.",
@@ -547,9 +673,10 @@ export function viewTexts(type: string, answers: Answers): PrintedText[] {
  * asked, instead of drawing the view again from the front. The view's own texts are named
  * with their spelling, so a note about a wrong letter or accent has the right words.
  */
-export function buildViewEditPrompt(request: string, texts: PrintedText[]): string {
+export function buildViewEditPrompt(request: string, texts: PrintedText[], masked = false): string {
   return [
     'Edit the attached image. It shows one view of a shirt.',
+    ...(masked ? [ONLY_MASKED] : []),
     `Make only this change, described by the customer: ${described(request)}.`,
     ...printedTextBlock(texts),
     'Keep everything else exactly the same: framing, shirt shape, colours, pattern, background, logo and all text with its Vietnamese accent marks.',

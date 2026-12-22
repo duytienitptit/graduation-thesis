@@ -118,7 +118,7 @@ export class DepositsService {
   async status(user: AuthUser, id: string) {
     const locked = await this.own(user, id);
     const payments = await this.db.depositPayment.findMany({
-      where: { lockedProductId: id, customerId: user.id },
+      where: { lockedProductId: id, customerId: user.id, status: { not: 'CANCELLED' } },
       orderBy: { createdAt: 'desc' },
     });
     const paid = payments.filter((p) => p.status === 'PAID');
@@ -159,6 +159,7 @@ export class DepositsService {
       couponCode: snapshot.coupon?.code ?? selected?.code ?? null,
       couponIssue,
       canChangeCoupon: payments.length === 0 && !locked.order,
+      canCancelQr: payments.length === 1 && this.isOpenQr(payments[0]) && !locked.order,
       percent: 30,
       provider,
       available: provider === 'SEPAY' ? this.sepay.settings().qrConfigured : settings.configured,
@@ -199,7 +200,7 @@ export class DepositsService {
       });
       if (existing) return existing;
       const previous = await tx.depositPayment.findFirst({
-        where: { lockedProductId: id },
+        where: { lockedProductId: id, status: { not: 'CANCELLED' } },
         orderBy: { createdAt: 'asc' },
       });
       const snapshot = previous
@@ -276,12 +277,43 @@ export class DepositsService {
     await this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "LockedProduct" WHERE "id" = ${id} FOR UPDATE`;
       if (
-        (await tx.depositPayment.count({ where: { lockedProductId: id } })) ||
+        (await tx.depositPayment.count({
+          where: { lockedProductId: id, status: { not: 'CANCELLED' } },
+        })) ||
         (await tx.order.findUnique({ where: { lockedProductId: id } }))
       )
         throw new ConflictException({ code: 'coupon-checkout-locked' });
       if (code) await this.discounts.select(tx, id, user.id, base, code);
       else await tx.lockedProduct.update({ where: { id }, data: { discountCodeId: null } });
+    });
+    this.notify(user.id, id, null);
+    return this.status(user, id);
+  }
+
+  /** A MoMo request can still be paid on MoMo's side, so only a bank QR can be dropped. */
+  private isOpenQr(payment: DepositPayment) {
+    return payment.provider === 'SEPAY' && payment.status === 'PENDING';
+  }
+
+  /** Drops the unpaid QR and its discount, so the customer starts again from the original price. */
+  async cancelQr(user: AuthUser, id: string, paymentId: string) {
+    await this.own(user, id);
+    await this.db.$transaction(async (tx) => {
+      // The same lock as the bank webhook: a transfer is credited before the cancel, or not at all.
+      await tx.$queryRaw`SELECT "id" FROM "LockedProduct" WHERE "id" = ${id} FOR UPDATE`;
+      const payments = await tx.depositPayment.findMany({ where: { lockedProductId: id } });
+      const payment = payments.find((p) => p.id === paymentId);
+      if (!payment) throw new NotFoundException();
+      if (payment.status === 'CANCELLED') return;
+      const open = payments.filter((p) => p.status !== 'CANCELLED');
+      if (open.length !== 1 || !this.isOpenQr(payment))
+        throw new ConflictException({ code: 'deposit-not-cancellable' });
+      await tx.depositPayment.update({ where: { id: paymentId }, data: { status: 'CANCELLED' } });
+      await tx.discountReservation.deleteMany({
+        where: { lockedProductId: id, redeemedAt: null },
+      });
+      // Back to the original price; the customer enters a code again if they want one.
+      await tx.lockedProduct.update({ where: { id }, data: { discountCodeId: null } });
     });
     this.notify(user.id, id, null);
     return this.status(user, id);
@@ -322,25 +354,6 @@ export class DepositsService {
     )
       throw new BadRequestException({ code: 'momo-response-mismatch' });
     await this.apply(payment, body);
-  }
-
-  async check(user: AuthUser, id: string) {
-    await this.own(user, id);
-    const payment = await this.db.depositPayment.findFirst({
-      where: { lockedProductId: id, customerId: user.id, status: { in: ['CREATING', 'PENDING'] } },
-      orderBy: { createdAt: 'desc' },
-    });
-    if (payment?.provider === 'MOMO') {
-      const settings = this.momo.settings();
-      if (
-        payment.partnerCode !== settings.partnerCode ||
-        payment.environment !== settings.environment
-      )
-        throw new ConflictException({ code: 'momo-configuration-changed' });
-      await this.apply(payment, await this.momo.query(payment.id));
-    }
-    // Bank transfers can only be confirmed by the signed incoming webhook, never by the browser.
-    return this.status(user, id);
   }
 
   private async apply(payment: DepositPayment, result: MomoResult) {
@@ -452,6 +465,8 @@ export class DepositsService {
           bank?.bankGateway?.toLowerCase() !== body.gateway.toLowerCase()
         )
           reason = 'wrong-account';
+        // Its discount use was given back, so the old price no longer holds: a manager decides.
+        else if (current.status === 'CANCELLED') reason = 'cancelled-qr';
         else if (body.transferAmount !== current.amount) reason = 'amount-mismatch';
         else if (current.status === 'PAID') reason = 'extra-transfer';
         else {

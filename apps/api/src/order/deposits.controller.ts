@@ -39,6 +39,10 @@ export class MomoIpnDto {
   @IsOptional() @IsString() @MaxLength(100) paymentOption?: string;
 }
 
+export class CancelQrDto {
+  @IsUUID() paymentId!: string;
+}
+
 @Controller('deposits')
 export class DepositsController {
   constructor(private readonly deposits: DepositsService) {}
@@ -56,13 +60,6 @@ export class DepositsController {
   }
 
   @Roles(Role.CUSTOMER)
-  @Post(':lockedId/check')
-  @HttpCode(200)
-  check(@CurrentUser() user: AuthUser, @Param('lockedId', ParseUUIDPipe) id: string) {
-    return this.deposits.check(user, id);
-  }
-
-  @Roles(Role.CUSTOMER)
   @Post(':lockedId/coupon')
   coupon(
     @CurrentUser() user: AuthUser,
@@ -76,6 +73,17 @@ export class DepositsController {
   @Delete(':lockedId/coupon')
   removeCoupon(@CurrentUser() user: AuthUser, @Param('lockedId', ParseUUIDPipe) id: string) {
     return this.deposits.selectCoupon(user, id, null);
+  }
+
+  @Roles(Role.CUSTOMER)
+  @Post(':lockedId/cancel')
+  @HttpCode(200)
+  cancel(
+    @CurrentUser() user: AuthUser,
+    @Param('lockedId', ParseUUIDPipe) id: string,
+    @Body() body: CancelQrDto,
+  ) {
+    return this.deposits.cancelQr(user, id, body.paymentId);
   }
 
   @Roles(Role.CUSTOMER)

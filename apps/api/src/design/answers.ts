@@ -52,7 +52,9 @@ function answerText(question: Question, value: AnswerValue, templateName?: strin
       .join(', ');
   }
   if (question.type === 'template') {
-    return value === NO_TEMPLATE ? 'Tự thiết kế từ đầu' : (templateName ?? String(value));
+    return value === NO_TEMPLATE
+      ? 'Tự thiết kế từ đầu'
+      : (templateName ?? 'Mẫu không còn trong thư viện');
   }
   if (question.type === 'choice') {
     return question.options.find((option) => option.value === value)?.label ?? String(value);

@@ -7,9 +7,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 const Dialog = DialogPrimitive.Root;
-const DialogTrigger = DialogPrimitive.Trigger;
 const DialogPortal = DialogPrimitive.Portal;
-const DialogClose = DialogPrimitive.Close;
 
 function DialogBackdrop({ className, ...props }: DialogPrimitive.Backdrop.Props) {
   return (
@@ -102,15 +100,4 @@ function DialogFooter({ className, ...props }: React.ComponentProps<'footer'>) {
   );
 }
 
-export {
-  Dialog,
-  DialogTrigger,
-  DialogPortal,
-  DialogBackdrop,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-  DialogClose,
-};
+export { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter };

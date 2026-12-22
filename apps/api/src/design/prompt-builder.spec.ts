@@ -10,6 +10,8 @@ import {
   buildEditPrompt,
   buildExtraViewPrompt,
   buildFirstImagePrompt,
+  buildOwnPrintPrompt,
+  buildPrintRecolourPrompt,
   buildKitBackPrompt,
   buildKitFrontPrompt,
   buildRedrawTextPrompt,
@@ -118,7 +120,7 @@ describe('buildFirstImagePrompt', () => {
   });
 
   it('uses the selected kit preview as the reference for the shirt', () => {
-    const template = 'football-01-yellow-blue';
+    const template = 'custom-01-sun-group';
     const result = buildFirstImagePrompt(
       specs('FOOTBALL'),
       { ...FOOTBALL, template },
@@ -203,6 +205,43 @@ describe('buildFirstImagePrompt', () => {
     expect(prompt).not.toContain('picture only');
   });
 
+  it.each([
+    ['logo có chữ PTIT màu đỏ', ['PTIT']],
+    ['khiên đỏ, chữ Sói Xám ở dưới', ['Sói Xám']],
+    ['đầu sói, tên đội: FC Hoàng Mai', ['FC Hoàng Mai']],
+    ['ngọn đuốc, PTIT 2026.', ['PTIT 2026']],
+    ['chữ PTIT 3 màu', ['PTIT']],
+    ['chữ "Sói" và hình PTIT', ['Sói']],
+  ])('finds the crest lettering in "%s"', (logo_brief, words) => {
+    const answers = { ...FOOTBALL, logo_upload: [], logo_brief };
+    const { prompt } = buildFirstImagePrompt(specs('FOOTBALL'), answers);
+    const found = [...prompt.matchAll(/"([^"]+)": lettering inside the crest/g)].map((m) => m[1]);
+    expect(found).toEqual(words);
+    expect(prompt).not.toContain('picture only');
+  });
+
+  it.each(['có chữ ptit màu đỏ', 'LOGO CÓ CHỮ PTIT'])(
+    'lets the AI follow the brief when the words are unclear: "%s"',
+    (logo_brief) => {
+      const answers = { ...FOOTBALL, logo_upload: [], logo_brief };
+      const { prompt } = buildFirstImagePrompt(specs('FOOTBALL'), answers);
+      expect(prompt).toContain('If the brief asks for words in the crest');
+      expect(prompt).not.toContain('picture only');
+      expect(prompt).not.toContain('lettering inside the crest');
+    },
+  );
+
+  it.each([
+    'đầu sói xám, viền vàng',
+    'Hình chữ nhật đỏ, tên lửa',
+    'khiên màu ghi, logo kiểu 3D do AI vẽ',
+    'đầu sói, không có chữ',
+  ])('keeps the crest a picture for "%s"', (logo_brief) => {
+    const answers = { ...FOOTBALL, logo_upload: [], logo_brief };
+    const { prompt } = buildFirstImagePrompt(specs('FOOTBALL'), answers);
+    expect(prompt).toContain('The crest is a picture only');
+  });
+
   it('lists no crest lettering when the customer uploads a logo', () => {
     const answers = { ...FOOTBALL, logo_upload: ['crest'], logo_brief: 'chữ "ABC"' };
     const { prompt } = buildFirstImagePrompt(specs('FOOTBALL'), answers);
@@ -277,28 +316,28 @@ describe('buildFirstImagePrompt', () => {
 
 describe('buildFirstImagePrompt from the gallery', () => {
   const cat: Answers = {
-    template: 'printed-02-neko-ramen',
+    template: 'trend-02-deadline-di',
     image_style: 'cartoon',
     print_placement: 'large-centre-chest',
     back_print: 'plain',
     has_text: 'no',
     accent_colours: ['red', 'black', 'yellow'],
   };
-  const ramen = seeded('printed-02-neko-ramen');
+  const duck = seeded('trend-02-deadline-di');
 
   it('starts from the template image, sent first, and its description', () => {
     const { prompt, referenceFileIds } = buildFirstImagePrompt(specs('PRINTED'), cat, {
-      template: ramen,
+      template: duck,
       templateImage: true,
     });
     expect(prompt).toContain('Start from the design in the first attached image');
-    expect(prompt).toContain('wide-eyed black cat slurping ramen noodles');
-    expect(referenceFileIds).toEqual(['template:printed-02-neko-ramen']);
+    expect(prompt).toContain('tiny panicking white duck in an office tie');
+    expect(referenceFileIds).toEqual(['template:trend-02-deadline-di']);
   });
 
   it('describes the template in words while it has no image yet', () => {
     const { prompt, referenceFileIds } = buildFirstImagePrompt(specs('PRINTED'), cat, {
-      template: ramen,
+      template: duck,
     });
     expect(prompt).toContain('Start from this design idea');
     expect(prompt).not.toContain('first attached image');
@@ -306,8 +345,8 @@ describe('buildFirstImagePrompt from the gallery', () => {
   });
 
   it("takes the template's style unless the customer chose one", () => {
-    expect(buildFirstImagePrompt(specs('PRINTED'), cat, { template: ramen }).prompt).toContain(
-      'The overall style is cute.',
+    expect(buildFirstImagePrompt(specs('PRINTED'), cat, { template: duck }).prompt).toContain(
+      'The overall style is energetic.',
     );
   });
 
@@ -331,6 +370,60 @@ describe('buildFirstImagePrompt from the gallery', () => {
     expect(prompt).toContain('The print shows a landscape scene.');
     expect(prompt).toContain('covering the whole front');
     expect(referenceFileIds).toEqual([]);
+  });
+});
+
+describe('a printed shirt', () => {
+  const navy = { ...specs('PRINTED'), colour: { id: 'navy', name: 'Xanh navy', hex: '#1d2d50' } };
+
+  it('puts the print of a template on a shirt of another colour, and keeps the print', () => {
+    const { prompt, referenceFileIds } = buildPrintRecolourPrompt(
+      navy,
+      seeded('trend-02-deadline-di'),
+    );
+    expect(referenceFileIds).toEqual(['template:trend-02-deadline-di', 'blank:navy']);
+    expect(prompt).toContain('Change only the colour of the shirt.');
+    expect(prompt).toContain('becomes navy (#1d2d50)');
+    expect(prompt).toContain('Keep the print exactly the same');
+    expect(prompt).toContain('tiny panicking white duck');
+  });
+
+  it('sends no blank shirt for a colour that is no longer on sale', () => {
+    const red = { ...navy, colour: { id: 'red', name: 'Đỏ', hex: '#c00000' } };
+    const { prompt, referenceFileIds } = buildPrintRecolourPrompt(
+      red,
+      seeded('trend-02-deadline-di'),
+    );
+    expect(referenceFileIds).toEqual(['template:trend-02-deadline-di']);
+    expect(prompt).not.toContain('second attached image');
+  });
+
+  it('puts the customer’s own print on the blank shirt of their colour, spelling quoted words', () => {
+    const answers = {
+      template: 'none',
+      main_image: 'con mèo đội mũ, bên dưới có chữ “Mãi bên nhau”',
+    };
+    const { prompt, referenceFileIds } = buildOwnPrintPrompt(navy, answers);
+    expect(referenceFileIds).toEqual(['blank:navy']);
+    expect(prompt).toContain('blank T-shirt');
+    expect(prompt).toContain('1. "Mãi bên nhau"');
+    expect(printedTexts(answers).front).toEqual(['Mãi bên nhau']);
+  });
+
+  it('sends the uploaded artwork after the blank shirt', () => {
+    const { prompt, referenceFileIds } = buildOwnPrintPrompt(navy, {
+      template: 'none',
+      main_image: 'In đúng hình khách tải lên',
+      reference_upload: ['file-1'],
+    });
+    expect(referenceFileIds).toEqual(['blank:navy', 'file-1']);
+    expect(prompt).toContain('print exactly this artwork');
+  });
+
+  it('does not take the quoted words of a change to a template as text to print', () => {
+    expect(
+      printedTexts({ template: 'trend-02-deadline-di', main_image: 'đổi "A" thành "B"' }).front,
+    ).toEqual([]);
   });
 });
 
@@ -576,6 +669,13 @@ describe('kits with a sample name and number', () => {
   it('puts a crest the AI draws in the place of the sample logo too', () => {
     const { prompt } = buildKitFrontPrompt({ has_logo: 'yes', logo_brief: 'đầu sói' }, sun);
     expect(prompt).toContain('A team crest is placed exactly where the sample logo was');
+  });
+
+  it('writes the words of the brief in a crest drawn on a kit', () => {
+    const answers = { has_logo: 'yes', logo_brief: 'logo có chữ PTIT màu đỏ' };
+    const { prompt } = buildKitFrontPrompt(answers, sun);
+    expect(prompt).toContain('"PTIT": lettering inside the crest, small.');
+    expect(prompt).not.toContain('picture only');
   });
 
   it('takes the sample marks off when the customer wants none', () => {

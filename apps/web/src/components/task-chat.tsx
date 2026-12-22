@@ -1,5 +1,9 @@
 'use client';
 
+import Link from 'next/link';
+
+import { useApp } from '@/lib/app-context';
+import { ConfirmDialog } from '@/components/common';
 import { MessageComposer } from '@/components/message-composer';
 
 import { ChangeEvent, FormEvent, Fragment, useEffect, useRef, useState } from 'react';
@@ -11,6 +15,7 @@ import {
   agreeToSample,
   ApiError,
   apiUrl,
+  approveInChat,
   markTaskSeen,
   sendSample,
   sendTaskMessage,
@@ -70,7 +75,7 @@ function Attachment({ attachment }: { attachment: NonNullable<TaskMessage['attac
 
 export function TemplateAttachment({ front, back }: { front: string; back?: string | null }) {
   return (
-    <div className="mb-2 w-fit rounded-lg bg-surface-stone p-2">
+    <div className="w-fit rounded-lg bg-surface-stone p-2">
       <div className="flex gap-2">
         {[front, back].map(
           (path, i) =>
@@ -85,7 +90,7 @@ export function TemplateAttachment({ front, back }: { front: string; back?: stri
                 <img
                   src={apiUrl + path}
                   alt={i ? 'Mặt sau mẫu tham khảo' : 'Mặt trước mẫu tham khảo'}
-                  className="aspect-[3/4] w-28 rounded-md object-contain"
+                  className="aspect-[3/4] w-20 sm:w-24 rounded-md object-contain"
                 />
               </a>
             ),
@@ -101,26 +106,36 @@ interface BubbleProps {
   task: TaskDetail;
   busy: boolean;
   onAgree: (versionId: string) => void;
+  onApprove: (versionId: string) => void;
 }
 
-function Bubble({ message, task, busy, onAgree }: BubbleProps) {
+function Bubble({ message, task, busy, onAgree, onApprove }: BubbleProps) {
   const own = message.senderRole === task.side;
   const agreed = !!message.versionId && message.versionId === task.agreedVersionId;
-  // A view task is approved at the views step instead.
-  const canAgree =
-    task.side === 'CUSTOMER' && task.status === 'ASSIGNED' && !agreed && !task.targetView;
+  const deciding = task.side === 'CUSTOMER' && task.status === 'ASSIGNED';
+  const canAgree = deciding && !agreed && !task.targetView;
+  // A view task needs no final: approving any image the designer sent ends it.
+  const canApprove = deciding && !!task.targetView && !!message.versionId;
   const final = message.kind === 'FINAL';
-  const current = final && message.versionId === task.finalVersionId;
+  // A newer final, a new sample or going back to the queue ends a final; the task knows which counts.
+  const ended = final && message.versionId !== task.finalVersionId;
 
+  const plain = message.kind === 'TEXT' && !message.imageUrl && !message.attachment;
   return (
     <li
+      title={message.senderName + ' · ' + sentAt(message.createdAt)}
       data-testid={`message-${message.kind}`}
       className={cn(
-        'max-w-[88%] rounded-2xl px-3.5 py-2.5 sm:max-w-[82%]',
-        own ? 'ml-auto rounded-br-sm bg-[#e2f1eb]' : 'mr-auto rounded-bl-sm bg-surface-subtle',
+        'max-w-[85%] rounded-lg px-4 py-2 [overflow-wrap:anywhere] sm:max-w-[min(70%,40rem)]',
+        own ? 'ml-auto' : 'mr-auto',
+        plain && own ? 'bg-foreground text-white' : 'bg-surface-subtle',
       )}
     >
-      <p className="text-xs text-muted-foreground tabular-nums">
+      <p
+        className={
+          plain && task.side !== 'ADMIN' ? 'sr-only' : 'text-xs text-muted-foreground tabular-nums'
+        }
+      >
         {message.senderName} · {sentAt(message.createdAt)}
       </p>
 
@@ -129,7 +144,7 @@ function Bubble({ message, task, busy, onAgree }: BubbleProps) {
       )}
       {final && (
         <p className="mt-1.5 text-sm font-medium text-foreground">
-          Bản cuối{!current && task.status === 'ASSIGNED' ? ' (đã thay bằng bản khác)' : ''}
+          Bản cuối{ended ? ' (không còn dùng)' : ''}
         </p>
       )}
 
@@ -142,7 +157,7 @@ function Bubble({ message, task, busy, onAgree }: BubbleProps) {
       )}
 
       {message.text && (
-        <p className="mt-1.5 whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+        <p className="whitespace-pre-wrap text-[15px] leading-6">
           {final && <span className="font-medium">Mặt sau: </span>}
           {message.text}
         </p>
@@ -153,10 +168,11 @@ function Bubble({ message, task, busy, onAgree }: BubbleProps) {
       )}
       {message.attachment && <Attachment attachment={message.attachment} />}
 
-      {message.kind === 'SAMPLE' && agreed && (
+      {(message.kind === 'SAMPLE' || (final && task.targetView)) && agreed && (
         <div role="status" className="mt-2.5">
           <Badge tone="success">
-            {task.side === 'CUSTOMER' ? 'Bạn đã đồng ý mẫu này' : 'Khách đã đồng ý mẫu này'}
+            {task.side === 'CUSTOMER' ? 'Bạn' : 'Khách'} đã{' '}
+            {task.targetView ? 'duyệt ảnh này' : 'đồng ý mẫu này'}
           </Badge>
         </div>
       )}
@@ -168,6 +184,16 @@ function Bubble({ message, task, busy, onAgree }: BubbleProps) {
           onClick={() => onAgree(message.versionId!)}
         >
           Đồng ý mẫu này
+        </Button>
+      )}
+      {(message.kind === 'SAMPLE' || final) && canApprove && (
+        <Button
+          size="sm"
+          className="mt-2.5"
+          disabled={busy}
+          onClick={() => onApprove(message.versionId!)}
+        >
+          Duyệt ảnh này
         </Button>
       )}
     </li>
@@ -201,11 +227,35 @@ const failureText = (e: unknown) => {
   return failure.status === 409 ? 'Task này đã kết thúc, không gửi được nữa.' : failure.message;
 };
 
-export function TaskChat({ room }: { room: TaskRoom }) {
+export function TaskChat({ room, expanded = false }: { room: TaskRoom; expanded?: boolean }) {
   const { task, messages } = room;
+  const { user } = useApp();
+  const draftKey = task && user ? `faxtech:chat:${user.id}:${task.id}` : null;
   const [text, setText] = useState('');
+  useEffect(() => {
+    if (!draftKey) return;
+    try {
+      setText(sessionStorage.getItem(draftKey) ?? '');
+    } catch {
+      setText('');
+    }
+  }, [draftKey]);
+  function editDraft(value: string) {
+    setText(value);
+    if (!draftKey) return;
+    try {
+      if (value) sessionStorage.setItem(draftKey, value);
+      else sessionStorage.removeItem(draftKey);
+    } catch {
+      /* Storage can be unavailable in private browsing. */
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The image the customer is about to approve; approving ends the chat, so it is asked once. */
+  const [approving, setApproving] = useState<string | null>(null);
+  /** An image the designer attached, until they say whether the customer should approve it. */
+  const [picked, setPicked] = useState<File | null>(null);
   const list = useRef<HTMLOListElement>(null);
   const following = useRef(true);
   const lastTop = useRef(0);
@@ -219,6 +269,17 @@ export function TaskChat({ room }: { room: TaskRoom }) {
   };
 
   useEffect(follow, [messages.length]);
+  useEffect(() => {
+    const box = list.current;
+    if (!box) return;
+    // Keep the latest message visible when the composer grows or lines reflow.
+    const observer = new ResizeObserver(() => {
+      if (following.current) box.scrollTop = box.scrollHeight;
+      lastTop.current = box.scrollTop;
+    });
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [task?.id]);
   useMarkSeen(room);
 
   if (!task) return null;
@@ -240,6 +301,12 @@ export function TaskChat({ room }: { room: TaskRoom }) {
     try {
       await action();
       // Keeps what was typed while this message was on its way.
+      try {
+        if (draftKey && sessionStorage.getItem(draftKey) === text)
+          sessionStorage.removeItem(draftKey);
+      } catch {
+        /* Keep chat usable without storage. */
+      }
       setText((current) => (current === text ? '' : current));
     } catch (e) {
       setError(failureText(e));
@@ -262,6 +329,20 @@ export function TaskChat({ room }: { room: TaskRoom }) {
     }
   }
 
+  async function approve(versionId: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await approveInChat(taskId, versionId);
+    } catch (e) {
+      setError(failureText(e));
+    } finally {
+      setApproving(null);
+      await room.reloadTask().catch(() => undefined);
+      setBusy(false);
+    }
+  }
+
   function onScroll() {
     const box = list.current;
     if (!box) return;
@@ -279,6 +360,12 @@ export function TaskChat({ room }: { room: TaskRoom }) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    if (designer && file.type.startsWith('image/')) setPicked(file);
+    else sendFile(file);
+  }
+
+  function sendFile(file: File) {
+    setPicked(null);
     void run(async () => {
       const fileId = await uploadChatFile(file);
       await sendTaskMessage(taskId, { fileId, text: text.trim() || undefined });
@@ -288,7 +375,11 @@ export function TaskChat({ room }: { room: TaskRoom }) {
   function onSample(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file) return;
+    if (file) sendAsSample(file);
+  }
+
+  function sendAsSample(file: File) {
+    setPicked(null);
     void run(async () => {
       const fileId = await uploadChatImage(file, 'CHAT');
       await sendSample(taskId, fileId, text.trim() || undefined);
@@ -296,7 +387,7 @@ export function TaskChat({ room }: { room: TaskRoom }) {
   }
 
   return (
-    <div data-testid="task-chat">
+    <div data-testid="task-chat" className={expanded ? 'flex min-h-0 flex-1 flex-col' : undefined}>
       <ol
         ref={list}
         aria-label="Tin nhắn"
@@ -304,8 +395,10 @@ export function TaskChat({ room }: { room: TaskRoom }) {
         onScroll={onScroll}
         onLoadCapture={follow}
         className={cn(
-          'flex flex-col gap-3 overflow-y-auto overscroll-contain rounded-xl border border-border bg-background p-3 sm:p-4',
-          waiting ? 'h-80' : 'h-[28rem]',
+          'flex flex-col gap-1.5 overflow-y-auto overscroll-contain bg-background p-3 sm:p-5 [&>li]:shrink-0',
+          expanded
+            ? 'min-h-0 flex-1 [&>li:first-child]:mt-auto'
+            : 'h-[clamp(18rem,55dvh,40rem)] rounded-xl border border-border',
         )}
       >
         {!task.referenceImageUrl && task.templateImage && (
@@ -317,9 +410,9 @@ export function TaskChat({ room }: { room: TaskRoom }) {
         {!(messages[0]?.senderRole === 'CUSTOMER' && messages[0].text === task.requirement) && (
           <li
             className={cn(
-              'max-w-[88%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words',
+              'max-w-[88%] rounded-lg px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words',
               task.side === 'CUSTOMER'
-                ? 'ml-auto rounded-br-sm bg-[#24584b] text-white'
+                ? 'ml-auto rounded-br-sm bg-foreground text-white'
                 : 'mr-auto rounded-bl-sm bg-surface-subtle',
             )}
           >
@@ -331,13 +424,17 @@ export function TaskChat({ room }: { room: TaskRoom }) {
         )}
         {messages.map((message) => (
           <Fragment key={message.id}>
-            <Bubble message={message} task={task} busy={busy} onAgree={agree} />
+            <Bubble
+              message={message}
+              task={task}
+              busy={busy}
+              onAgree={agree}
+              onApprove={setApproving}
+            />
             {message === lastOwn && task.side !== 'ADMIN' && (
-              <li
-                data-testid="message-status"
-                className="-mt-2 ml-auto text-xs text-muted-foreground"
-              >
-                {statusText(message)}
+              <li className="ml-auto text-xs text-muted-foreground">
+                {sentAt(message.createdAt)} ·{' '}
+                <span data-testid="message-status">{statusText(message)}</span>
               </li>
             )}
           </Fragment>
@@ -347,12 +444,40 @@ export function TaskChat({ room }: { room: TaskRoom }) {
       {error && <ErrorNote className="mt-3">{error}</ErrorNote>}
 
       {open ? (
-        <form onSubmit={submit} className="mt-3">
+        <form
+          onSubmit={submit}
+          className={expanded ? 'shrink-0 px-2 pb-2 sm:px-5 sm:pb-4' : 'mt-3'}
+        >
+          {picked && (
+            <div
+              role="group"
+              aria-label="Loại ảnh"
+              data-testid="picked-image"
+              className="mb-2 rounded-xl border border-border bg-surface-subtle p-3"
+            >
+              <p className="text-sm font-medium break-words text-foreground">
+                Gửi “{picked.name}” cho khách để làm gì?
+              </p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button type="button" size="sm" onClick={() => sendAsSample(picked)}>
+                  Ảnh mẫu để khách duyệt
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => sendFile(picked)}>
+                  Chỉ để tham khảo
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setPicked(null)}>
+                  Bỏ ảnh
+                </Button>
+              </div>
+            </div>
+          )}
           <MessageComposer
+            integrated
+            onAttach={() => fileInput.current?.click()}
             label="Tin nhắn"
             placeholder={designer ? 'Nhắn cho khách…' : 'Nhắn cho designer…'}
             value={text}
-            onChange={setText}
+            onChange={editDraft}
             disabled={busy}
           />
           <input
@@ -373,55 +498,77 @@ export function TaskChat({ room }: { room: TaskRoom }) {
             className="hidden"
             onChange={onSample}
           />
-          <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          {designer && (
             <Button
               type="button"
               variant="outline"
               disabled={busy}
-              onClick={() => fileInput.current?.click()}
+              className="mt-2"
+              onClick={() => sampleInput.current?.click()}
             >
-              Gửi tệp
+              Gửi ảnh mẫu
             </Button>
-            {designer && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => sampleInput.current?.click()}
-              >
-                Gửi ảnh mẫu
-              </Button>
-            )}
-            <p className="text-xs text-muted-foreground">PNG, JPG hoặc PDF, tối đa 10 MB</p>
-          </div>
+          )}
         </form>
       ) : (
-        <p className="mt-3 text-xs text-muted-foreground">
+        <p className="p-3 text-center text-xs text-muted-foreground">
           {task.status === 'CLOSED'
-            ? 'Chat đã đóng vì designer đã đóng task.'
+            ? 'Designer đã đóng cuộc trò chuyện.'
             : waiting || task.status === 'ASSIGNED'
               ? 'Bạn chỉ xem được chat này.'
-              : 'Chat đã đóng vì task đã hoàn thành.'}
+              : task.status === 'CANCELLED'
+                ? 'Yêu cầu đã hủy.'
+                : 'Yêu cầu đã hoàn thành.'}
+          {task.status === 'DONE' && task.side === 'CUSTOMER' && (
+            <>
+              {' '}
+              <Link
+                href={`/design/${task.sessionId}?buoc=1`}
+                className="font-medium text-foreground underline underline-offset-4"
+              >
+                Tiếp tục thiết kế
+              </Link>
+            </>
+          )}
         </p>
+      )}
+
+      {approving && (
+        <ConfirmDialog
+          title="Duyệt ảnh này?"
+          confirmLabel="Duyệt ảnh"
+          busy={busy}
+          onCancel={() => setApproving(null)}
+          onConfirm={() => void approve(approving)}
+        >
+          Ảnh sẽ được dùng cho {task.targetView?.label} của áo và cuộc trò chuyện này kết thúc. Nếu
+          còn muốn sửa, bạn hãy nhắn cho designer trước khi duyệt.
+        </ConfirmDialog>
       )}
     </div>
   );
 }
 
 /** The customer's chat, with what was sent to the designer beside it while they work. */
-export function TaskChatPanel({ taskId, withBrief }: { taskId: string; withBrief?: boolean }) {
+export function TaskChatPanel({ taskId, expanded }: { taskId: string; expanded?: boolean }) {
   const room = useTaskRoom(taskId);
   const { task, error } = room;
 
-  const chat = (
-    <div>
-      {error && <ErrorNote className="mb-3">{error.message}</ErrorNote>}
+  return (
+    <div className={expanded ? 'flex min-h-0 flex-1 flex-col' : 'mt-4'}>
+      {error && (
+        <ErrorNote className={expanded ? 'm-4' : 'mb-3'}>
+          {[400, 403, 404].includes(error.status ?? 0)
+            ? 'Không tìm thấy cuộc trò chuyện.'
+            : error.message}
+        </ErrorNote>
+      )}
       {task?.status === 'ASSIGNED' && task.targetView && task.finalVersionId && (
         <p
           role="status"
           className="mb-3 rounded-md border border-status-active-border bg-status-active-bg px-3.5 py-2.5 text-sm text-status-active-fg"
         >
-          Designer đã gửi ảnh góc này. Khi designer bấm hoàn thành, ảnh sẽ vào góc để bạn duyệt.
+          Designer đã gửi ảnh góc này. Bấm “Duyệt ảnh này” dưới ảnh nếu bạn ưng.
         </p>
       )}
       {task?.status === 'ASSIGNED' && !task.targetView && task.agreedVersionId && (
@@ -434,9 +581,7 @@ export function TaskChatPanel({ taskId, withBrief }: { taskId: string; withBrief
             : 'Bạn đã đồng ý một mẫu. Designer sẽ gửi bản cuối.'}
         </p>
       )}
-      <TaskChat room={room} />
+      <TaskChat room={room} expanded={expanded} />
     </div>
   );
-
-  return <div className={withBrief ? 'mt-5 max-w-3xl' : 'mt-4'}>{chat}</div>;
 }

@@ -39,7 +39,7 @@ model User {
   depositPayments      DepositPayment[]
   orderEvents          OrderEvent[]
   auditLogs            AuditLog[]
-  tickets              Ticket[]
+  tickets              Ticket[] @ignore
   createdDiscountCodes DiscountCode[]
   discountReservations DiscountReservation[]
 }
@@ -133,12 +133,12 @@ model FileObject {
 // A gallery template. Templates are never deleted, so drafts made from one keep working; editing one
 // changes the next image of those drafts, while images already made keep the prompt they were made with.
 model DesignTemplate {
-  /// Seeded templates keep their old key, such as "printed-01-capybara-chill"; new ones get a uuid.
+  /// Seeded templates keep their old key, such as "trend-01-mai-tinh"; new ones get a uuid.
   id              String      @id @default(uuid())
   shirtType       ShirtType
   /// Vietnamese card title.
   name            String
-  /// The card's second line, such as "Meme hài · Minh họa giữa ngực"; may be empty.
+  /// The card's second line, such as "Hài hước · Mèo lười"; may be empty.
   detail          String      @default("")
   /// Gallery filter tags: class, team, company, event, friends, family.
   occasions       String[]
@@ -154,8 +154,10 @@ model DesignTemplate {
   /// The back picture a manager uploaded. Empty: assets/templates/<id>-back.webp, if it ships with the API.
   backImageFileId String?
   backImageFile   FileObject? @relation("TemplateBack", fields: [backImageFileId], references: [id])
-  /// Team kits only: gallery filters. Values are KIT_COLOURS, KIT_CUTS and KIT_SLEEVES in packages/shared.
+  /// A kit's main colour (KIT_COLOURS in packages/shared), or the shirt a print is on: a colour id of
+  /// the printed shirt, which the order then uses.
   colour          String?
+  /// Team kits only: gallery filters, KIT_CUTS and KIT_SLEEVES in packages/shared.
   cut             String?
   sleeve          String?
   /// KIT_GROUPS in packages/shared: "national" or "custom" when the pictures carry a sample name and number.
@@ -220,6 +222,8 @@ model DesignVersion {
   file            FileObject          @relation(fields: [fileId], references: [id])
   source          DesignVersionSource
   prompt          String?
+  /// An image of the back only: the back answers it was made with, put back when it is chosen again.
+  backAnswers     Json?
   createdAt       DateTime            @default(now())
 
   aiJob         AiJob?
@@ -261,6 +265,8 @@ model AiJob {
   view             ProductView?   @relation(fields: [viewId], references: [id])
   /// Sent to the image API with the prompt, in order.
   referenceFileIds String[]
+  /// White where the parent image may change; set when the customer painted an area.
+  maskFileId       String?
   versionId        String?        @unique
   version          DesignVersion? @relation(fields: [versionId], references: [id])
   model            String?
@@ -475,6 +481,9 @@ model Task {
   /// Set when an admin cancels; the customer sees it.
   cancelReason       String?
 
+  /// Hides this conversation from the customer's inbox until another message arrives.
+  customerInboxHiddenAt DateTime?
+
   messages TaskMessage[]
 
   @@index([status, createdAt])
@@ -530,8 +539,9 @@ enum TicketStatus {
   RESOLVED
 }
 
-// A support request or complaint from any user; an admin answers it.
+// Historical data only. Kept outside the Prisma client to preserve previous records.
 model Ticket {
+  @@ignore
   id        String       @id @default(uuid())
   userId    String
   user      User         @relation(fields: [userId], references: [id])
@@ -551,6 +561,8 @@ enum DepositStatus {
   PENDING
   PAID
   FAILED
+  // The customer dropped this bank QR to change the discount code; its code no longer creates an order.
+  CANCELLED
 }
 
 model DepositPayment {
@@ -607,6 +619,8 @@ model DiscountCode {
   value        Int
   minimumTotal Int                   @default(0)
   maxUses      Int                   @default(1)
+  // One customer may use the code on more than one order.
+  reusable     Boolean               @default(false)
   expiresAt    DateTime?
   active       Boolean               @default(true)
   note         String                @default("")
@@ -628,7 +642,7 @@ model DiscountReservation {
   createdAt       DateTime      @default(now())
   redeemedAt      DateTime?
 
-  @@unique([discountCodeId, customerId])
+  @@index([discountCodeId, customerId])
 }
 
 // Atomic daily counter for internal order codes, using Vietnam business dates.

@@ -181,7 +181,10 @@ function StaffOrderDeskList({ role, basePath }: { role: Role; basePath: string }
               {rows.map((o) => (
                 <tr key={o.id}>
                   <td data-label="Đơn">
-                    <Link href={`${basePath}/${o.id}`} className="font-semibold underline">
+                    <Link
+                      href={`${basePath}/${o.id}`}
+                      className="font-semibold whitespace-nowrap underline"
+                    >
                       {orderCode(o)}
                     </Link>
                   </td>

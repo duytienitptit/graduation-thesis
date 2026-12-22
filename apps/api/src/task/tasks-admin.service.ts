@@ -7,6 +7,7 @@ import type { Prisma } from '../generated/prisma/client.js';
 import { TaskStatus } from '../generated/prisma/enums.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { releaseDesigner } from './release-designer.js';
 import { lockSession, TasksService } from './tasks.service.js';
 
 const LIST_INCLUDE = {
@@ -49,7 +50,7 @@ export class TasksAdminService {
 
   /**
    * A taken task goes back to the queue (owner's choice, 2026-11-27): the same task, without
-   * its designer, who goes Free. Chat and old samples stay for the next designer; the "Agree",
+   * its designer, who goes Free if it was their last. Chat and old samples stay for the next designer; the "Agree",
    * the final and the back content go, and the 2-hour and 48-hour clocks start again.
    */
   async requeue(admin: AuthUser, taskId: string, reason: string) {
@@ -74,11 +75,8 @@ export class TasksAdminService {
       });
       if (!count) throw new ConflictException({ code: 'not-assigned' });
 
-      // Paused stays Paused; Busy was holding this task.
-      await tx.designerProfile.updateMany({
-        where: { id: current.designerId!, state: 'BUSY' },
-        data: { state: 'FREE' },
-      });
+      // Paused stays Paused; Busy ends with the designer's last task.
+      await releaseDesigner(tx, current.designerId!);
       await tx.taskMessage.create({
         data: {
           taskId,
@@ -110,12 +108,7 @@ export class TasksAdminService {
         data: { status: 'CANCELLED', cancelledAt: now, cancelReason: reason },
       });
       if (!count) throw new ConflictException({ code: 'not-open' });
-      if (current.designerId) {
-        await tx.designerProfile.updateMany({
-          where: { id: current.designerId, state: 'BUSY' },
-          data: { state: 'FREE' },
-        });
-      }
+      if (current.designerId) await releaseDesigner(tx, current.designerId);
       await this.tasks.reopenSession(tx, current);
       await audit(tx, admin.id, 'TASK_CANCELLED', taskId, {
         reason,

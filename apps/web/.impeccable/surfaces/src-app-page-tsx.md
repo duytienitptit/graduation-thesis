@@ -21,7 +21,7 @@ OWN-WORLD: Architectural pure white (`#ffffff`), seamless studio-stone garment p
 
 STORY: A group leader immediately sees vibrant studio team kits across printed tees, football kits, and volleyball jerseys, reads one clear promise, compares AI and a real Telegram designer as an equal 50/50 Featured pair, and clicks any shirt to configure specs and live batch pricing.
 
-FIRST VIEWPORT: Below a `36px` `#f5f5f5` utility bar, `60px` `#ffffff` horizontal customer header (`FAXTECH` left, `16px` `500` role links center, black pill `Đăng nhập` or user menu right), and centered group-discount strip (`Chưa biết chọn mẫu nào?`), a full-width 4-panel tight-seam (`6px` gutter) studio kit stage sits above a centered single-line `Anton` `MỘT ĐỘI. MỘT BẢN SẮC.` headline, one concise sentence, and compact `Chọn áo & báo giá` + `Xem thư viện mẫu` pills.
+FIRST VIEWPORT (2026-12-22): Below the utility bar and header, one full-bleed `#f2f2ee` stage: the two-line `Anton` statement `CẢ SÂN SẼ HỎI / ĐẶT ÁO Ở ĐÂU`, one short paragraph with `Chọn mẫu áo` + `Thiết kế với AI`, and a line-up of real kit backs running off both edges. The section order after it is in DESIGN.md, Layout.
 
 FORM: Football & Club Kit Grid (Lưới Thể Thao Sắc Nét), position 5 of 7 (reroll 1), seed:018ffcb1c016e75b.
 

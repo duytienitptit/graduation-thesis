@@ -70,7 +70,7 @@ function CustomerOrders() {
         <>
           <Heading
             title="Đơn hàng"
-            text="Mỗi đơn được cửa hàng gọi điện xác nhận trước khi chuyển cho xưởng in."
+            text="Sau khi cọc, bạn xác nhận đơn ở đây hoặc qua email. Cửa hàng chỉ gọi khi bạn cần sửa hoặc chưa trả lời sau 1 ngày."
           />
 
           {error && <ErrorNote className="mb-6">{error}</ErrorNote>}

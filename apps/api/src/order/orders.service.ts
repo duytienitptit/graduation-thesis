@@ -7,7 +7,6 @@ import {
 } from '@nestjs/common';
 import { Clock } from '../common/clock.js';
 import { pageArgs } from '../common/paging.js';
-import type { SpecSnapshot } from '../design/design-session.service.js';
 import { DesignViewsService } from '../design/design-views.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import type { Order, OrderEvent } from '../generated/prisma/client.js';

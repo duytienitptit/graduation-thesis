@@ -11,8 +11,8 @@ import { Role } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StubImageProvider } from '../testing/image-stub.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
-import { KIT_COLOURS, KIT_CUTS, KIT_GROUPS, KIT_SLEEVES } from '@shirt-design/shared';
-import { bundledBackPath, bundledImagePath } from './templates.js';
+import { KIT_COLOURS, KIT_GROUPS, PRINTED_COLOURS } from '@shirt-design/shared';
+import { blankImagePath, bundledBackPath, bundledImagePath } from './templates.js';
 import { TEMPLATES } from './templates.data.js';
 
 /** Remembers what the worker sent, then answers with a test picture. */
@@ -31,7 +31,7 @@ const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
   'base64',
 );
-const WITH_IMAGE = 'printed-01-capybara-chill';
+const WITH_IMAGE = 'trend-01-mai-tinh';
 /** Templates this test adds; it removes them at the end. */
 const TEST_PREFIX = 'test-template-';
 
@@ -80,6 +80,8 @@ describe('design templates', () => {
     await prisma.designTemplate.deleteMany({ where: { id: { startsWith: TEST_PREFIX } } });
     const mine = { customerId };
     await prisma.aiJob.deleteMany({ where: mine });
+    await prisma.lockedProduct.deleteMany({ where: { session: mine } });
+    await prisma.productView.deleteMany({ where: { session: mine } });
     await prisma.designVersion.deleteMany({ where: { session: mine } });
     await prisma.designSession.deleteMany({ where: mine });
     await prisma.fileObject.deleteMany({ where: { ownerId: customerId } });
@@ -101,8 +103,8 @@ describe('design templates', () => {
     expect(all.map((t) => t.id).sort()).toEqual(shown.map((t) => t.id).sort());
     expect(all[0]).not.toHaveProperty('promptHint');
     // The seeded card lines came over from the web's old list.
-    expect(all.find((t) => t.id === 'printed-01-capybara-chill')).toMatchObject({
-      detail: 'Meme hài · Minh họa giữa ngực',
+    expect(all.find((t) => t.id === 'trend-01-mai-tinh')).toMatchObject({
+      detail: 'Hài hước · Mèo lười',
     });
 
     const teams = (
@@ -137,44 +139,44 @@ describe('design templates', () => {
     await request(server()).get('/design/templates/..%2F..%2Fpackage.json/image').expect(404);
   });
 
-  it('tags every seeded team kit with a colour, a cut and a sleeve from the shared lists', () => {
+  it('gives every seeded team kit a colour and a group from the shared lists', () => {
     const kits = TEMPLATES.filter((t) => t.shirtType !== 'PRINTED');
     expect(kits.length).toBeGreaterThan(0);
     for (const kit of kits) {
       expect(KIT_COLOURS).toContain(kit.colour);
-      // Kits with a sample name and number are filtered by group instead.
-      if (kit.kitGroup) expect(KIT_GROUPS).toContain(kit.kitGroup);
-      else {
-        expect(KIT_CUTS).toContain(kit.cut);
-        expect(KIT_SLEEVES).toContain(kit.sleeve);
-      }
+      expect(KIT_GROUPS).toContain(kit.kitGroup);
     }
   });
 
-  it('ships both pictures of every seeded kit that has a live preview or a group', () => {
-    for (const kit of TEMPLATES.filter((t) => t.ink || t.kitGroup)) {
+  it('ships both pictures of every seeded kit', () => {
+    for (const kit of TEMPLATES.filter((t) => t.shirtType !== 'PRINTED')) {
       expect(existsSync(bundledImagePath(kit.id)!)).toBe(true);
       expect(existsSync(bundledBackPath(kit.id)!)).toBe(true);
     }
   });
 
-  it('has no back picture for a kit without one', async () => {
-    const card = (
-      await request(server()).get('/design/templates?shirtType=FOOTBALL').expect(200)
-    ).body.find((t: { id: string }) => t.id === 'football-01-yellow-blue');
-    if (card) expect(card.backImage).toBeNull();
-    await request(server()).get('/design/templates/football-01-yellow-blue/back-image').expect(404);
+  it('ships 42 prints, each with its picture and on a shirt that has a blank picture', () => {
+    const prints = TEMPLATES.filter((t) => t.shirtType === 'PRINTED');
+    expect(prints).toHaveLength(42);
+    for (const print of prints) {
+      expect(existsSync(bundledImagePath(print.id)!)).toBe(true);
+      expect(PRINTED_COLOURS.map((colour) => colour.id)).toContain(print.colour);
+    }
+    for (const { id } of PRINTED_COLOURS) expect(existsSync(blankImagePath(id)!)).toBe(true);
+    expect(blankImagePath('../secret')).toBeNull();
+  });
+
+  it('has no back picture for a printed shirt', async () => {
+    await request(server()).get(`/design/templates/${WITH_IMAGE}/back-image`).expect(404);
   });
 
   it('starts a session with the template answers filled in', async () => {
-    const res = await startSession({ ...printed, templateId: 'printed-26-cheems-bonk' }).expect(
-      201,
-    );
+    const res = await startSession({ ...printed, templateId: 'trend-02-deadline-di' }).expect(201);
     const template = await prisma.designTemplate.findUniqueOrThrow({
-      where: { id: 'printed-26-cheems-bonk' },
+      where: { id: 'trend-02-deadline-di' },
     });
     expect(res.body.answers).toEqual({
-      template: 'printed-26-cheems-bonk',
+      template: 'trend-02-deadline-di',
       ...(template.defaults as object),
     });
 
@@ -199,31 +201,135 @@ describe('design templates', () => {
     ).toBe('template-mismatch');
   });
 
-  it('sends the template picture first when making the first image', async () => {
-    const session = (await startSession({ ...printed, templateId: WITH_IMAGE }).expect(201)).body;
+  /** A printed shirt as the studio starts it: a draft, its answers, sent. */
+  async function studioPrint(start: object, answers: object) {
     const auth = ['Authorization', `Bearer ${token}`] as const;
-    await request(server())
-      .post(`/design/sessions/${session.id}/answers/submit`)
-      .set(...auth)
-      .expect(200);
-    const job = (
+    const draft = (
       await request(server())
-        .post(`/design/sessions/${session.id}/images`)
+        .post('/design/kits')
         .set(...auth)
+        .send({ productId: 'printed-shirt', ...start })
         .expect(201)
     ).body;
-
-    let done = null;
-    for (let i = 0; i < 300 && !done; i++) {
-      const found = await prisma.aiJob.findUniqueOrThrow({ where: { id: job.id } });
-      if (found.status === 'DONE' || found.status === 'FAILED') done = found;
-      else await new Promise((resolve) => setTimeout(resolve, 20));
+    const base = `/design/sessions/${draft.id}`;
+    await request(server())
+      .put(`${base}/answers`)
+      .set(...auth)
+      .send({ answers })
+      .expect(200);
+    await request(server())
+      .post(`${base}/answers/submit`)
+      .set(...auth)
+      .expect(200);
+    await request(server())
+      .post(`${base}/images`)
+      .set(...auth)
+      .expect(201);
+    for (let i = 0; i < 300; i++) {
+      const active = await prisma.aiJob.count({
+        where: { sessionId: draft.id, status: { in: ['QUEUED', 'RUNNING'] } },
+      });
+      if (!active) break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    expect(done).toMatchObject({ status: 'DONE', referenceFileIds: [`template:${WITH_IMAGE}`] });
+    const jobs = await prisma.aiJob.findMany({ where: { sessionId: draft.id } });
+    const views = await prisma.productView.findMany({ where: { sessionId: draft.id } });
+    return { draft, base, auth, jobs, views };
+  }
 
-    const sent = provider.requests.find((r) => r.prompt.includes('capybara'))!;
-    expect(sent.prompt).toContain('Start from the design in the first attached image');
-    expect(sent.images[0]).toEqual({ mimeType: 'image/webp', data: expect.any(Buffer) });
+  it('makes a template again on a shirt of the chosen colour, once more on request, and never edits it', async () => {
+    const { draft, base, auth, jobs, views } = await studioPrint(
+      { colourId: 'white', templateId: WITH_IMAGE },
+      { template: WITH_IMAGE },
+    );
+    const referenceFileIds = [`template:${WITH_IMAGE}`, 'blank:white'];
+    expect(draft.specSnapshot.colour).toMatchObject({ id: 'white', name: 'Trắng' });
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({ kind: 'CREATE', status: 'DONE', referenceFileIds });
+    expect(views).toHaveLength(0);
+    const sent = provider.requests.find((r) => r.prompt === jobs[0].prompt)!;
+    expect(sent.images).toHaveLength(2);
+
+    const workspace = await request(server())
+      .get(`${base}/workspace`)
+      .set(...auth)
+      .expect(200);
+    expect(workspace.body.galleryPrint).toBe(true);
+    const refused = await request(server())
+      .post(`${base}/edits`)
+      .set(...auth)
+      .send({ versionId: jobs[0].versionId, request: 'Đổi con mèo thành con chó' })
+      .expect(409);
+    expect(refused.body.code).toBe('gallery-print');
+
+    const again = await request(server())
+      .post(`${base}/images`)
+      .set(...auth)
+      .expect(201);
+    expect(again.body).toMatchObject({
+      kind: 'EDIT',
+      editRequest: 'Tạo lại ảnh',
+      referenceFileIds,
+    });
+    for (let i = 0; i < 300; i++) {
+      const job = await prisma.aiJob.findUniqueOrThrow({ where: { id: again.body.id } });
+      if (job.status === 'DONE') break;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(await prisma.designVersion.count({ where: { sessionId: draft.id } })).toBe(2);
+  });
+
+  it('starts a template on the shirt of its picture when no colour is picked', async () => {
+    const draft = await request(server())
+      .post('/design/kits')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ productId: 'printed-shirt', templateId: WITH_IMAGE })
+      .expect(201);
+    expect(draft.body.specSnapshot.colour).toMatchObject({ id: 'black', name: 'Đen' });
+  });
+
+  it('keeps a print in its own colour as the front, makes only the close-up, and locks with those two', async () => {
+    const { base, auth, jobs, views } = await studioPrint(
+      { colourId: 'black', templateId: WITH_IMAGE },
+      { template: WITH_IMAGE },
+    );
+    expect(jobs.map((job) => [job.kind, job.status])).toEqual([['VIEW', 'DONE']]);
+    expect(views.map((view) => [view.type, view.status]).sort()).toEqual([
+      ['CLOSE_UP', 'READY'],
+      ['FRONT', 'APPROVED'],
+    ]);
+    const lock = () =>
+      request(server())
+        .post(`${base}/lock`)
+        .set(...auth);
+    const closeUp = views.find((view) => view.type === 'CLOSE_UP')!;
+    await prisma.designSession.updateMany({
+      where: { views: { some: { id: closeUp.id } } },
+      data: { status: 'VIEWS' },
+    });
+    await request(server())
+      .post(`${base}/views/${closeUp.id}/approve`)
+      .set(...auth)
+      .expect(200);
+    // The size list still comes first; saving it needs the two approved pictures only.
+    await request(server())
+      .put(`${base}/roster`)
+      .set(...auth)
+      .send({ members: [{ size: 'M' }] })
+      .expect(200);
+    const locked = (await lock().expect(201)).body;
+    await prisma.lockedProduct.delete({ where: { id: locked.id } });
+  });
+
+  it('prints the customer’s own design on the blank shirt of the chosen colour', async () => {
+    const { draft, jobs } = await studioPrint(
+      { colourId: 'washed-grey' },
+      { template: 'none', main_image: 'Con thuyền giấy' },
+    );
+    expect(draft.specSnapshot.colour.id).toBe('washed-grey');
+    expect(jobs[0]).toMatchObject({ status: 'DONE', referenceFileIds: ['blank:washed-grey'] });
+    const sent = provider.requests.find((r) => r.prompt.includes('Con thuyền giấy'))!;
+    expect(sent.images[0].data.length).toBeGreaterThan(1000);
   });
 
   it('hides a template from the gallery and new drafts, while a draft made from it keeps working', async () => {
@@ -236,7 +342,7 @@ describe('design templates', () => {
         occasions: ['friends'],
         style: 'bold',
         // A real template's answers, so the draft is complete.
-        defaults: TEMPLATES.find((t) => t.id === 'printed-26-cheems-bonk')!.defaults,
+        defaults: TEMPLATES.find((t) => t.id === 'trend-02-deadline-di')!.defaults,
         promptHint: 'A test lighthouse made of folded paper.',
         sortOrder: -1,
       },
@@ -288,8 +394,8 @@ describe('design templates', () => {
         .put(`/design/sessions/${draft.id}/answers`)
         .set('Authorization', `Bearer ${token}`)
         .send({ answers });
-    await save({ template: 'football-01-yellow-blue' }).expect(400);
+    await save({ template: 'custom-01-sun-group' }).expect(400);
     await save({ template: 'no-such-template' }).expect(400);
-    await save({ template: 'printed-02-neko-ramen' }).expect(200);
+    await save({ template: 'trend-02-deadline-di' }).expect(200);
   });
 });

@@ -16,13 +16,13 @@ import { MESSAGE_EVENT, RECEIPT_EVENT } from './chat.service.js';
 import { loginAs, NO_PASSWORD } from '../testing/login.js';
 
 const SPECS = {
-  product: { id: 'printed-shirt', name: 'Áo in', shirtType: 'PRINTED' },
+  product: { id: 'football-shirt', name: 'Áo đá bóng', shirtType: 'FOOTBALL' },
   colour: { id: 'white', name: 'Trắng', hex: '#ffffff' },
   material: { id: 'cotton', name: 'Cotton 100%' },
   size: 'M',
   quantity: 2,
 };
-const ANSWERS = { main_image: 'Con mèo', back_print: 'plain' };
+const ANSWERS = { team_name: 'Con mèo', back_print: 'plain' };
 
 const WAIT_MS = 5000;
 
@@ -199,13 +199,30 @@ describe('chat and completion', () => {
       expect(res.body).toMatchObject({
         side: 'DESIGNER',
         requirement: 'Làm lại logo',
-        product: { name: 'Áo in', colour: 'Trắng', size: 'M', quantity: 2 },
+        product: {
+          name: 'Áo đá bóng',
+          shirtType: 'FOOTBALL',
+          colour: 'Trắng',
+          size: 'M',
+          quantity: 2,
+        },
       });
       expect(res.body.answers).toContainEqual(expect.objectContaining({ text: 'Con mèo' }));
       expect((await fetch(res.body.referenceImageUrl)).status).toBe(200);
 
       const list = await get(room.designer, '/designers/me/tasks').expect(200);
-      expect(list.body.current).toMatchObject({ id: room.taskId, productName: 'Áo in' });
+      expect(list.body.current).toMatchObject([
+        {
+          id: room.taskId,
+          productName: 'Áo đá bóng',
+          title: 'Áo đá bóng',
+          image: null,
+          preview: expect.any(String),
+          own: expect.any(Boolean),
+          updatedAt: expect.any(String),
+          unread: expect.any(Number),
+        },
+      ]);
       expect(list.body.past).toEqual([]);
     });
 
@@ -237,6 +254,91 @@ describe('chat and completion', () => {
     it('answers 404 for an unknown task', async () => {
       const room = await takenTask();
       await get(room.customer, `/tasks/${crypto.randomUUID()}`).expect(404);
+    });
+  });
+
+  it('lists only the customer’s own conversations, with the last message and unread count', async () => {
+    const room = await takenTask({ withImage: false });
+    const other = await newUser('CUSTOMER');
+    await post(room.designer, `/tasks/${room.taskId}/messages`, { text: 'Mời bạn xem mẫu' }).expect(
+      201,
+    );
+    const inbox = '/messages/inbox';
+    expect((await get(other, inbox).expect(200)).body).toEqual([]);
+    await get(room.designer, inbox).expect(403);
+    expect((await get(room.customer, inbox).expect(200)).body).toMatchObject([
+      {
+        id: room.taskId,
+        sessionId: room.sessionId,
+        preview: 'Mời bạn xem mẫu',
+        own: false,
+        waitReason: null,
+        noTakerNotice: false,
+        unread: 1,
+      },
+    ]);
+    await post(room.customer, `/tasks/${room.taskId}/seen`).expect(204);
+    expect((await get(room.customer, inbox).expect(200)).body[0].unread).toBe(0);
+    await get(room.customer, '/tickets').expect(404);
+  });
+
+  describe('remove from inbox', () => {
+    const remove = (person: Person, id: string, status: string) =>
+      request(server())
+        .delete(`/messages/inbox/${id}`)
+        .query({ status })
+        .set(...bearer(person.token));
+    const inbox = async (person: Person) => (await get(person, '/messages/inbox').expect(200)).body;
+
+    it('cancels only the selected waiting request and reopens its design', async () => {
+      const customer = await newUser('CUSTOMER');
+      const other = await newUser('CUSTOMER');
+      const create = async () => {
+        const session = await prisma.designSession.create({
+          data: {
+            customerId: customer.id,
+            specSnapshot: SPECS,
+            answers: ANSWERS,
+            status: 'DESIGNER',
+          },
+        });
+        return prisma.task.create({
+          data: {
+            customerId: customer.id,
+            sessionId: session.id,
+            requirement: 'hello',
+            messages: {
+              create: { senderId: customer.id, kind: 'TEXT', text: 'hello', createdAt: now },
+            },
+          },
+        });
+      };
+      const first = await create();
+      const second = await create();
+      await remove(other, first.id, 'WAITING').expect(403);
+      await remove(customer, first.id, 'ASSIGNED').expect(409);
+      expect(await inbox(customer)).toHaveLength(2);
+      await remove(customer, first.id, 'WAITING').expect(204);
+      expect(await inbox(customer)).toMatchObject([{ id: second.id, status: 'WAITING' }]);
+      expect(
+        await prisma.task.findUnique({ where: { id: first.id }, include: { session: true } }),
+      ).toMatchObject({ status: 'CANCELLED', session: { status: 'ANSWERED' } });
+      expect((await get(customer, `/tasks/${first.id}/messages`).expect(200)).body).toHaveLength(1);
+    });
+
+    it('requires fresh confirmation after assignment and keeps the designer working', async () => {
+      const room = await takenTask({ withImage: false });
+      await remove(room.designer, room.taskId, 'ASSIGNED').expect(403);
+      await remove(room.customer, room.taskId, 'WAITING').expect(409);
+      expect(await inbox(room.customer)).toHaveLength(1);
+      await remove(room.customer, room.taskId, 'ASSIGNED').expect(204);
+      expect(await inbox(room.customer)).toEqual([]);
+      expect((await get(room.designer, `/tasks/${room.taskId}`).expect(200)).body.status).toBe(
+        'ASSIGNED',
+      );
+      now = new Date(now.getTime() + 1000);
+      await post(room.designer, `/tasks/${room.taskId}/messages`, { text: 'Mẫu mới' }).expect(201);
+      expect(await inbox(room.customer)).toMatchObject([{ id: room.taskId, preview: 'Mẫu mới' }]);
     });
   });
 
@@ -513,6 +615,29 @@ describe('chat and completion', () => {
       expect(res.body.code).toBe('back-required');
     });
 
+    it('takes no back content for a printed shirt, which has none', async () => {
+      const room = await agreedRoom();
+      const session = await prisma.designSession.findUniqueOrThrow({
+        where: { id: room.sessionId },
+      });
+      const specs = session.specSnapshot as unknown as typeof SPECS;
+      await prisma.designSession.update({
+        where: { id: session.id },
+        data: {
+          specSnapshot: {
+            ...specs,
+            product: { id: 'printed-shirt', name: 'Áo in hình', shirtType: 'PRINTED' },
+          },
+        },
+      });
+      await post(room.designer, `/tasks/${room.taskId}/final`, {
+        fileId: await storedFile(room.designer.id),
+      }).expect(201);
+      await post(room.designer, `/tasks/${room.taskId}/done`).expect(204);
+      const views = await prisma.productView.findMany({ where: { sessionId: session.id } });
+      expect(views.map((view) => view.type).sort()).toEqual(['CLOSE_UP', 'FRONT']);
+    });
+
     it('takes a back image instead of a description, and shows it in chat', async () => {
       const room = await agreedRoom();
       const backFileId = await storedFile(room.designer.id);
@@ -628,7 +753,7 @@ describe('chat and completion', () => {
       }).expect(409);
 
       const list = await get(room.designer, '/designers/me/tasks').expect(200);
-      expect(list.body.current).toBeNull();
+      expect(list.body.current).toEqual([]);
       expect(list.body.past[0].id).toBe(room.taskId);
       await get(room.customer, `/tasks/${room.taskId}/messages`).expect(200);
     });

@@ -188,9 +188,8 @@ describe('QR deposit → automatically queued order (signed simulated transfers 
     await send(transfer(state.paymentCode)).expect(403);
     const checked = (
       await request(server())
-        .post(`/deposits/${id}/check`)
+        .get(`/deposits/${id}`)
         .set(...auth())
-        .send({ status: 'PAID' })
         .expect(200)
     ).body;
     expect(checked).toMatchObject({ status: 'PENDING', orderId: null });
@@ -394,14 +393,9 @@ describe('QR deposit → automatically queued order (signed simulated transfers 
     expect(rows.find((r) => r.outcome === 'REVIEW')?.reason).toBe('extra-transfer');
     expect(await db.order.count({ where: { lockedProductId: id } })).toBe(1);
   });
-  it('cannot confirm a deposit from a customer check or spoofed return URL', async () => {
+  it('cannot confirm a deposit from a spoofed return URL', async () => {
     const id = await locked();
     await begin(id).expect(201);
-    await request(server())
-      .post(`/deposits/${id}/check`)
-      .set(...auth())
-      .send({ status: 'PAID' })
-      .expect(200);
     expect(
       (
         await request(server())

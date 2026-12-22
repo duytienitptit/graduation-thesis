@@ -15,53 +15,36 @@ export interface StudioFile {
   id?: string;
 }
 
+/** A printed shirt starts from a print in the gallery, or from the customer's own. */
+export type PrintWay = 'template' | 'own';
+
 export type LogoChoice = 'none' | 'generate' | 'upload';
-export type PatternChoice = 'template' | 'custom-description' | 'custom-image';
 
 /**
- * Everything the step 1 panels hold. It maps to the API's answers with `buildAnswers`.
+ * Everything a customer chooses before the first image: on the kit page for a team kit, in the
+ * studio's step 1 for a printed shirt. It maps to the API's answers with `buildAnswers`.
  * A printed shirt's back is asked later: see `back-answers.ts`.
  */
 export interface StudioValues {
   service: Service;
   templateId: string;
+  /** Printed shirts. A print from the gallery starts on the shirt its picture shows. */
   colourId: string;
-  notes: string;
-  /** Printed shirts only: the extra text. Always empty for team kits. */
-  text: string;
   // Printed shirts
+  way: PrintWay;
   art?: StudioFile;
+  /** What the customer's own print shows. */
   description: string;
-  imageStyle: string;
-  placement: string;
   // Team kits
-  pattern: PatternChoice;
-  patternText: string;
-  reference?: StudioFile;
   logo: LogoChoice;
   logoFile?: StudioFile;
   logoBrief: string;
-  logoPosition: string;
-  logoSize: PrintSize;
   teamName: string;
   teamNameSize: PrintSize;
   teamNameFont: TextStyle;
   /** A kit's back, picked while it is previewed. The back card starts from it. */
   back?: BackValues;
 }
-
-export const PLACEMENTS = [
-  { value: 'large-centre-chest', label: 'Giữa ngực' },
-  { value: 'small-left-chest', label: 'Nhỏ ở ngực trái' },
-  { value: 'full-front', label: 'Phủ mặt trước' },
-];
-
-export const IMAGE_STYLES = [
-  { value: 'cartoon', label: 'Hoạt hình' },
-  { value: 'hand-drawn', label: 'Vẽ tay' },
-  { value: 'photo', label: 'Giống ảnh chụp' },
-  { value: 'text-only', label: 'Chỉ có chữ' },
-];
 
 export const LOGO_POSITIONS = [
   { value: 'left-chest', label: 'Ngực trái' },
@@ -82,55 +65,37 @@ export function emptyValues(service: Service, templateId = ''): StudioValues {
     service,
     templateId,
     colourId: '',
-    notes: '',
-    text: '',
+    way: templateId ? 'template' : 'own',
     description: '',
-    imageStyle: 'cartoon',
-    placement: 'large-centre-chest',
-    pattern: 'template',
-    patternText: '',
     logo: 'none',
     logoBrief: '',
-    logoPosition: 'left-chest',
-    logoSize: 'medium',
     teamName: '',
     teamNameSize: 'medium',
     teamNameFont: 'block',
   };
 }
 
-/** Choosing a template copies the parts of it that the panels show. */
+/** Choosing a template, or none. */
 export function applyTemplate(values: StudioValues, template?: DesignTemplate): StudioValues {
-  if (!template) return { ...values, templateId: '' };
-  const d = template.defaults;
-  const text = d.has_text === 'yes' && typeof d.text_content === 'string' ? d.text_content : '';
-  return isTeam(values.service)
-    ? { ...values, templateId: template.id, pattern: 'template' }
-    : {
-        ...values,
-        templateId: template.id,
-        text,
-        placement: typeof d.print_placement === 'string' ? d.print_placement : values.placement,
-        imageStyle: typeof d.image_style === 'string' ? d.image_style : values.imageStyle,
-      };
+  return {
+    ...values,
+    templateId: template?.id ?? '',
+    colourId: isTeam(values.service) ? values.colourId : (template?.colour ?? ''),
+  };
 }
 
 /** What is still needed before the first image, in the customer's words. */
 export function missingItems(values: StudioValues, template?: DesignTemplate): string[] {
   const missing: string[] = [];
   if (!isTeam(values.service)) {
-    if (!values.templateId && !values.art && !values.description.trim())
-      missing.push('Hình in: chọn mẫu, tải hình hoặc mô tả hình');
+    if (values.way === 'template') return template ? [] : ['Mẫu hình in'];
+    if (!values.art && !values.description.trim())
+      missing.push('Hình in: tải hình hoặc mô tả hình');
     if (!values.colourId) missing.push('Màu áo');
     return missing;
   }
-  if (values.pattern === 'template' && !values.templateId)
-    missing.push('Mẫu áo: chọn mẫu, mô tả hoặc tải ảnh áo mẫu');
-  if (values.pattern === 'custom-description' && !values.patternText.trim())
-    missing.push('Mô tả mẫu áo');
-  if (values.pattern === 'custom-image' && !values.reference) missing.push('Ảnh áo mẫu');
   // A team kit takes its colours from the design, so it has no colour step.
-  const kitGroup = values.pattern === 'template' ? template?.kitGroup : null;
+  const kitGroup = template?.kitGroup;
   if (kitGroup !== 'national' && values.logo === 'upload' && !values.logoFile)
     missing.push('Tệp logo');
   // The sample name and number on these kits are replaced, so the AI needs the customer's own.
@@ -138,13 +103,12 @@ export function missingItems(values: StudioValues, template?: DesignTemplate): s
   return missing;
 }
 
-/** Uses the template only when no own artwork replaces it. */
+/** The template in use: none for the customer's own print. */
 export const effectiveTemplate = (values: StudioValues) =>
-  !isTeam(values.service) && values.art
-    ? ''
-    : isTeam(values.service) && values.pattern !== 'template'
-      ? ''
-      : values.templateId;
+  !isTeam(values.service) && values.way === 'own' ? '' : values.templateId;
+
+/** Sent when the customer only uploads a picture, so the AI and the designer know to print it as is. */
+const PRINT_AS_IS = 'In đúng hình khách tải lên, giữ các chi tiết và chữ gốc.';
 
 /**
  * The API's answers for these values. `ids` are the uploaded file ids.
@@ -153,7 +117,7 @@ export const effectiveTemplate = (values: StudioValues) =>
 export function buildAnswers(
   values: StudioValues,
   template: DesignTemplate | undefined,
-  ids: { art?: string; logo?: string; reference?: string },
+  ids: { art?: string; logo?: string },
 ): Answers {
   const answers: Answers = template
     ? { ...template.defaults, template: template.id }
@@ -163,39 +127,15 @@ export function buildAnswers(
       answers[key] = Array.isArray(value) ? value : value!.trim();
     else delete answers[key];
   };
-  // Team kits have no notes field since 2026-12-21, so an older draft's note is not sent unseen.
-  put('notes', isTeam(values.service) ? '' : values.notes);
-  // Only printed shirts have the free text field.
-  const text = isTeam(values.service) ? '' : values.text.trim();
-  answers.has_text = text ? 'yes' : 'no';
-  put('text_content', text);
-
   if (!isTeam(values.service)) {
-    answers.print_placement = values.placement;
-    if (ids.art) {
-      Object.assign(answers, {
-        occasion: 'personal',
-        style: 'minimal',
-        theme: 'other',
-        main_image: 'In đúng hình khách tải lên, giữ các chi tiết và chữ gốc.',
-        image_style: 'photo',
-        reference_upload: [ids.art],
-      });
-      if (values.description.trim()) answers.main_image += ` ${values.description.trim()}`;
-    } else if (!template) {
-      Object.assign(answers, {
-        occasion: 'personal',
-        style: 'minimal',
-        theme: 'other',
-        image_style: values.imageStyle,
-      });
+    if (!template) {
       put('main_image', values.description);
-    } else {
-      answers.image_style = values.imageStyle;
-      put('main_image', values.description);
+      answers.main_image ??= PRINT_AS_IS;
+      put('reference_upload', ids.art ? [ids.art] : undefined);
     }
     return answers;
   }
+  answers.has_text = 'no';
 
   // Nothing on a national team's front changes, so its answers are the kit's own.
   if (template?.kitGroup === 'national') {
@@ -213,14 +153,6 @@ export function buildAnswers(
     style: template?.style ?? 'classic',
     has_logo: values.logo === 'none' ? 'no' : 'yes',
   });
-  if (!template) {
-    answers.pattern = values.pattern === 'template' ? 'custom-description' : values.pattern;
-    put('pattern_description', values.pattern === 'custom-description' ? values.patternText : '');
-    put(
-      'reference_upload',
-      values.pattern === 'custom-image' && ids.reference ? [ids.reference] : undefined,
-    );
-  }
   // The side and size of the logo are not asked: it takes the place of the kit's sample logo.
   put('logo_position', '');
   put('logo_size', '');
@@ -230,13 +162,7 @@ export function buildAnswers(
   if (values.back) Object.assign(answers, draftBackAnswers(values.back, ownStyle));
   put('logo_upload', values.logo === 'upload' && ids.logo ? [ids.logo] : undefined);
   put('logo_brief', values.logo === 'generate' ? values.logoBrief : '');
-  if (values.service === 'FOOTBALL') answers.collar ??= 'round';
-  else
-    Object.assign(answers, {
-      sleeve: answers.sleeve ?? 'short',
-      libero: answers.libero ?? 'no',
-      number_position: answers.number_position ?? 'back',
-    });
+  answers.collar ??= 'round';
   return answers;
 }
 
@@ -256,31 +182,17 @@ export function valuesFromAnswers(
   const template = one(answers.template);
   values.templateId = template && template !== 'none' ? template : '';
   values.colourId = colourId;
-  values.notes = one(answers.notes);
-  values.text = answers.has_text === 'yes' && !isTeam(service) ? one(answers.text_content) : '';
   if (!isTeam(service)) {
-    values.placement = one(answers.print_placement) || values.placement;
-    values.imageStyle = one(answers.image_style) || values.imageStyle;
     const art = firstId(answers.reference_upload);
     if (art && !values.templateId) values.art = { id: art, name: 'Hình đã tải lên' };
-    const main = one(answers.main_image)
-      .replace('In đúng hình khách tải lên, giữ các chi tiết và chữ gốc.', '')
-      .trim();
-    values.description = main;
+    values.description = one(answers.main_image).replace(PRINT_AS_IS, '').trim();
+    values.way = values.templateId ? 'template' : 'own';
     return values;
   }
-  const pattern = one(answers.pattern);
-  if (!values.templateId && (pattern === 'custom-description' || pattern === 'custom-image'))
-    values.pattern = pattern;
-  values.patternText = one(answers.pattern_description);
-  const reference = firstId(answers.reference_upload);
-  if (reference) values.reference = { id: reference, name: 'Ảnh áo mẫu đã tải lên' };
   const logo = firstId(answers.logo_upload);
   values.logo = answers.has_logo !== 'yes' ? 'none' : logo ? 'upload' : 'generate';
   if (logo) values.logoFile = { id: logo, name: 'Logo đã tải lên' };
   values.logoBrief = one(answers.logo_brief);
-  values.logoPosition = one(answers.logo_position) || values.logoPosition;
-  values.logoSize = printSize(answers.logo_size);
   values.teamName = one(answers.team_name);
   values.teamNameSize = printSize(answers.team_name_size);
   values.teamNameFont =
@@ -290,17 +202,11 @@ export function valuesFromAnswers(
 }
 
 /**
- * The kit page's choices on their way to the studio. Kept in memory, not only in the browser's
- * storage, because the picked logo file would not survive there. A reload falls back to the draft.
+ * The kit page's choices, for a customer who comes back to it after sending them. Kept in memory,
+ * because a picked logo file would not survive in the browser's storage.
  */
 let handOff: StudioValues | null = null;
 
-export function handOffKit(values: StudioValues) {
-  handOff = values;
-  saveLocalDraft(values);
-}
-
-/** Keeps the choices for a customer who comes back to the kit page after sending them. */
 export function rememberKit(values: StudioValues) {
   handOff = values;
 }
@@ -318,7 +224,6 @@ export function saveLocalDraft(values: StudioValues) {
     const kept = {
       ...values,
       art: strip(values.art),
-      reference: strip(values.reference),
       logoFile: strip(values.logoFile),
     };
     localStorage.setItem(DRAFT_KEY, JSON.stringify(kept));

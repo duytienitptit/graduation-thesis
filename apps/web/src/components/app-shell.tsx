@@ -6,7 +6,7 @@ import {
   ClipboardList,
   LayoutDashboard,
   LayoutGrid,
-  LifeBuoy,
+  MessagesSquare,
   LogOut,
   Menu,
   Package,
@@ -25,12 +25,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { ErrorNote } from '@/components/error-note';
-import { MessageReceipts } from '@/components/message-receipts';
+import { ZaloContact } from '@/components/shop-contact';
+import { MessageReceipts, useInbox } from '@/components/message-receipts';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ROLE_LABELS, Role } from '@/lib/api';
 import { AppProvider, homeFor, useApp } from '@/lib/app-context';
-import { SHOP_PHONE_LABEL, SHOP_PHONE_URL } from '@/lib/contact';
+import { SHOP_PHONE_LABEL, SHOP_ZALO_URL } from '@/lib/contact';
 import { cn } from '@/lib/utils';
 import { DEPOSIT_PERCENT } from '@shirt-design/shared';
 import {
@@ -43,21 +44,16 @@ import {
 const NAV: Record<Role | 'GUEST', NavItem[]> = {
   GUEST: [
     { href: '/', label: 'Trang chủ', icon: Sparkles },
-    { href: '/studio', label: 'Thiết kế với AI', icon: Sparkles },
     { href: '/gallery', label: 'Thư viện mẫu', icon: LayoutGrid },
   ],
   CUSTOMER: [
     { href: '/', label: 'Trang chủ', icon: Sparkles },
-    { href: '/studio', label: 'Thiết kế với AI', icon: Sparkles },
     { href: '/gallery', label: 'Thư viện mẫu', icon: LayoutGrid },
     { href: '/designs', label: 'Thiết kế của tôi', icon: Palette, also: ['/design/'] },
     { href: '/orders', label: 'Đơn hàng của tôi', icon: ShoppingBag },
-    { href: '/support', label: 'Hỗ trợ', icon: LifeBuoy },
+    { href: '/messages', label: 'Tin nhắn', icon: MessagesSquare },
   ],
-  DESIGNER: [
-    { href: '/designer', label: 'Không gian thiết kế', icon: Palette },
-    { href: '/support', label: 'Hỗ trợ', icon: LifeBuoy },
-  ],
+  DESIGNER: [{ href: '/designer', label: 'Tin nhắn', icon: MessagesSquare }],
   ADMIN: [
     { href: '/admin', label: 'Tổng quan', icon: LayoutDashboard },
     { href: '/admin/orders', label: 'Đơn hàng', icon: ShoppingBag },
@@ -70,12 +66,8 @@ const NAV: Record<Role | 'GUEST', NavItem[]> = {
     { href: '/admin/products', label: 'Sản phẩm & giá', icon: Package },
     { href: '/admin/templates', label: 'Mẫu áo', icon: Shirt },
     { href: '/admin/logs', label: 'Nhật kí', icon: ScrollText },
-    { href: '/admin/support', label: 'Hỗ trợ', icon: LifeBuoy },
   ],
-  PRODUCTION: [
-    { href: '/workshop', label: 'Đơn sản xuất', icon: Printer },
-    { href: '/support', label: 'Hỗ trợ', icon: LifeBuoy },
-  ],
+  PRODUCTION: [{ href: '/workshop', label: 'Đơn sản xuất', icon: Printer }],
 };
 
 const isActive = (item: NavItem, path: string) =>
@@ -83,7 +75,7 @@ const isActive = (item: NavItem, path: string) =>
   (item.href !== '/' && path.startsWith(`${item.href}/`)) ||
   !!item.also?.some((prefix) => path.startsWith(prefix));
 
-/** Role-aware workspace frame: horizontal retail header for guests/customers, compact sidebar for staff. */
+/** Role-aware workspace frame: horizontal header for guests, customers and designers, compact sidebar for managers and the workshop. */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [authOpen, setAuthOpen] = useState(false);
   const [toast, setToast] = useState<{ message: string; error: boolean } | null>(null);
@@ -99,8 +91,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <AppProvider onAskLogin={askLogin} onNotify={notify}>
-      <MessageReceipts />
-      <Frame>{children}</Frame>
+      <MessageReceipts>
+        <Frame>{children}</Frame>
+      </MessageReceipts>
       {authOpen && <LoginDialog close={() => setAuthOpen(false)} />}
       {toast && (
         <div
@@ -137,9 +130,19 @@ function Frame({ children }: { children: React.ReactNode }) {
   const { user, ready, error, logout, askLogin } = useApp();
   const [menu, setMenu] = useState(false);
 
+  const { threads } = useInbox();
+  const unread = threads?.reduce((total, row) => total + row.unread, 0) ?? 0;
+  const badge = unread > 0 && (
+    <span className="absolute -right-2 top-0.5 rounded-full bg-foreground px-1.5 py-0.5 text-[11px] leading-3 text-white lg:top-1">
+      {unread > 99 ? '99+' : unread}
+      <span className="sr-only"> chưa đọc</span>
+    </span>
+  );
   const roleKey = user?.role ?? 'GUEST';
   const nav = NAV[roleKey];
-  const isStaff = Boolean(user && user.role !== 'CUSTOMER');
+  // A designer has one page, the inbox, so it gets the customer's frame instead of a sidebar.
+  const isStaff = user?.role === 'ADMIN' || user?.role === 'PRODUCTION';
+  const home = user ? homeFor(user.role) : '/';
   // The most specific match, so /admin/orders is not also Tổng quan (/admin).
   const current = nav
     .filter((item) => isActive(item, pathname))
@@ -149,7 +152,7 @@ function Frame({ children }: { children: React.ReactNode }) {
 
   useEffect(() => setMenu(false), [pathname]);
 
-  if (isStaff && user) {
+  if (user && isStaff) {
     return (
       <div className="flex min-h-dvh flex-col bg-background lg:flex-row">
         <aside className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar lg:sticky lg:top-0 lg:flex lg:h-dvh">
@@ -204,7 +207,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-border bg-background/95 px-4 backdrop-blur-xs lg:h-15 lg:px-8">
+          <header className="sticky top-0 z-40 flex h-14 items-center justify-between gap-3 border-b border-border bg-background px-4 lg:h-15 lg:px-8">
             <div className="flex min-w-0 items-center gap-2.5">
               <Button
                 variant="ghost"
@@ -225,7 +228,7 @@ function Frame({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="flex items-center gap-2.5">
-              <Badge tone="neutral" className="lg:hidden">
+              <Badge tone="neutral" className="max-[380px]:hidden lg:hidden">
                 {ROLE_LABELS[user.role]}
               </Badge>
               <span className="hidden text-sm text-muted-foreground lg:inline">{user.name}</span>
@@ -271,7 +274,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-background">
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-background">
       {/* The shop's promises, on the home page only: elsewhere they take room from the work. */}
       {pathname === '/' && (
         <div className="bg-surface-subtle">
@@ -297,13 +300,13 @@ function Frame({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      <header className="sticky top-0 z-40 h-15 bg-background/95 backdrop-blur-xs">
+      <header className="sticky top-0 z-40 h-15 bg-background">
         <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-10">
-          <BrandWordmark href="/" />
+          <BrandWordmark href={home} />
 
           <nav
             aria-label="Điều hướng chính"
-            className="hidden h-full items-center gap-5 lg:flex xl:gap-7"
+            className="hidden h-full items-center gap-4 lg:flex xl:gap-6"
           >
             {nav.map((item) => {
               const active = item === current;
@@ -320,12 +323,25 @@ function Frame({ children }: { children: React.ReactNode }) {
                   )}
                 >
                   {item.label}
+                  {item.href === '/messages' && badge}
                 </Link>
               );
             })}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 max-sm:gap-1">
+            {/* For customers; staff have no use for the shop's own Zalo. */}
+            {user?.role !== 'DESIGNER' && <ZaloContact />}
+            {user?.role === 'CUSTOMER' && (
+              <Link
+                href="/messages"
+                aria-label="Tin nhắn"
+                className="relative flex min-h-10 items-center lg:hidden"
+              >
+                <MessagesSquare className="size-5" />
+                {badge}
+              </Link>
+            )}
             {user ? (
               <>
                 <Link
@@ -379,30 +395,32 @@ function Frame({ children }: { children: React.ReactNode }) {
       </main>
 
       <footer className="border-t border-border bg-background pb-[var(--bottom-bar,0px)]">
-        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-10">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-3 px-4 py-6 text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:pr-24 sm:pl-10">
           <p>
             <span className="font-medium text-foreground">FaxTech</span> · Áo in hình, áo đá bóng
           </p>
-          <nav aria-label="Liên kết cuối trang" className="flex flex-wrap gap-x-5 gap-y-2">
-            <Link href="/studio" className="hover:text-foreground">
-              Thiết kế với AI
-            </Link>
-            <Link href="/gallery" className="hover:text-foreground">
-              Thư viện mẫu
-            </Link>
-            <Link href="/support" className="hover:text-foreground">
-              Hỗ trợ
-            </Link>
-            <span>
-              Hotline và Zalo{' '}
-              <a
-                href={SHOP_PHONE_URL}
-                className="font-medium text-foreground tabular-nums hover:underline"
-              >
-                {SHOP_PHONE_LABEL}
-              </a>
-            </span>
-          </nav>
+          {/* For customers and visitors; a designer has their own menu and no use for the shop's Zalo. */}
+          {user?.role !== 'DESIGNER' && (
+            <nav aria-label="Liên kết cuối trang" className="flex flex-wrap gap-x-5 gap-y-2">
+              <Link href="/gallery" className="hover:text-foreground">
+                Thư viện mẫu
+              </Link>
+              <Link href="/messages" className="hover:text-foreground">
+                Tin nhắn
+              </Link>
+              <span>
+                Zalo{' '}
+                <a
+                  href={SHOP_ZALO_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-medium text-foreground tabular-nums hover:underline"
+                >
+                  {SHOP_PHONE_LABEL}
+                </a>
+              </span>
+            </nav>
+          )}
           <p>© 2026 FaxTech</p>
         </div>
       </footer>
@@ -410,7 +428,7 @@ function Frame({ children }: { children: React.ReactNode }) {
       <MobileNavDrawer
         open={menu}
         onOpenChange={setMenu}
-        brandHref="/"
+        brandHref={home}
         nav={nav}
         current={current}
         user={user}

@@ -303,12 +303,13 @@ describe('tasks', () => {
       expect(loser.state).toBe('FREE');
     });
 
-    it('refuses a designer who is busy or paused', async () => {
-      const busy = await newDesigner('BUSY');
+    it('refuses a paused designer', async () => {
       const paused = await newDesigner('PAUSED');
       const { task } = await newTask();
-      expect(await tasks.claim(busy.id, task.id)).toEqual({ ok: false, reason: 'designer-busy' });
-      expect(await tasks.claim(paused.id, task.id)).toEqual({ ok: false, reason: 'designer-busy' });
+      expect(await tasks.claim(paused.id, task.id)).toEqual({
+        ok: false,
+        reason: 'designer-paused',
+      });
     });
 
     it.each([1, 2, 3, 4, 5])(
@@ -330,7 +331,7 @@ describe('tasks', () => {
       },
     );
 
-    it('never gives one designer two tasks, even pressing both at once', async () => {
+    it('lets one designer hold several tasks, even pressing both at once', async () => {
       const designer = await newDesigner();
       const first = await newTask();
       const second = await newTask();
@@ -338,12 +339,9 @@ describe('tasks', () => {
         tasks.claim(designer.id, first.task.id),
         tasks.claim(designer.id, second.task.id),
       ]);
-      expect(results.filter((result) => result.ok)).toHaveLength(1);
-      expect(results.filter((result) => !result.ok)).toEqual([
-        { ok: false, reason: 'designer-busy' },
-      ]);
+      expect(results.every((result) => result.ok)).toBe(true);
       const assigned = await prisma.task.count({ where: { designerId: designer.id } });
-      expect(assigned).toBe(1);
+      expect(assigned).toBe(2);
     });
 
     it('works after 17:00', async () => {
@@ -386,7 +384,7 @@ describe('tasks', () => {
         .send({ text: 'Chào bạn' })
         .set(...bearer(token))
         .expect(409);
-      expect(again.body.code).toBe('designer-busy');
+      expect(again.body.code).toBe('already-taken');
     });
   });
 
@@ -405,7 +403,12 @@ describe('tasks', () => {
       await prisma.designerProfile.updateMany({ data: { state: 'BUSY' } });
       try {
         const { customer, session } = await newTask();
-        expect((await state(session.id, customer.token)).task.waitReason).toBe('no-free-designer');
+        // Busy designers still take tasks.
+        expect((await state(session.id, customer.token)).task.waitReason).toBeNull();
+        await prisma.designerProfile.updateMany({ data: { state: 'PAUSED' } });
+        expect((await state(session.id, customer.token)).task.waitReason).toBe(
+          'no-working-designer',
+        );
         now = EVENING;
         expect((await state(session.id, customer.token)).task.waitReason).toBe('out-of-hours');
       } finally {

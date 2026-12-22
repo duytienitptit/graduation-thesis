@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { ConfigService } from '@nestjs/config';
 import { createImageProvider } from './ai.module.js';
 import { ImageProviderError } from './image-provider.js';
-import { NANO_BANANA_2, NANO_BANANA_2_LITE, NanoBananaProvider } from './nano-banana.provider.js';
+import { NANO_BANANA_2_LITE, NANO_BANANA_3, NanoBananaProvider } from './nano-banana.provider.js';
 
 const SECRET = 'test-secret-key';
 
@@ -43,7 +43,7 @@ describe('NanoBananaProvider', () => {
     });
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toContain(`${NANO_BANANA_2}:generateContent`);
+    expect(url).toContain(`${NANO_BANANA_3}:generateContent`);
     expect(url).not.toContain(SECRET);
     expect((init.headers as Record<string, string>)['x-goog-api-key']).toBe(SECRET);
 
@@ -55,13 +55,67 @@ describe('NanoBananaProvider', () => {
     });
   });
 
+  it('sends a masked edit as base image and mask, always to Nano Banana 3', async () => {
+    fetchMock.mockImplementation(async () => json(200, imageBody));
+    const lite = new NanoBananaProvider(SECRET, NANO_BANANA_2_LITE);
+    for (const attempt of [0, 1, 2]) {
+      const result = await lite.generate({
+        prompt: 'take off the number',
+        images: [
+          { mimeType: 'image/jpeg', data: Buffer.from('shirt') },
+          { mimeType: 'image/png', data: Buffer.from('logo') },
+        ],
+        mask: { mimeType: 'image/png', data: Buffer.from('mask') },
+        attempt,
+      });
+      expect(result.model).toBe(NANO_BANANA_3);
+    }
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain(`v1beta/models/${NANO_BANANA_3}:generateContent`);
+    const body = JSON.parse(init.body as string);
+    const parts = body.contents[0].parts;
+    expect(parts.map((part: { imageMetadata?: object }) => part.imageMetadata)).toEqual([
+      { referenceType: 'BASE_IMAGE' },
+      { referenceType: 'MASK' },
+      undefined,
+      undefined,
+    ]);
+    expect(parts[1].inline_data.data).toBe(Buffer.from('mask').toString('base64'));
+    expect(parts[3]).toEqual({ text: 'take off the number' });
+    // The result keeps the shape of the image that is edited.
+    expect(body.generationConfig.imageConfig).toBeUndefined();
+  });
+
+  it("skips a draft image from the model's thinking", async () => {
+    const image = (text: string) => ({
+      mimeType: 'image/png',
+      data: Buffer.from(text).toString('base64'),
+    });
+    fetchMock.mockResolvedValue(
+      json(200, {
+        candidates: [
+          {
+            content: {
+              parts: [
+                { thought: true, inlineData: image('draft') },
+                { inlineData: image('final') },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+    expect((await generate()).image.data.toString()).toBe('final');
+  });
+
   it.each([
-    ['the default model', new NanoBananaProvider(SECRET), NANO_BANANA_2, NANO_BANANA_2_LITE],
+    ['the default model', new NanoBananaProvider(SECRET), NANO_BANANA_3, NANO_BANANA_2_LITE],
     [
       'the lite model',
       new NanoBananaProvider(SECRET, NANO_BANANA_2_LITE),
       NANO_BANANA_2_LITE,
-      NANO_BANANA_2,
+      NANO_BANANA_3,
     ],
     ['a chosen backup', new NanoBananaProvider(SECRET, 'main', 'spare'), 'main', 'spare'],
   ])('with %s, tries main, backup, main', async (_name, tested, main, backup) => {
@@ -80,7 +134,7 @@ describe('NanoBananaProvider', () => {
     const result = await generate();
     expect(result.image.data.toString()).toBe('pixels');
     expect(result.image.mimeType).toBe('image/png');
-    expect(result.model).toBe(NANO_BANANA_2);
+    expect(result.model).toBe(NANO_BANANA_3);
     expect(result.costUsd).toBeGreaterThan(0);
   });
 

@@ -67,8 +67,8 @@ function Choice({ label, children }: { label: string; children: React.ReactNode 
 }
 
 /**
- * Logo: none, uploaded or drawn by the AI. The kit page and step 1 share it. Its place and size are
- * the design's own, so they are not asked.
+ * Logo: none, uploaded or drawn by the AI. Its place and size are the design's own, so they are not
+ * asked.
  */
 export function LogoChoices({
   values,
@@ -99,10 +99,11 @@ export function LogoChoices({
             maxLength={300}
             value={values.logoBrief}
             onChange={(e) => set({ logoBrief: e.target.value })}
-            placeholder="Ví dụ: đầu sói xám, viền vàng"
+            placeholder='Ví dụ: đầu sói xám, chữ "SÓI XÁM"'
           />
           <span className="text-xs text-muted-foreground">
-            Muốn có chữ trong logo, ghi chữ đó trong ngoặc kép, ví dụ: chữ &quot;SÓI XÁM&quot;.
+            Chữ trong logo nên để trong ngoặc kép. Đã có logo thật? Chọn “Tải logo có sẵn”, vì AI
+            chỉ vẽ logo mới, không vẽ lại đúng logo đó.
           </span>
         </FieldLabel>
       )}

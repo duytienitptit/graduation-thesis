@@ -7,7 +7,7 @@ export interface DesignTask {
   status: TaskStatus;
   requirement: string;
   designerName: string | null;
-  waitReason: 'out-of-hours' | 'no-free-designer' | null;
+  waitReason: 'out-of-hours' | 'no-working-designer' | null;
   noTakerNotice: boolean;
   closeReason: string | null;
 }
@@ -22,10 +22,12 @@ export const createViewTask = (
   requirement: string,
   expectedVersionId: string | null,
   back?: Answers,
+  /** An earlier image of the view for the designer to start from. */
+  versionId?: string,
 ) =>
-  api<unknown>(`/design/sessions/${id}/views/${viewId}/tasks`, {
+  api<{ id: string }>(`/design/sessions/${id}/views/${viewId}/tasks`, {
     method: 'POST',
-    body: JSON.stringify({ requirement, expectedVersionId, back }),
+    body: JSON.stringify({ requirement, expectedVersionId, back, versionId }),
   });
 
 export const cancelTask = (id: string) => api<void>(`/tasks/${id}/cancel`, { method: 'POST' });
@@ -40,7 +42,7 @@ export const createTask = (
   requirement: string,
   back?: Answers,
 ) =>
-  api<unknown>(`/design/sessions/${id}/tasks`, {
+  api<{ id: string }>(`/design/sessions/${id}/tasks`, {
     method: 'POST',
     body: JSON.stringify({ versionId: versionId ?? undefined, requirement, back }),
   });
@@ -56,11 +58,21 @@ export interface DesignerTaskRow {
   status: DesignTask['status'];
   requirement: string;
   productName: string;
+  /** The template's name, or the product's when there is none. */
+  title: string;
+  /** The template's picture, a path on the API. */
+  image: string | null;
+  /** The newest message, whether the designer wrote it, and when it was sent. */
+  preview: string;
+  own: boolean;
+  updatedAt: string;
   customerName: string;
   assignedAt: string | null;
   doneAt: string | null;
   closedAt: string | null;
   viewLabel: string | null;
+  /** The customer's messages this designer has not opened yet. */
+  unread: number;
 }
 
 export interface WaitingTaskRow {
@@ -79,7 +91,7 @@ export interface WaitingTaskRow {
 }
 
 export const getDesignerTasks = () =>
-  api<{ current: DesignerTaskRow | null; waiting: WaitingTaskRow[]; past: DesignerTaskRow[] }>(
+  api<{ current: DesignerTaskRow[]; waiting: WaitingTaskRow[]; past: DesignerTaskRow[] }>(
     '/designers/me/tasks',
   );
 
@@ -99,7 +111,14 @@ export interface TaskDetail {
   designerName: string | null;
   closeReason: string | null;
   targetView: { type: string; label: string } | null;
-  product: { name: string; colour: string; material: string; size: string; quantity: number };
+  product: {
+    name: string;
+    shirtType: string;
+    colour: string;
+    material: string;
+    size: string;
+    quantity: number;
+  };
   /** Null when the customer came before any AI image. */
   referenceImageUrl: string | null;
   /** The chosen template's picture, a path on the API. */
@@ -158,9 +177,39 @@ export const sendSample = (id: string, fileId: string, text?: string) =>
 export const agreeToSample = (id: string, versionId: string) =>
   api<void>(`/tasks/${id}/agree`, { method: 'POST', body: JSON.stringify({ versionId }) });
 
+/** A task for one view: the image goes into the view, approved, and the task ends. */
+export const approveInChat = (id: string, versionId: string) =>
+  api<void>(`/tasks/${id}/approve`, { method: 'POST', body: JSON.stringify({ versionId }) });
+
 export const sendFinal = (
   id: string,
   final: { fileId: string; backDescription?: string; backFileId?: string },
 ) => api<TaskMessage>(`/tasks/${id}/final`, { method: 'POST', body: JSON.stringify(final) });
 
 export const finishTask = (id: string) => api<void>(`/tasks/${id}/done`, { method: 'POST' });
+
+export interface Conversation {
+  id: string;
+  waitReason: DesignTask['waitReason'];
+  noTakerNotice: boolean;
+  sessionId: string;
+  templateId: string;
+  designerName: string | null;
+  status: TaskStatus;
+  title: string;
+  image: string | null;
+  view: string | null;
+  preview: string;
+  own: boolean;
+  updatedAt: string;
+  unread: number;
+}
+
+/** The customer's one place for chatting with a designer. */
+export const chatPath = (taskId: string) => `/messages?chat=${taskId}`;
+
+export const listConversations = () =>
+  api<Conversation[]>('/messages/inbox', { cache: 'no-store' });
+
+export const removeConversation = ({ id, status }: Conversation) =>
+  api<void>(`/messages/inbox/${id}?status=${status}`, { method: 'DELETE' });

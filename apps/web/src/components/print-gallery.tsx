@@ -3,18 +3,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ArrowUpRight, Search } from 'lucide-react';
+import { ArrowUpRight, Plus } from 'lucide-react';
 import { KitPair } from '@/components/kit/kit-preview';
 import type { KitGroup } from '@shirt-design/shared';
-import { money, templateImageUrl, type DesignTemplate, type Occasion } from '@/lib/api';
+import { money, templateImageUrl, type DesignTemplate } from '@/lib/api';
 import {
   KIT_COLOUR_LABEL,
   KIT_COLOUR_TAGS,
   KIT_CUT_LABEL,
   KIT_SLEEVE_LABEL,
-  matchesWords,
-  OCCASION_LABEL,
-  OCCASIONS,
   SHOP_SECTIONS,
   shopSection,
   type ShopSection,
@@ -49,6 +46,40 @@ function CardAction({ children }: { children: string }) {
   );
 }
 
+/** The first card of the printed shirts: a blank shirt, for a customer who brings their own print. */
+function OwnPrintCard() {
+  return (
+    <Link href="/studio?loai=PRINTED" className="group block" data-testid="own-print-card">
+      <div className="relative overflow-hidden bg-surface-stone">
+        <div className="relative transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/demo/shirt-white.webp"
+            alt="Áo trơn chưa in hình"
+            className="aspect-square w-full object-cover"
+          />
+          <span
+            aria-hidden="true"
+            className="absolute top-[30%] left-1/2 flex h-[36%] w-[32%] -translate-x-1/2 flex-col items-center justify-center gap-1 rounded-md border border-dashed border-muted-foreground text-center text-sm text-muted-foreground"
+          >
+            <Plus className="size-6" />
+            <span className="hidden sm:block">Hình của bạn</span>
+          </span>
+        </div>
+        <CardAction>Bắt đầu thiết kế</CardAction>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <div>
+          <h3 className="font-semibold">Tự thiết kế mẫu của bạn</h3>
+          <p className="text-sm text-muted-foreground">Chọn màu áo, thêm hình in</p>
+        </div>
+        <ArrowUpRight aria-hidden="true" className="size-5 shrink-0" />
+      </div>
+    </Link>
+  );
+}
+
+/** The customer's own print first, then the ready ones. `limit` counts the first card too. */
 export function PrintGallery({
   templates,
   limit,
@@ -57,9 +88,10 @@ export function PrintGallery({
   limit?: number;
 }) {
   const prints = templates.filter((t) => t.shirtType === 'PRINTED');
-  const visible = limit ? prints.slice(0, limit) : prints;
+  const visible = limit ? prints.slice(0, limit - 1) : prints;
   return (
     <div className={GRID}>
+      <OwnPrintCard />
       {visible.map((print) => (
         <Link key={print.id} href={`/studio?mau=${print.id}`} className="group block">
           <div className="relative overflow-hidden bg-surface-stone">
@@ -157,9 +189,8 @@ const chip = (active: boolean, small = false) =>
   }`;
 
 /**
- * The gallery with its filters: shirt type and a search by name that ignores Vietnamese marks, then
- * colour, cut and sleeve for a team kit, or an occasion for the others. The filters live in the
- * address, so going back from a kit or the studio keeps them.
+ * The gallery with its filters: shirt type, then colour, cut and sleeve for a team kit. The filters
+ * live in the address, so going back from a kit or the studio keeps them.
  */
 export function GalleryBrowser({
   templates,
@@ -174,11 +205,6 @@ export function GalleryBrowser({
     const loai = params.get('loai');
     return SHOP_SECTIONS.some((s) => s.type === loai) ? (loai as GalleryTab) : 'ALL';
   });
-  const [search, setSearch] = useState(() => (params.get('tim') ?? '').slice(0, 80));
-  const [occasion, setOccasion] = useState(() => {
-    const dip = params.get('dip') ?? '';
-    return Object.hasOwn(OCCASION_LABEL, dip) ? dip : '';
-  });
   const [kit, setKit] = useState(() => {
     const start = { ...NO_KIT_FILTER };
     for (const key of FILTER_KEYS) {
@@ -187,14 +213,12 @@ export function GalleryBrowser({
     }
     return start;
   });
-  // Each tab uses its own filters, so one hidden from view never empties the list.
+  // Only a kit tab shows the kit filters, so hidden ones never empty the list.
   const kits = tab === 'national' || tab === 'custom';
 
   useEffect(() => {
     const next = new URLSearchParams();
     if (tab !== 'ALL') next.set('loai', tab);
-    if (search.trim()) next.set('tim', search.trim());
-    if (occasion && !kits) next.set('dip', occasion);
     if (kits)
       for (const key of FILTER_KEYS) if (kit[key]) next.set(KIT_FILTERS[key].param, kit[key]);
     const query = next.toString();
@@ -204,31 +228,23 @@ export function GalleryBrowser({
       '',
       `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`,
     );
-  }, [tab, search, occasion, kit, kits]);
+  }, [tab, kit, kits]);
 
-  const found = useMemo(
-    () => templates.filter((t) => matchesWords(`${t.name} ${t.detail}`, search)),
-    [templates, search],
-  );
   const matches = useMemo(
     () =>
-      found.filter((t) =>
-        kits
-          ? shopSection(t) !== tab || FILTER_KEYS.every((key) => !kit[key] || t[key] === kit[key])
-          : !occasion || t.occasions.includes(occasion as Occasion),
-      ),
-    [found, kits, tab, kit, occasion],
+      kits
+        ? templates.filter(
+            (t) =>
+              shopSection(t) !== tab ||
+              FILTER_KEYS.every((key) => !kit[key] || t[key] === kit[key]),
+          )
+        : templates,
+    [templates, kits, tab, kit],
   );
   const count = (type: string) => matches.filter((t) => shopSection(t) === type).length;
-  const filtered = !!search.trim() || (kits ? FILTER_KEYS.some((key) => kit[key]) : !!occasion);
+  const filtered = kits && FILTER_KEYS.some((key) => kit[key]);
   const shown = SHOP_SECTIONS.filter((s) => (tab === 'ALL' || tab === s.type) && count(s.type) > 0);
-  // A search shows every match; without one, "Tất cả" stays short.
-  const limit = tab === 'ALL' && !filtered ? PREVIEW : undefined;
-  const clear = () => {
-    setSearch('');
-    setOccasion('');
-    setKit(NO_KIT_FILTER);
-  };
+  const limit = tab === 'ALL' ? PREVIEW : undefined;
   /** The values this section's kits really have; a filter with one value is not worth a row. */
   const options = (key: KitFilter) => {
     const used = new Set(templates.filter((t) => shopSection(t) === tab).map((t) => t[key]));
@@ -255,37 +271,6 @@ export function GalleryBrowser({
               </button>
             );
           })}
-        </div>
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-          <label className="relative block w-full sm:max-w-sm xl:max-w-xs">
-            <span className="sr-only">Tìm mẫu theo tên</span>
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-            />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm theo tên mẫu"
-              className="h-10 w-full rounded-full border border-border bg-background pr-4 pl-10 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-2 focus-visible:ring-foreground/15"
-            />
-          </label>
-          {!kits && (
-            <div role="group" aria-label="Lọc theo dịp" className="flex flex-wrap gap-2">
-              {[['', 'Mọi dịp'], ...OCCASIONS].map(([value, label]) => (
-                <button
-                  key={value || 'all'}
-                  type="button"
-                  aria-pressed={occasion === value}
-                  onClick={() => setOccasion(value)}
-                  className={chip(occasion === value, true)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
         {kits && (
           <div className="flex flex-wrap gap-x-10 gap-y-4">
@@ -334,20 +319,20 @@ export function GalleryBrowser({
         <div className="rounded-md bg-surface-subtle px-6 py-12 text-center">
           <p className="font-medium">Không có mẫu nào khớp.</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            Thử từ khóa khác, bỏ bớt bộ lọc, hoặc bắt đầu thiết kế không cần mẫu.
+            Bỏ bớt bộ lọc, hoặc bắt đầu thiết kế không cần mẫu.
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             {filtered && (
               <button
                 type="button"
-                onClick={clear}
+                onClick={() => setKit(NO_KIT_FILTER)}
                 className="rounded-full bg-foreground px-4 py-2 text-sm font-medium text-background"
               >
                 Xóa bộ lọc
               </button>
             )}
             <Link
-              href="/studio"
+              href="/studio?loai=PRINTED"
               className="rounded-full bg-background px-4 py-2 text-sm font-medium ring-1 ring-border hover:bg-border"
             >
               Thiết kế không cần mẫu

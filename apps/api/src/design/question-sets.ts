@@ -269,14 +269,22 @@ const patternQuestions: Question[] = [
   },
 ];
 
+const optional = <T extends Question>(question: T): T => ({ ...question, required: false });
+
+/**
+ * Since 2026-12-22 a printed shirt asks two things only. From a template: what to change in its
+ * print, which may be nothing. For the customer's own print: the picture or its description; the
+ * shirt colour is part of the product. The other questions here are not asked any more, and stay so
+ * older designs keep their answers.
+ */
 const PRINTED: QuestionSet = {
   sections: [
     { title: 'Mẫu áo', questions: [template()] },
     {
       title: 'Nội dung in',
       questions: [
-        occasion,
-        style,
+        optional(occasion),
+        optional(style),
         choice(
           'theme',
           'Hình in về chủ đề gì?',
@@ -290,34 +298,44 @@ const PRINTED: QuestionSet = {
             { value: 'sport', label: 'Thể thao' },
             { value: 'other', label: 'Ý tưởng khác' },
           ],
-          { visibleWhen: FROM_SCRATCH },
+          { required: false, visibleWhen: FROM_SCRATCH },
         ),
         {
           id: 'main_image',
           type: 'longText',
-          label: 'Mô tả hình bạn muốn',
-          hint: 'Không bắt buộc nếu bạn đã chọn mẫu hoặc chủ đề. Ví dụ: con mèo đội mũ, hoa sen và chữ lớp 12A1.',
+          label: 'Mô tả hình in hoặc điều muốn sửa',
+          hint: 'Không bắt buộc nếu bạn đã chọn mẫu.',
           required: false,
-          requiredWhen: { questionId: 'theme', equals: 'other' },
+          requiredWhen: FROM_SCRATCH,
         },
-        ...shirtText,
+        ...shirtText.map(optional),
       ],
     },
     colours,
     {
       title: 'Chi tiết áo',
       questions: [
-        choice('image_style', 'Hình theo kiểu nào?', [
-          { value: 'cartoon', label: 'Hoạt hình' },
-          { value: 'hand-drawn', label: 'Vẽ tay' },
-          { value: 'photo', label: 'Giống ảnh chụp' },
-          { value: 'text-only', label: 'Chỉ có chữ' },
-        ]),
-        choice('print_placement', 'In ở đâu, to hay nhỏ?', [
-          { value: 'large-centre-chest', label: 'To giữa ngực' },
-          { value: 'small-left-chest', label: 'Nhỏ ở ngực trái (người mặc)' },
-          { value: 'full-front', label: 'In kín mặt trước' },
-        ]),
+        choice(
+          'image_style',
+          'Hình theo kiểu nào?',
+          [
+            { value: 'cartoon', label: 'Hoạt hình' },
+            { value: 'hand-drawn', label: 'Vẽ tay' },
+            { value: 'photo', label: 'Giống ảnh chụp' },
+            { value: 'text-only', label: 'Chỉ có chữ' },
+          ],
+          { required: false },
+        ),
+        choice(
+          'print_placement',
+          'In ở đâu, to hay nhỏ?',
+          [
+            { value: 'large-centre-chest', label: 'To giữa ngực' },
+            { value: 'small-left-chest', label: 'Nhỏ ở ngực trái (người mặc)' },
+            { value: 'full-front', label: 'In kín mặt trước' },
+          ],
+          { required: false },
+        ),
         backPrint,
         {
           id: 'back_description',

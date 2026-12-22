@@ -51,7 +51,8 @@ export class ApiError extends Error {
 
 export const apiUrl = API_URL;
 
-const dailyLimitMessage = (needed?: number, remaining?: number) =>
+/** Also used before a design is made, when the page already knows the turns are too few. */
+export const dailyLimitMessage = (needed?: number, remaining?: number) =>
   needed && needed > 1 && remaining
     ? `Mẫu này cần ${needed} lượt AI nhưng hôm nay bạn chỉ còn ${remaining}. Lượt mới có lúc 00:00. Bạn vẫn có thể nhờ designer.`
     : 'Bạn đã hết lượt AI hôm nay. Lượt mới có lúc 00:00. Bạn vẫn có thể nhờ designer.';

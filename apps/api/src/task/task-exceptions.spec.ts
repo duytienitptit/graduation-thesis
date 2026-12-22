@@ -398,8 +398,25 @@ describe('task exceptions', () => {
         .get('/designers/me/tasks')
         .set(...bearer(room.designer.token))
         .expect(200);
-      expect(list.body.current).toBeNull();
+      expect(list.body.current).toEqual([]);
       expect(list.body.past[0]).toMatchObject({ id: room.taskId, status: 'CLOSED' });
+    });
+
+    it('keeps the designer Busy until their last task ends, also when two end at once', async () => {
+      const stateOf = async (id: string) =>
+        (await prisma.designerProfile.findUniqueOrThrow({ where: { id } })).state;
+      const room = await takenTask();
+      const others = [await waitingTask(), await waitingTask()];
+      for (const other of others) {
+        await post(room.designer, `/tasks/${other.taskId}/take`, { text: 'Chào bạn' }).expect(200);
+      }
+      const close = (taskId: string) =>
+        post(room.designer, `/tasks/${taskId}/close`, { reason: 'x' }).expect(204);
+
+      await close(room.taskId);
+      expect(await stateOf(room.designer.designerId!)).toBe('BUSY');
+      await Promise.all(others.map((other) => close(other.taskId)));
+      expect(await stateOf(room.designer.designerId!)).toBe('FREE');
     });
 
     it('frees the designer, who can take a waiting task at once', async () => {
@@ -581,6 +598,40 @@ describe('task exceptions', () => {
         .expect(200);
       const backView = product.body.views.find((view: { type: string }) => view.type === 'BACK');
       expect(backView.source).toBe('DESIGNER');
+    });
+
+    it('ends with the image approved in the view when the customer approves it in the chat', async () => {
+      const room = await viewsSession();
+      const created = await createFor(room, room.back.id).expect(201);
+      const path = `/tasks/${created.body.id}`;
+      const designer = await newUser('DESIGNER');
+      expect((await tasks.claim(designer.designerId!, created.body.id)).ok).toBe(true);
+      const send = async () =>
+        (await post(designer, `${path}/samples`, { fileId: await image(designer.id) }).expect(201))
+          .body.versionId as string;
+      const first = await send();
+      await send();
+
+      // Only the task's customer, and only an image the designer sent for it.
+      const stranger = await newUser('CUSTOMER');
+      await post(stranger, `${path}/approve`, { versionId: first }).expect(403);
+      await post(designer, `${path}/approve`, { versionId: first }).expect(403);
+      await post(room.customer, `${path}/approve`, { versionId: room.front.versionId }).expect(404);
+      expect((await task(created.body.id)).status).toBe('ASSIGNED');
+
+      // An earlier image can be the better one. Two presses at once end it once.
+      const presses = await Promise.all(
+        [1, 2].map(() => post(room.customer, `${path}/approve`, { versionId: first })),
+      );
+      expect(presses.map((press) => press.status).sort()).toEqual([204, 409]);
+
+      const done = await task(created.body.id);
+      expect(done).toMatchObject({ status: 'DONE', finalVersionId: first });
+      expect(done.designer!.state).toBe('FREE');
+      const back = await prisma.productView.findUniqueOrThrow({ where: { id: room.back.id } });
+      expect(back).toMatchObject({ versionId: first, status: 'APPROVED' });
+      await post(designer, `${path}/samples`, { fileId: await image(designer.id) }).expect(409);
+      await post(room.customer, `/design/sessions/${room.sessionId}/lock`).expect(201);
     });
 
     it('leaves the view as it was when the designer closes or the customer cancels', async () => {

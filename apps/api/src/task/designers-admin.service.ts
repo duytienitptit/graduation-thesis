@@ -92,7 +92,6 @@ function view(profile: ProfileWithFields) {
     email: profile.user.email,
     active: profile.user.active,
     state: profile.state,
-    // Normally at most one; more means old data that broke the one-task rule.
     currentTasks: profile.tasks,
   };
 }

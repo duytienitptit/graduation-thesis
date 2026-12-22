@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { FormEvent, Suspense, useState } from 'react';
 import {
@@ -15,7 +16,7 @@ import {
 import { Modal } from '@/components/common';
 import { ErrorNote } from '@/components/error-note';
 import { RoleGate } from '@/components/role-gate';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   AdminTask,
   cancelAdminTask,
@@ -130,6 +131,12 @@ function Tasks() {
                   <td className="whitespace-nowrap">{time(t.queuedAt)}</td>
                   <td>
                     <div className="flex flex-wrap gap-2">
+                      <Link
+                        href={`/admin/tasks/${t.id}`}
+                        className={buttonVariants({ size: 'sm', variant: 'outline' })}
+                      >
+                        Xem trao đổi
+                      </Link>
                       {t.status === 'ASSIGNED' && (
                         <Button
                           size="sm"

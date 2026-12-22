@@ -37,12 +37,29 @@ export function assertBackAnswered(session: SessionAnswers) {
   if (errors.length) throw invalidAnswers(errors);
 }
 
-/** What the customer typed about the back, for the prompt checker. */
-export function typedBackAnswers(session: SessionAnswers, answers: Answers) {
-  const set = setOf(session);
-  const back = set.sections
-    .flatMap((section) => section.questions)
+const backIds = (session: SessionAnswers) =>
+  setOf(session)
+    .sections.flatMap((section) => section.questions)
     .filter((question) => question.atBack)
     .map((question) => question.id);
-  return typedAnswers(set, answers).filter((entry) => back.includes(entry.id));
+
+/** What the customer typed about the back, for the prompt checker. */
+export function typedBackAnswers(session: SessionAnswers, answers: Answers) {
+  const back = backIds(session);
+  return typedAnswers(setOf(session), answers).filter((entry) => back.includes(entry.id));
+}
+
+/** Only the back answers, to keep with the image made from them. */
+export function pickBackAnswers(session: SessionAnswers): Answers {
+  const back = backIds(session);
+  return Object.fromEntries(
+    Object.entries(session.answers as Answers).filter(([id]) => back.includes(id)),
+  );
+}
+
+/** The session's answers with the back ones an earlier image was made with. They were checked then. */
+export function restoreBackAnswers(session: SessionAnswers, saved: Answers): Answers {
+  const back = backIds(session);
+  const kept = Object.entries(session.answers as Answers).filter(([id]) => !back.includes(id));
+  return { ...Object.fromEntries(kept), ...saved };
 }

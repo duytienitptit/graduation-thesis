@@ -1,6 +1,7 @@
 'use client';
 
 import { ArrowLeft, RotateCcw } from 'lucide-react';
+import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { DesignStudio } from '@/components/design-studio';
@@ -10,7 +11,7 @@ import { LockedOrderList, OrderListStep } from '@/components/studio/order-list-s
 import { ReviewStep } from '@/components/studio/review-step';
 import { StepBar } from '@/components/studio/step-bar';
 import type { SetupGoal } from '@/components/studio/use-send-design';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   ApiError,
@@ -18,6 +19,7 @@ import {
   getWorkspace,
   isOpenTask,
   listProducts,
+  listTemplates,
   money,
   type DesignSession,
   type Product,
@@ -25,18 +27,23 @@ import {
 } from '@/lib/api';
 import { LOGO_POSITIONS } from '@/lib/studio-answers';
 import { useUser } from '@/lib/use-user';
+import { cn } from '@/lib/utils';
 
-const REQUIRED = ['FRONT', 'BACK', 'CLOSE_UP'];
+/** A design's pictures are made together, so the ones it has are the ones it needs. */
+const allApproved = (workspace: Workspace) => {
+  const required = workspace.views.filter((v) => v.type !== 'EXTRA');
+  return (
+    workspace.status === 'VIEWS' &&
+    required.length > 0 &&
+    required.every((v) => v.status === 'APPROVED')
+  );
+};
 
 /** Which steps the customer may open, from what the session holds now. */
 function reachableSteps(session: DesignSession, workspace: Workspace | null) {
   if (!workspace) return [0];
   if (workspace.status === 'LOCKED') return [0, 1, 2, 3];
-  const required = workspace.views.filter((v) => REQUIRED.includes(v.type));
-  const approved =
-    workspace.status === 'VIEWS' &&
-    required.length === 3 &&
-    required.every((v) => v.status === 'APPROVED');
+  const approved = allApproved(workspace);
   const busy = workspace.views.some(
     (v) => v.jobStatus === 'QUEUED' || v.jobStatus === 'RUNNING' || isOpenTask(v.task),
   );
@@ -46,15 +53,11 @@ function reachableSteps(session: DesignSession, workspace: Workspace | null) {
 
 function firstStep(workspace: Workspace) {
   if (workspace.status === 'LOCKED') return 2;
-  const required = workspace.views.filter((v) => REQUIRED.includes(v.type));
-  const approved =
-    workspace.status === 'VIEWS' &&
-    required.length === 3 &&
-    required.every((v) => v.status === 'APPROVED');
+  const approved = allApproved(workspace);
   return approved && !workspace.views.some((v) => isOpenTask(v.task)) ? 1 : 0;
 }
 
-/** The questions, on a design that is past them: answering again makes a new design. */
+/** A printed shirt's questions, on a design past them: answering again makes a new design. */
 const QUESTIONS = 'cau-hoi';
 
 /**
@@ -63,6 +66,7 @@ const QUESTIONS = 'cau-hoi';
  *
  * Each step is in the URL (`?buoc=1` to `?buoc=3`, or `?buoc=cau-hoi` for the questions), so
  * the browser's back and forward buttons move between steps. Moving on pushes a history entry.
+ * A team kit's questions are on its kit page, so there the questions lead to that page.
  */
 export default function DesignSessionPage() {
   const { id } = useParams<{ id: string }>();
@@ -72,6 +76,8 @@ export default function DesignSessionPage() {
   const [session, setSession] = useState<DesignSession | null>(null);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
   const [product, setProduct] = useState<Product>();
+  // Undefined while loading; null when the design's kit is not in the gallery any more.
+  const [kitId, setKitId] = useState<string | null>();
   const [pageError, setPageError] = useState<string | null>(null);
 
   const asked = searchParams.get('buoc');
@@ -101,6 +107,22 @@ export default function DesignSessionPage() {
   }, [user, loadSession]);
 
   const answering = session?.status === 'ANSWERING';
+  const team = !!session && session.specSnapshot.product.shirtType !== 'PRINTED';
+  const template = session?.answers.template;
+  useEffect(() => {
+    if (!team) return;
+    listTemplates()
+      .then((items) => setKitId(items.find((t) => t.id === template)?.id ?? null))
+      .catch((e: ApiError) => setPageError(e.message));
+  }, [team, template]);
+
+  const kitPage = kitId ? `/gallery/${kitId}?thiet-ke=${id}` : null;
+  useEffect(() => {
+    if (!team || !(answering || onQuestions) || kitId === undefined) return;
+    if (kitPage) router.replace(kitPage);
+    else if (!answering) router.replace(`/design/${id}`);
+  }, [team, answering, onQuestions, kitId, kitPage, id, router]);
+
   const productId = session?.specSnapshot.product.id;
   useEffect(() => {
     if (!productId || answering) return;
@@ -144,7 +166,7 @@ export default function DesignSessionPage() {
   }
 
   /** Back to the questions, filled with this design's answers. Nothing is made until they create. */
-  const toQuestions = () => router.push(`/design/${id}?buoc=${QUESTIONS}`);
+  const toQuestions = () => router.push(kitPage ?? `/design/${id}?buoc=${QUESTIONS}`);
 
   /**
    * After the questions: a saved draft stays on its own page; a first image, or asking for a
@@ -195,7 +217,21 @@ export default function DesignSessionPage() {
     );
   }
 
-  if (answering || onQuestions) {
+  if (team && answering && kitId === null) {
+    return (
+      <div className="mx-auto max-w-5xl">
+        <StepBar current={0} />
+        <p className="leading-relaxed">
+          Mẫu áo của bản nháp này không còn trong thư viện. Bạn chọn một mẫu khác để thiết kế nhé.
+        </p>
+        <Link href="/gallery" className={cn(buttonVariants(), 'mt-4')}>
+          Chọn mẫu khác
+        </Link>
+      </div>
+    );
+  }
+
+  if (!team && (answering || onQuestions)) {
     return (
       <DesignSetup
         key={session.id}
@@ -278,10 +314,16 @@ export default function DesignSessionPage() {
             )}
           </p>
         </div>
-        {current === 0 && !locked ? (
+        {team && !kitPage ? (
+          kitId === null && (
+            <Link href="/gallery" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              Chọn mẫu khác
+            </Link>
+          )
+        ) : current === 0 && !locked ? (
           <Button variant="outline" size="sm" onClick={toQuestions}>
             <ArrowLeft aria-hidden="true" />
-            Quay lại câu hỏi
+            {team ? 'Quay lại mẫu áo' : 'Quay lại câu hỏi'}
           </Button>
         ) : (
           <Button variant="outline" size="sm" onClick={toQuestions}>

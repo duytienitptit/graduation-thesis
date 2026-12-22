@@ -1,12 +1,10 @@
 'use client';
 
-import { Check, ImagePlus, X } from 'lucide-react';
+import { ImagePlus, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
-import { Modal } from '@/components/common';
-import { KitPair } from '@/components/kit/kit-preview';
 import { ColouredShirtPreview } from '@/components/shirt-preview';
 import { Button } from '@/components/ui/button';
-import { templateImageUrl, type DesignTemplate, type Product } from '@/lib/api';
+import { type Product } from '@/lib/api';
 import { type StudioFile } from '@/lib/studio-answers';
 import { cn } from '@/lib/utils';
 import { MAX_FILE_SIZE } from '@shirt-design/shared';
@@ -120,85 +118,6 @@ export function FilePick({
   );
 }
 
-export function TemplateGrid({
-  title,
-  templates,
-  selected,
-  onSelect,
-  first = 6,
-}: {
-  title: string;
-  templates: DesignTemplate[];
-  selected: string;
-  onSelect: (template: DesignTemplate) => void;
-  first?: number;
-}) {
-  const [all, setAll] = useState(false);
-  const chosen = templates.find((t) => t.id === selected);
-  // The chosen template stays in view even when it is not among the first ones.
-  const shown =
-    chosen && !templates.slice(0, first).includes(chosen)
-      ? [chosen, ...templates.slice(0, first - 1)]
-      : templates.slice(0, first);
-  const card = (template: DesignTemplate, close?: () => void) => (
-    <button
-      key={template.id}
-      type="button"
-      aria-pressed={template.id === selected}
-      onClick={() => {
-        onSelect(template);
-        close?.();
-      }}
-      className={cn(
-        'group overflow-hidden rounded-md border bg-background text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        template.id === selected
-          ? 'border-foreground ring-1 ring-foreground'
-          : 'border-border hover:border-border-strong',
-      )}
-    >
-      <span className="block aspect-square overflow-hidden bg-surface-stone">
-        {template.backImage ? (
-          <KitPair template={template} sample className="size-full" />
-        ) : (
-          <img
-            src={templateImageUrl(template) ?? undefined}
-            alt={template.name}
-            loading="lazy"
-            className="size-full object-cover"
-          />
-        )}
-      </span>
-      <span className="flex items-center gap-1 px-2 py-1.5 text-xs leading-snug font-medium">
-        {template.id === selected && <Check className="size-3 shrink-0" aria-hidden="true" />}
-        {template.name}
-      </span>
-    </button>
-  );
-  return (
-    <div className="space-y-2">
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-3">{shown.map((t) => card(t))}</div>
-      {templates.length > first && (
-        <Button
-          type="button"
-          variant="link"
-          size="xs"
-          aria-haspopup="dialog"
-          onClick={() => setAll(true)}
-        >
-          Xem tất cả {templates.length} mẫu
-        </Button>
-      )}
-      {all && (
-        <Modal title={title} close={() => setAll(false)} className="max-w-3xl">
-          <div className="grid max-h-[70vh] grid-cols-2 gap-3 overflow-y-auto pr-1 sm:grid-cols-4">
-            {templates.map((t) => card(t, () => setAll(false)))}
-          </div>
-        </Modal>
-      )}
-    </div>
-  );
-}
-
 export function ColourGrid({
   product,
   value,
@@ -209,7 +128,7 @@ export function ColourGrid({
   onChange: (id: string) => void;
 }) {
   return (
-    <div role="group" aria-label="Màu áo" className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+    <div role="group" aria-label="Màu áo" className="grid grid-cols-3 gap-2 sm:grid-cols-6">
       {product.colours.map((colour) => (
         <button
           key={colour.id}
@@ -224,11 +143,7 @@ export function ColourGrid({
           )}
         >
           <span className="block aspect-square overflow-hidden bg-surface-stone">
-            <ColouredShirtPreview
-              shirtType={product.shirtType}
-              colourHex={colour.hex}
-              className="origin-[50%_47%] scale-[1.5]"
-            />
+            <ColouredShirtPreview shirtType={product.shirtType} colourHex={colour.hex} />
           </span>
           <span className="flex min-h-8 items-center justify-center gap-1 px-1 py-1.5 leading-tight">
             <span

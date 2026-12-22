@@ -1,5 +1,6 @@
 'use client';
 
+import { PRINTED_COLOURS } from '@shirt-design/shared';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -109,10 +110,17 @@ function TechnicalGarmentSvg({ index }: { index: number }) {
 }
 
 const MODEL_ASSETS: Record<string, { base: string; mask: string }> = {
-  PRINTED: { base: '/demo/model-printed.webp', mask: '/demo/mask-printed.webp' },
+  // The blank shirt alone, with nobody in it.
+  PRINTED: { base: '/demo/shirt-white.webp', mask: '/demo/mask-printed.webp' },
   FOOTBALL: { base: '/demo/model-football.webp', mask: '/demo/mask-football.webp' },
   VOLLEYBALL: { base: '/demo/model-volleyball.webp', mask: '/demo/mask-volleyball.webp' },
 };
+
+/** The picture of a blank printed shirt, for the 6 colours on sale. Older colours are tinted. */
+export function blankShirtSrc(colourHex?: string) {
+  const colour = PRINTED_COLOURS.find((c) => c.hex === colourHex?.toLowerCase());
+  return colour ? `/demo/shirt-${colour.id}.webp` : null;
+}
 
 interface CachedModelBuffer {
   size: number;
@@ -179,11 +187,26 @@ function parseHexColour(hex: string): [number, number, number] {
   return [parseByte(clean.slice(0, 2)), parseByte(clean.slice(2, 4)), parseByte(clean.slice(4, 6))];
 }
 
+/** A shirt in one colour: the picture of the blank shirt where there is one, else a tinted photo. */
+export function ColouredShirtPreview(props: {
+  shirtType?: string;
+  colourHex?: string;
+  className?: string;
+}) {
+  const blank = props.shirtType === 'PRINTED' ? blankShirtSrc(props.colourHex) : null;
+  if (!blank) return <TintedShirtPreview {...props} />;
+  return (
+    <div className={cn('aspect-square w-full overflow-hidden bg-surface-stone', props.className)}>
+      <img src={blank} alt="" className="size-full object-cover" />
+    </div>
+  );
+}
+
 /**
  * Live studio model preview whose shirt fabric dynamically recolors to `colourHex`
  * while preserving natural folds, collar ribs, skin, shorts, and #F2F2EE stone ground.
  */
-export function ColouredShirtPreview({
+function TintedShirtPreview({
   shirtType,
   colourHex,
   className,

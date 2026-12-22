@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { standardZones, type KitInk } from '@shirt-design/shared';
+import { KIT_COLOURS, PRINTED_COLOURS, standardZones, type KitInk } from '@shirt-design/shared';
 import { ShirtType } from '../generated/prisma/enums.js';
 import { FilesPort, StoredImage } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -38,6 +38,13 @@ export interface TemplateUploads {
 /** "none" takes the live preview off: the picture is not a blank base in the standard frame. */
 const zonesFor = (ink: KitInk | 'none') =>
   ink === 'none' ? Prisma.DbNull : (standardZones(ink) as unknown as Prisma.InputJsonObject);
+
+/** The AI copies the lettering of a grouped kit's back, so the kit never goes without one. */
+const backRequired = () =>
+  new BadRequestException({
+    code: 'back-required',
+    message: 'A kit in a group needs a picture of its back',
+  });
 
 /** Gallery templates, kept in the database so managers can change them. */
 @Injectable()
@@ -105,11 +112,18 @@ export class TemplatesService {
         code: 'image-required',
         message: 'A template needs an image',
       });
+    if (input.shirtType === 'PRINTED' && !input.colour) {
+      throw new BadRequestException({
+        code: 'colour-required',
+        message: 'A print needs the colour of its shirt',
+      });
+    }
     const defaults = this.checkDefaults(
       input.shirtType,
       input.defaults ?? USUAL_DEFAULTS[input.shirtType],
     );
     const kit = this.checkKitFields(input.shirtType, input, back);
+    if (kit.kitGroup && !back) throw backRequired();
     const imageFileId = await this.storeImage(admin, front);
     const backImageFileId = back ? await this.storeImage(admin, back) : null;
     const last = await this.prisma.designTemplate.findFirst({
@@ -143,6 +157,8 @@ export class TemplatesService {
   async update(admin: AuthUser, id: string, input: TemplateChangesDto) {
     const template = await this.prisma.designTemplate.findUnique({ where: { id } });
     if (!template) throw new NotFoundException();
+    const kit = this.checkKitFields(template.shirtType, input);
+    if (kit.kitGroup && !this.hasBackImage(template)) throw backRequired();
     const data: Prisma.DesignTemplateUpdateInput = {
       ...(input.name !== undefined && { name: input.name.trim() }),
       ...(input.detail !== undefined && { detail: input.detail.trim() }),
@@ -154,7 +170,7 @@ export class TemplatesService {
       }),
       ...(input.sortOrder !== undefined && { sortOrder: input.sortOrder }),
       ...(input.active !== undefined && { active: input.active }),
-      ...this.checkKitFields(template.shirtType, input),
+      ...kit,
     };
     if (!Object.keys(data).length) {
       throw new BadRequestException({
@@ -180,10 +196,12 @@ export class TemplatesService {
     if (!image) throw new BadRequestException({ code: 'image-required', message: 'Send an image' });
     const template = await this.prisma.designTemplate.findUnique({
       where: { id },
-      select: { shirtType: true },
+      select: { shirtType: true, kitGroup: true, backImageFileId: true },
     });
     if (!template) throw new NotFoundException();
     if (side === 'back') this.checkKitFields(template.shirtType, {}, image);
+    // A new front hides the back that ships with the API, so the new back must be there first.
+    else if (template.kitGroup && !template.backImageFileId) throw backRequired();
     const fileId = await this.storeImage(admin, image);
     const data = side === 'back' ? { backImageFileId: fileId } : { imageFileId: fileId };
     const updated = await this.prisma.$transaction(async (tx) => {
@@ -194,21 +212,43 @@ export class TemplatesService {
     return adminTemplateCard(updated, this.images(updated));
   }
 
-  /** Colour, cut, sleeve, back picture and live preview belong to team kits only. */
+  /**
+   * Cut, sleeve, back picture and live preview belong to team kits only, and the group to football
+   * kits. Both kinds of shirt have a colour, each from its own list. The pictures of a grouped kit
+   * carry their own sample text, so its live preview is always off.
+   */
   private checkKitFields(shirtType: ShirtType, input: TemplateChangesDto, back?: Buffer) {
-    const { colour, cut, sleeve, previewInk } = input;
-    const sent = [colour, cut, sleeve, previewInk, back].some((value) => value !== undefined);
+    const { colour, cut, sleeve, kitGroup, previewInk } = input;
+    const sent = [cut, sleeve, previewInk, back].some((value) => value !== undefined);
     if (sent && shirtType === 'PRINTED') {
       throw new BadRequestException({
         code: 'kit-fields-only',
-        message: 'Only team kits have a colour, a cut, a sleeve and a back picture',
+        message: 'Only team kits have a cut, a sleeve and a back picture',
+      });
+    }
+    if (kitGroup !== undefined && shirtType !== 'FOOTBALL') {
+      throw new BadRequestException({
+        code: 'football-only',
+        message: 'Only football kits have a group',
+      });
+    }
+    const grouped = kitGroup !== undefined && kitGroup !== 'none';
+    const colours: readonly string[] =
+      shirtType === 'PRINTED' ? PRINTED_COLOURS.map((item) => item.id) : KIT_COLOURS;
+    if (colour !== undefined && !colours.includes(colour)) {
+      throw new BadRequestException({
+        code: 'unknown-colour',
+        message: 'This shirt type does not have that colour',
       });
     }
     return {
       ...(colour !== undefined && { colour }),
       ...(cut !== undefined && { cut }),
       ...(sleeve !== undefined && { sleeve }),
-      ...(previewInk !== undefined && { zones: zonesFor(previewInk) }),
+      ...(kitGroup !== undefined && { kitGroup: grouped ? kitGroup : null }),
+      ...(grouped
+        ? { zones: zonesFor('none') }
+        : previewInk !== undefined && { zones: zonesFor(previewInk) }),
     };
   }
 

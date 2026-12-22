@@ -3,14 +3,17 @@ import {
   Body,
   Controller,
   ConflictException,
+  Delete,
   Get,
   HttpCode,
   Param,
+  ParseEnumPipe,
   ParseUUIDPipe,
+  Query,
   Post,
 } from '@nestjs/common';
 import { IsObject, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
-import { Role } from '../generated/prisma/enums.js';
+import { Role, TaskStatus } from '../generated/prisma/enums.js';
 import { CurrentUser, Roles } from '../integrations/auth/auth.decorators.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
 import { DesignersService } from './designers.service.js';
@@ -33,6 +36,11 @@ class ViewRequestDto extends RequirementDto {
   @IsOptional()
   @IsUUID()
   expectedVersionId?: string | null;
+
+  /** The view's image the designer starts from, when the customer picked an earlier one. */
+  @IsOptional()
+  @IsUUID()
+  versionId?: string;
 }
 
 class FirstReplyDto {
@@ -90,6 +98,23 @@ export class TasksController {
     @Body() body: CloseTaskDto,
   ) {
     return this.tasks.close(user, id, body.reason);
+  }
+
+  @Roles(Role.CUSTOMER)
+  @Get('messages/inbox')
+  inbox(@CurrentUser() user: AuthUser) {
+    return this.details.listForCustomer(user);
+  }
+
+  @Roles(Role.CUSTOMER)
+  @Delete('messages/inbox/:id')
+  @HttpCode(204)
+  removeFromInbox(
+    @CurrentUser() customer: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('status', new ParseEnumPipe(TaskStatus)) status: TaskStatus,
+  ) {
+    return this.tasks.removeFromInbox(customer, id, status);
   }
 
   @Get('tasks/:id')

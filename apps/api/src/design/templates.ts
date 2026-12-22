@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import type { DesignTemplate as TemplateRow } from '../generated/prisma/client.js';
-import type { KitGroup, KitZones } from '@shirt-design/shared';
+import { PRINTED_COLOURS, type KitGroup, type KitZones } from '@shirt-design/shared';
 import type { Occasion } from './templates.data.js';
 
 export type { Occasion };
@@ -23,6 +23,15 @@ export function parseTemplateReference(reference: string): { id: string; side: T
     ? { id: id.slice(0, -BACK_SUFFIX.length), side: 'back' }
     : { id, side: 'front' };
 }
+
+/** Marks the picture of a blank printed shirt among an AI job's references, by its colour id. */
+export const BLANK_REFERENCE = 'blank:';
+
+/** The blank shirt a customer's own print goes on; null for a colour without a picture. */
+export const blankImagePath = (colourId: string) =>
+  PRINTED_COLOURS.some((colour) => colour.id === colourId)
+    ? resolve(process.cwd(), 'assets/blanks', `${colourId}.webp`)
+    : null;
 
 /** Images of the seeded templates ship with the API, which reads them to send to the image model. */
 const IMAGE_DIR = resolve(process.cwd(), 'assets/templates');

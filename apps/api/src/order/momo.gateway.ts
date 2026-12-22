@@ -1,4 +1,4 @@
-import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { BadGatewayException, Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
@@ -108,7 +108,7 @@ export class MomoGateway {
       'requestId',
       'requestType',
     ]);
-    const result = await this.call('create', { ...body, signature });
+    const result = await this.call({ ...body, signature });
     if (
       result.partnerCode !== s.partnerCode ||
       result.orderId !== id ||
@@ -138,25 +138,6 @@ export class MomoGateway {
     return { payUrl: result.payUrl };
   }
 
-  async query(id: string): Promise<MomoResult> {
-    const s = this.required();
-    const body = { partnerCode: s.partnerCode, orderId: id, requestId: randomUUID(), lang: 'vi' };
-    const signature = momoSignature(s.secretKey, { ...body, accessKey: s.accessKey }, [
-      'accessKey',
-      'orderId',
-      'partnerCode',
-      'requestId',
-    ]);
-    const result = await this.call('query', { ...body, signature });
-    if (
-      result.partnerCode !== s.partnerCode ||
-      result.orderId !== id ||
-      result.requestId !== body.requestId
-    )
-      throw new BadGatewayException({ code: 'momo-response-mismatch' });
-    return result;
-  }
-
   verifyIpn(body: MomoResult) {
     const s = this.required();
     const expected = momoSignature(s.secretKey, { ...body, accessKey: s.accessKey }, IPN_FIELDS);
@@ -171,11 +152,11 @@ export class MomoGateway {
     );
   }
 
-  private async call(path: 'create' | 'query', body: object): Promise<MomoResult> {
+  private async call(body: object): Promise<MomoResult> {
     const s = this.required();
     const host = s.environment === 'sandbox' ? 'test-payment.momo.vn' : 'payment.momo.vn';
     try {
-      const res = await fetch(`https://${host}/v2/gateway/api/${path}`, {
+      const res = await fetch(`https://${host}/v2/gateway/api/create`, {
         method: 'POST',
         redirect: 'error',
         headers: { 'Content-Type': 'application/json' },

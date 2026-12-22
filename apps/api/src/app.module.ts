@@ -15,7 +15,6 @@ import { OrderModule } from './order/order.module.js';
 import { PasswordResetModule } from './integrations/password-reset/password-reset.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RealtimeModule } from './realtime/realtime.module.js';
-import { SupportModule } from './support/support.module.js';
 import { TaskModule } from './task/task.module.js';
 
 @Module({
@@ -35,7 +34,6 @@ import { TaskModule } from './task/task.module.js';
     DesignModule,
     OrderModule,
     AdminModule,
-    SupportModule,
     HealthModule,
   ],
   providers: [

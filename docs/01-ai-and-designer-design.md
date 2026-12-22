@@ -121,11 +121,11 @@ The wording is a draft that the project owner reviewed, removing the "other spor
 - **Limit:** 20 images per account per day. Regenerating an angle counts.
 - **Upload:** customers can upload images, which are sent to AI with the prompt.
 - **Prompt:** built from answers and product specs (shirt type, colour, material). Every text on the shirt is listed with its size role and a letter-by-letter spelling, because the image model otherwise drops Vietnamese accents (owner's request, 2026-11-06).
-- **Editing:** the customer types a request in the edit box. Each edit creates a new version, and old versions stay viewable.
+- **Editing:** the customer types a request in the edit box. Each edit creates a new version, and old versions stay viewable. The customer may also draw a box around the part to change, on the front image or on any view, and the AI changes only that part (2026-12-22).
 - **Async handling:** requests enter a BullMQ queue, a worker calls the API, retries automatically on error, and reports to the customer if it still fails. The UI shows a generating state.
-- **Image API:** the test build uses Google's **Nano Banana 2** (`gemini-3.1-flash-image`), with an API key from **Google AI Studio** (owner's choice after the trial, 2026-11-06). API calls sit in a separate layer so the variant or provider can change without touching the flow. The API is only called from the backend.
+- **Image API:** Google's **Nano Banana 3** (`gemini-nano-banana-3`) since 2026-12-22 (owner's choice), with an API key from **Google AI Studio**. The trial of 2026-11-06 chose Nano Banana 2 (`gemini-3.1-flash-image`). API calls sit in a separate layer so the variant or provider can change without touching the flow. The API is only called from the backend.
 
-**Cost (third-party figures, check against Google's price list):** about $0.039 per image for Nano Banana (2.5 Flash Image), $0.067 for Nano Banana 2 at 1K, $0.134 for Pro.
+**Cost (third-party figures, check against Google's price list):** about $0.039 per image for Nano Banana (2.5 Flash Image), $0.067 for Nano Banana 2 at 1K, $0.134 for Pro. Google's price list on 2026-12-22: $0.0336 for Nano Banana 3 at 1K, plus input and thinking tokens.
 
 **[Claude's proposal]**
 - Failed generations do not count against the limit.
@@ -135,7 +135,7 @@ The wording is a draft that the project owner reviewed, removing the "other spor
 
 ## 6. Views and locking the product
 
-- Each product **must have 3 views: front, back, logo close-up**. The customer can add more views if needed.
+- Each product **must have 3 views: front, back, logo close-up**. The customer can add more views if needed. Changed 2026-12-22: a printed shirt has only the front and the close-up of its print.
 - The main image is the front angle: the OK image on the AI branch, or the final on the designer branch.
 - AI creates the other views, using the main image as reference and describing the view in the prompt, with an instruction to keep the product unchanged. The back uses the question answers on the AI branch, and the designer's back description or image on the designer branch.
 - The customer approves each angle. A rejected angle is regenerated alone, without affecting approved angles.
@@ -150,7 +150,7 @@ The wording is a draft that the project owner reviewed, removing the "other spor
 - On a printed shirt with no logo, the close-up shows the main print.
 - Extra views are chosen by typing what to show, at most 2 per product, and each counts against the daily limit.
 - Choosing a designer at the angle step creates a new task with the main image as reference and the angle named. The old task is not reopened.
-- Such a view task works for any unapproved view except the front. It skips "Agree" and the back content: the designer sends the view's image and presses "Done", and the customer approves that view as usual. Other views stay usable, and the product cannot be locked while the view task is open (owner's choice, 2026-11-09).
+- Such a view task works for any unapproved view except the front. It skips "Agree" and the back content: the designer sends the view's image in the chat, and the customer's "Duyệt ảnh này" under it puts the image in the view, approved, and ends the task (owner's choice, 2026-12-22; before, only "Done" ended it and the customer approved at the views step). If the customer does not press it, the designer can still send the final and press "Done", and the customer approves that view as usual. Other views stay usable, and the product cannot be locked while the view task is open (owner's choice, 2026-11-09).
 
 ## 7. Designer branch
 
@@ -172,13 +172,13 @@ The wording is a draft that the project owner reviewed, removing the "other spor
 - While waiting for a designer, the customer cannot keep editing with AI in the same session, to avoid two branches running in parallel.
 
 ### 7.2 Taking a task
-- The designer presses "Take task" on Telegram, or "Nhận task" in the designer area's waiting list on the web (owner's choice, 2026-11-28). Both use the same rule: the system checks the task is still open **and** the designer is still free.
-- The web waiting list shows every untaken task, oldest first, with the reference image, to every designer, also out of hours. Only a Free designer can take one. The list updates live.
+- The designer presses "Take task" on Telegram, or "Nhận task" in the designer area's waiting list on the web (owner's choice, 2026-11-28). Both use the same rule: the system checks the task is still open **and** the designer is not Paused.
+- The web waiting list shows every untaken task, newest first (since 2026-12-22), with the reference image, to every designer, also out of hours. Any designer who is not Paused can take one (changed on 2026-12-22; it was only a Free one). The list updates live.
 - The first presser gets the task and switches to Busy.
-- Later pressers are rejected with a reason (already taken / you are busy).
+- Later pressers are rejected with a reason (already taken / you are paused).
 - The others' Telegram messages change to "already taken". A task taken on the web also ends the taker's own Telegram message.
 - Check and assign must be **one atomic database operation**.
-- Each designer works on one task at a time.
+- A designer can hold several tasks at once, with no limit (owner's choice, 2026-12-22; it was one at a time). Busy means holding at least one task, and the designer is Free again when the last one ends.
 
 ### 7.3 Working
 - The customer is told someone took the task, and both chat in the system through Socket.IO. Messages are stored, and files can be sent.
@@ -210,7 +210,7 @@ Owner's choices (2026-11-06):
 - "No activity" means no message or image sent in the task, and only counts while the customer is waiting for the designer's reply.
 - When a task returns to the queue, chat history is kept for the new designer to read.
 - If a task closes because the customer went silent, the customer can return to the design session and create a new task.
-- When the manager returns or cancels a task, that designer goes to Free.
+- When the manager returns or cancels a task, that designer goes to Free if it was their last one.
 - Besides Free and Busy, the manager can set a designer to **Paused** so they receive no messages, for leave or repeated silence.
 
 Owner's choices (2026-11-09):
@@ -269,7 +269,7 @@ Run a quick trial with Nano Banana, since results may change the API choice:
 | Q3: upload or not | Yes |
 | Q4: usage limit | 20 images per account per day |
 | Q5: login required | Required |
-| Q6: which API | Nano Banana 2 for the test build |
+| Q6: which API | Nano Banana 3 since 2026-12-22 (Nano Banana 2 before) |
 
 Person 1 and Person 2 have agreed to the new split (2026-11-06). The exact locked product format and API contracts still need to be written down with them.
 

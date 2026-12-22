@@ -266,6 +266,17 @@ describe('Admin codes, customer entry and discounted deposit (no real funds)', (
     expect((record.snapshot as any).coupon.code).toBe(c.code);
     expect(await db.discountReservation.count({ where: { discountCodeId: c.id } })).toBe(1);
   });
+  it('caps a percentage on a small order so the deposit stays payable', async () => {
+    const c = await coupon({ value: 99 });
+    const id = await locked();
+    expect((await apply(id, c.code).expect(201)).body).toMatchObject({
+      total: 3331,
+      deposit: 1000,
+      canPay: true,
+      coupon: { subtotal: 190000, discountAmount: 186669 },
+    });
+    await begin(id, 3331).expect(201);
+  });
   it('validates ownership and does not trust client prices or discount amounts', async () => {
     const id = await locked();
     const c = await coupon();
@@ -309,7 +320,6 @@ describe('Admin codes, customer entry and discounted deposit (no real funds)', (
   it.each([
     { kind: 'FIXED', value: 190000 },
     { kind: 'FIXED', value: 189000 },
-    { kind: 'PERCENT', value: 99 },
     { minimumTotal: 200000 },
   ])('rejects reductions that cannot be used for this checkout: %j', async (change) => {
     const id = await locked();
@@ -372,6 +382,71 @@ describe('Admin codes, customer entry and discounted deposit (no real funds)', (
     const retried = (await begin(winner, 171000).expect(201)).body;
     expect(retried.paymentId).toBe(first.paymentId);
     expect(await db.discountReservation.count({ where: { discountCodeId: c.id } })).toBe(1);
+  });
+  it('lets one customer use a reusable code on several orders, up to its total uses', async () => {
+    const c = await coupon({ maxUses: 2 });
+    await db.discountCode.update({ where: { id: c.id }, data: { reusable: true } });
+    for (let i = 0; i < 2; i++) {
+      const id = await locked();
+      await apply(id, c.code).expect(201);
+      await begin(id, 171000).expect(201);
+    }
+    expect(await db.discountReservation.count({ where: { discountCodeId: c.id } })).toBe(2);
+    const refused = await apply(await locked(), c.code).expect(409);
+    expect(refused.body.code).toBe('coupon-exhausted');
+  });
+  it('drops an unpaid QR so the customer can change the code and get a new QR', async () => {
+    const cancel = (id: string, paymentId: string, p = customer) =>
+      request(server())
+        .post(`/deposits/${id}/cancel`)
+        .set(...auth(p))
+        .send({ paymentId });
+    const id = await locked();
+    const c = await coupon();
+    await apply(id, c.code).expect(201);
+    const old = (await begin(id, 171000).expect(201)).body;
+    expect(old).toMatchObject({ canChangeCoupon: false, canCancelQr: true });
+    await cancel(id, old.paymentId, other).expect(404);
+    await cancel(id, randomUUID()).expect(404);
+    const reopened = (await cancel(id, old.paymentId).expect(200)).body;
+    expect(reopened).toMatchObject({
+      status: 'UNPAID',
+      canChangeCoupon: true,
+      canCancelQr: false,
+      qrUrl: null,
+      paymentId: null,
+      coupon: null,
+      couponCode: null,
+      total: 190000,
+    });
+    // The code's only use is free again.
+    expect(await db.discountReservation.count({ where: { discountCodeId: c.id } })).toBe(0);
+
+    const better = await coupon({ value: 20 });
+    await apply(id, better.code).expect(201);
+    const next = (await begin(id, 152000).expect(201)).body;
+    expect(next).toMatchObject({ status: 'PENDING', total: 152000, deposit: 45600 });
+    expect(next.paymentCode).not.toBe(old.paymentCode);
+    // A second click on an old page must not drop the new QR.
+    expect((await cancel(id, old.paymentId).expect(200)).body.paymentId).toBe(next.paymentId);
+
+    // Money sent to the old QR is kept for a manager and creates no order.
+    await pay(old.paymentCode, 51300);
+    expect(
+      await db.bankWebhookReceipt.findFirst({ where: { paymentId: old.paymentId } }),
+    ).toMatchObject({ outcome: 'REVIEW', reason: 'cancelled-qr' });
+    expect((await status(id).expect(200)).body).toMatchObject({ status: 'PENDING', orderId: null });
+
+    await pay(next.paymentCode, 45600);
+    expect((await status(id).expect(200)).body).toMatchObject({
+      status: 'PAID',
+      total: 152000,
+      canCancelQr: false,
+      orderId: expect.any(String),
+    });
+    expect((await cancel(id, next.paymentId).expect(409)).body.code).toBe(
+      'deposit-not-cancellable',
+    );
   });
   it('freezes coupon and total after QR creation, even when the manager stops the code', async () => {
     const id = await locked();

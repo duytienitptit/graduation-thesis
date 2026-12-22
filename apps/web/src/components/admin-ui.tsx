@@ -45,6 +45,7 @@ const ERRORS: Record<string, string> = {
   'range-too-long': 'Khoảng ngày tối đa một năm.',
   'invalid-image': 'Tệp không phải ảnh PNG, JPG hoặc WebP. Hãy chọn ảnh khác.',
   'image-required': 'Mẫu cần một ảnh.',
+  'back-required': 'Áo trong nhóm này cần cả ảnh mặt sau, có tên và số mẫu.',
   'invalid-defaults': 'Câu trả lời mặc định của mẫu không hợp với loại áo.',
   'nothing-to-change': 'Không có gì thay đổi.',
 };

@@ -4,7 +4,6 @@ import { config } from 'dotenv';
 import { Prisma, PrismaClient, Role } from '../src/generated/prisma/client.js';
 import { hashPassword } from '../src/integrations/auth/password.js';
 import { TEMPLATES } from '../src/design/templates.data.js';
-import { standardZones } from '@shirt-design/shared';
 import { PRODUCTS } from './catalog.data.js';
 
 config({ path: resolve(import.meta.dirname, '../../../.env'), quiet: true });
@@ -57,14 +56,13 @@ try {
       create: product as unknown as Prisma.ProductCreateInput,
     });
   }
-  for (const [index, { ink, sortOrder, ...template }] of TEMPLATES.entries()) {
+  for (const [index, { sortOrder, ...template }] of TEMPLATES.entries()) {
     // Empty update: templates a manager edited or hid are kept.
     await prisma.designTemplate.upsert({
       where: { id: template.id },
       update: {},
       create: {
         ...template,
-        ...(ink && { zones: standardZones(ink) as unknown as Prisma.InputJsonObject }),
         sortOrder: sortOrder ?? index * 10,
       },
     });

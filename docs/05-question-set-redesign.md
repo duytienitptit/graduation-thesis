@@ -61,6 +61,8 @@ Defaults come from the template.
 
 ### Printed shirt
 
+> Replaced on 2026-12-22 (phase 20, round 20.11 of `02-implementation-plan.md`): a template asks only what to change, and the customer's own print asks only for the artwork or a description and the shirt colour. The table below is history.
+
 | Step | id | Kind | Change |
 |---|---|---|---|
 | 1 | `theme` | picture choice | **New, only without a template.** Động vật, Phong cảnh, Chữ nghệ thuật, Biểu tượng lớp/nhóm, Nhân vật hoạt hình tự vẽ, Họa tiết hình học, Thể thao, Khác |
@@ -76,7 +78,7 @@ Defaults come from the template.
 |---|---|---|---|
 | 1 | `team_name` | text | Kept |
 | 1 | `sample_name`, `sample_number` | text | Kept. Wording: "Tên và số in thử trên ảnh mẫu (ví dụ: TUẤN 10)", with a hint that real names and numbers are agreed when the shop calls |
-| 3 | `has_logo`, `logo_position`, `logo_upload` | choice + picture choice + upload | Position options become picture cards. Labels say "Ngực trái (người mặc)", and so on |
+| 3 | `has_logo`, `logo_position`, `logo_upload` | choice + picture choice + upload | Position options become picture cards. Labels say "Ngực trái (người mặc)", and so on. **Position and size no longer asked for football (2026-12-21, round 20.8)**: the logo takes the sample logo's place |
 | 4 | `pattern` | picture choice | Kept, with images |
 | 4 | `collar` | picture choice | Kept, with images |
 | 4 | `sponsor` | text | Kept, optional |

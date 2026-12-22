@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../app.module.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { cleanAnswers, MAX_TEXT_LENGTH, missingRequired } from './answers.js';
+import { type Answers, cleanAnswers, MAX_TEXT_LENGTH, missingRequired } from './answers.js';
 import { QUESTION_SETS } from './question-sets.js';
 import { TEMPLATES } from './templates.data.js';
 import { loginAs } from '../testing/login.js';
@@ -88,9 +88,9 @@ describe('the shopping-style questions', () => {
 
   // Whether the template exists and fits the shirt is checked against the database (templates.spec).
   it('takes a template id in the right form, or none', () => {
-    expect(
-      cleanAnswers(QUESTION_SETS.PRINTED, { template: 'printed-01-capybara-chill' }).errors,
-    ).toEqual([]);
+    expect(cleanAnswers(QUESTION_SETS.PRINTED, { template: 'trend-01-mai-tinh' }).errors).toEqual(
+      [],
+    );
     expect(cleanAnswers(FOOTBALL, { template: 'none' }).errors).toEqual([]);
     expect(cleanAnswers(FOOTBALL, { template: '../secret' }).errors[0]?.code).toBe('invalid');
     expect(cleanAnswers(FOOTBALL, { template: 7 }).errors[0]?.code).toBe('invalid');
@@ -105,15 +105,20 @@ describe('the shopping-style questions', () => {
     expect(answers).toEqual({ team_name: 'FC A' });
   });
 
-  it('asks occasion, style and theme only when starting from scratch', () => {
-    const printed = QUESTION_SETS.PRINTED;
-    const fromTemplate = missingRequired(printed, { template: 'printed-01-capybara-chill' }).map(
-      (e) => e.questionId,
-    );
-    expect(fromTemplate).not.toEqual(expect.arrayContaining(['occasion']));
-    expect(fromTemplate).not.toContain('theme');
-    const fromScratch = missingRequired(printed, { template: 'none' }).map((e) => e.questionId);
-    expect(fromScratch).toEqual(expect.arrayContaining(['occasion', 'style', 'theme']));
+  it('asks a print for its description only when it is the customer’s own', () => {
+    const missing = (answers: Answers) =>
+      missingRequired(QUESTION_SETS.PRINTED, answers).map((e) => e.questionId);
+    expect(missing({ template: 'trend-01-mai-tinh' })).toEqual([]);
+    expect(missing({ template: 'none' })).toEqual(['main_image']);
+    expect(missing({ template: 'none', main_image: 'Con mèo' })).toEqual([]);
+    expect(missing({})).toEqual(['template']);
+  });
+
+  it('asks a team kit for the occasion and style only when starting from scratch', () => {
+    const missing = (template: string) =>
+      missingRequired(FOOTBALL, { template }).map((e) => e.questionId);
+    expect(missing('custom-01-sun-group')).not.toContain('occasion');
+    expect(missing('none')).toEqual(expect.arrayContaining(['occasion', 'style']));
   });
 
   it('asks about the back only when the back is made', () => {
@@ -125,15 +130,6 @@ describe('the shopping-style questions', () => {
     expect(ids()).not.toContain('back_description');
     expect(ids('back')).toEqual(['back_description']);
     expect(missingRequired(FOOTBALL, {}, 'back').map((e) => e.questionId)).toEqual(['back_print']);
-  });
-
-  it('needs a description only for the theme "other"', () => {
-    const printed = QUESTION_SETS.PRINTED;
-    const base = { template: 'none', theme: 'animals' };
-    expect(missingRequired(printed, base).map((e) => e.questionId)).not.toContain('main_image');
-    expect(
-      missingRequired(printed, { ...base, theme: 'other' }).map((e) => e.questionId),
-    ).toContain('main_image');
   });
 
   it.each(TEMPLATES.map((t) => [t.id, t] as const))(

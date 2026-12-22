@@ -1,16 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { io } from 'socket.io-client';
 import {
   ApiError,
-  socketUrl,
   getTask,
   getTaskMessages,
   TaskDetail,
   TaskMessage,
   TaskReceipt,
 } from '@/lib/api';
+import { onSocket, socketOpen } from '@/lib/socket';
 
 /** A task and its chat, kept live over Socket.IO. */
 export function useTaskRoom(taskId: string) {
@@ -43,36 +42,40 @@ export function useTaskRoom(taskId: string) {
   }, [taskId]);
 
   useEffect(() => {
-    void reload();
-    const socket = io(socketUrl, { withCredentials: true });
-    // Reloading on connect also covers anything missed while offline.
-    socket.on('connect', () => void reload());
-    socket.on('task.message', (message: TaskMessage) => {
-      if (message.taskId !== taskId) return;
-      setMessages((current) =>
-        current.some((known) => known.id === message.id) ? current : [...current, message],
-      );
-    });
-    socket.on('task.receipt', (event: TaskReceipt) => {
-      if (event.taskId !== taskId) return;
-      setReceipts((current) => {
-        const next = { ...current };
-        for (const receipt of event.messages) {
-          // "Received" must not undo a "seen" that came first.
-          next[receipt.id] = {
-            ...receipt,
-            seenAt: receipt.seenAt ?? next[receipt.id]?.seenAt ?? null,
-          };
+    if (!socketOpen()) void reload();
+    return onSocket({
+      // Reloading on connect also covers anything missed while offline.
+      connect: () => void reload(),
+      'task.message': (message: TaskMessage) => {
+        if (message.taskId !== taskId) return;
+        setMessages((current) =>
+          current.some((known) => known.id === message.id) ? current : [...current, message],
+        );
+        // A final also changes the task, which decides what can be done next.
+        if (message.kind === 'FINAL') {
+          // Set at once, so the new final never shows as an old one while the task loads.
+          setTask((current) => current && { ...current, finalVersionId: message.versionId });
+          void reloadTask();
         }
-        return next;
-      });
+      },
+      'task.receipt': (event: TaskReceipt) => {
+        if (event.taskId !== taskId) return;
+        setReceipts((current) => {
+          const next = { ...current };
+          for (const receipt of event.messages) {
+            // "Received" must not undo a "seen" that came first.
+            next[receipt.id] = {
+              ...receipt,
+              seenAt: receipt.seenAt ?? next[receipt.id]?.seenAt ?? null,
+            };
+          }
+          return next;
+        });
+      },
+      'design.task': (event: { taskId: string }) => {
+        if (event.taskId === taskId) void reloadTask();
+      },
     });
-    socket.on('design.task', (event: { taskId: string }) => {
-      if (event.taskId === taskId) void reloadTask();
-    });
-    return () => {
-      socket.disconnect();
-    };
   }, [reload, reloadTask, taskId]);
 
   const withReceipts = useMemo(

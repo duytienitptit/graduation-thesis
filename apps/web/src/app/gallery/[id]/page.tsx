@@ -1,10 +1,14 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { ErrorNote } from '@/components/error-note';
-import { KitPage } from '@/components/kit/kit-page';
+import { KitFromDesign, KitPage } from '@/components/kit/kit-page';
 import { loadTemplates } from '@/lib/templates-server';
 
-type Props = { params: Promise<{ id: string }> };
+type Props = {
+  params: Promise<{ id: string }>;
+  /** `thiet-ke`: the design whose choices the page opens with. */
+  searchParams: Promise<{ 'thiet-ke'?: string }>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -13,8 +17,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 /** One team kit. A printed shirt has no page of its own: its sample opens in the studio. */
-export default async function Kit({ params }: Props) {
+export default async function Kit({ params, searchParams }: Props) {
   const { id } = await params;
+  const design = (await searchParams)['thiet-ke'];
   const templates = await loadTemplates();
   if (!templates)
     return (
@@ -25,5 +30,9 @@ export default async function Kit({ params }: Props) {
   const template = templates.find((t) => t.id === id);
   if (!template) notFound();
   if (template.shirtType === 'PRINTED') redirect(`/studio?mau=${template.id}`);
-  return <KitPage key={template.id} template={template} />;
+  return design ? (
+    <KitFromDesign key={design} designId={design} template={template} />
+  ) : (
+    <KitPage key={template.id} template={template} />
+  );
 }

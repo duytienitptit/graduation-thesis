@@ -30,12 +30,10 @@ import {
   ShirtType,
   TaskMessageKind,
   TaskStatus,
-  TicketStatus,
 } from '../src/generated/prisma/client.js';
 import type { SpecSnapshot } from '../src/design/design-session.service.js';
 import { DESIGN_COLOUR } from '../src/design/design-session.service.js';
 import { sizeSummary, type Member } from '../src/design/roster.js';
-import { standardZones } from '@shirt-design/shared';
 import { TEMPLATES } from '../src/design/templates.data.js';
 import { hashPassword } from '../src/integrations/auth/password.js';
 import type { Product } from '../src/integrations/catalog/catalog.port.js';
@@ -97,10 +95,7 @@ function addHours(date: Date, hours: number): Date {
 // ---------------------------------------------------------------------------
 // Image helpers: read local WebP/JPG assets and generate realistic variants
 // ---------------------------------------------------------------------------
-const ROOT_DIR = resolve(import.meta.dirname, '../../..');
 const TEMPLATE_DIR = resolve(import.meta.dirname, '../assets/templates');
-const VIEW_DIR = resolve(ROOT_DIR, 'trial/output/views');
-const LOCKED_DIR = resolve(ROOT_DIR, 'trial/output/locked');
 
 const assetCache = new Map<string, Buffer>();
 
@@ -156,16 +151,9 @@ async function editedVariant(templateId: string, variantIndex: number): Promise<
   return buf;
 }
 
-async function backImage(
-  shirtType: ShirtType,
-  alt = false,
-): Promise<{ buf: Buffer; mime: string }> {
-  if (shirtType === 'PRINTED') {
-    const file = alt ? resolve(LOCKED_DIR, 'P-BACK.jpg') : resolve(VIEW_DIR, 'printed-back.jpg');
-    return { buf: await loadAsset(file), mime: 'image/jpeg' };
-  }
-  const file = alt ? resolve(LOCKED_DIR, 'F-BACK.jpg') : resolve(VIEW_DIR, 'football-back.jpg');
-  return { buf: await loadAsset(file), mime: 'image/jpeg' };
+/** A kit's own back picture. A printed shirt is drawn from the front only and has none. */
+async function backImage(templateId: string): Promise<{ buf: Buffer; mime: string }> {
+  return { buf: await templateImage(`${templateId}-back`), mime: 'image/webp' };
 }
 
 /** Uploads a file to MinIO and inserts a READY FileObject row. */
@@ -431,8 +419,6 @@ const BANK_ACCOUNT = {
   accountName: 'CONG TY TNHH FAXTECH',
 };
 
-const HIDDEN_TEMPLATE_IDS = new Set(['printed-34-broken-prayer', 'football-46-tan-black']);
-
 async function main() {
   await wipeAll();
 
@@ -632,7 +618,7 @@ async function main() {
 
   // Templates
   for (const [index, t] of TEMPLATES.entries()) {
-    const active = t.active !== false && !HIDDEN_TEMPLATE_IDS.has(t.id);
+    const active = t.active !== false;
     await prisma.designTemplate.create({
       data: {
         id: t.id,
@@ -644,10 +630,7 @@ async function main() {
         defaults: t.defaults as Prisma.InputJsonObject,
         promptHint: t.promptHint,
         colour: t.colour,
-        cut: t.cut,
-        sleeve: t.sleeve,
         kitGroup: t.kitGroup,
-        ...(t.ink && { zones: standardZones(t.ink) as unknown as Prisma.InputJsonObject }),
         active,
         sortOrder: t.sortOrder ?? index * 10,
         createdAt: launchDate,
@@ -693,7 +676,7 @@ async function main() {
       maxUses: 10,
       expiresAt: new Date(NOW.getTime() + 20 * DAY_MS),
       active: true,
-      note: 'Ưu đãi cho các đội bóng đá & bóng chuyền phong trào',
+      note: 'Ưu đãi cho các đội bóng đá phong trào',
       createdById: U.admin2.id,
       createdAt: vnTime(22, 11, 30),
     },
@@ -757,7 +740,7 @@ async function main() {
     daysAgo: number;
     hour: number;
     customerKey: string;
-    productId: 'printed-shirt' | 'football-shirt' | 'volleyball-shirt';
+    productId: 'printed-shirt' | 'football-shirt';
     colourId?: string;
     materialId: string;
     templateId: string;
@@ -770,7 +753,8 @@ async function main() {
       requirement: string;
       customerMsgs: string[];
       designerMsgs: string[];
-      backDescription: string;
+      /** Team kits only: a printed shirt has no back. */
+      backDescription?: string;
       takeMins: number;
       workHours: number;
       requeuedByKey?: string;
@@ -804,17 +788,12 @@ async function main() {
       hour: 10,
       customerKey: 'cust2',
       productId: 'printed-shirt',
-      colourId: 'white',
+      colourId: 'navy',
       materialId: 'cotton',
-      templateId: 'printed-01-capybara-chill',
-      answersExtra: {
-        has_text: 'yes',
-        text_content: '12A1 CHILL ĐI',
-        back_print: 'printed',
-        back_description: 'Danh sách 38 bạn lớp 12A1 xếp hình trái tim nhỏ sau gáy',
-      },
+      templateId: 'graphic-08-class-of-2026',
+      answersExtra: { main_image: 'Thêm dòng chữ 12A1 nhỏ dưới hình tròn' },
       members: makePrintedRoster({ S: 8, M: 14, L: 10, XL: 4, '2XL': 2 }),
-      aiEdits: ['Đổi dòng chữ bên dưới thành 12A1 CHILL ĐI rõ nét hơn'],
+      aiEdits: ['Làm dòng chữ 12A1 rõ nét hơn'],
       couponKey: 'KHAITRUONG10',
       provider: 'SEPAY',
       contactName: 'Lê Thu Hiền',
@@ -823,9 +802,9 @@ async function main() {
       orderNote: 'Giao giờ hành chính trước 16h để lớp phát trước lễ 20/11',
       targetStatus: OrderStatus.SHIPPED,
       confirmAdminKey: 'admin1',
-      confirmNote: 'Đã gọi xác nhận đủ 38 áo cotton trắng, thống nhất in chữ 12A1 sắc nét.',
+      confirmNote: 'Đã gọi xác nhận đủ 38 áo cotton xanh navy, thống nhất in chữ 12A1 sắc nét.',
       handoffNote:
-        'Đơn lớp 12A1 — 38 áo cotton 100% trắng. Kiểm tra kỹ lỗi chính tả chữ CHILL ĐI mặt trước và danh sách nhỏ mặt sau.',
+        'Đơn lớp 12A1 — 38 áo cotton 100% xanh navy. Kiểm tra kỹ dòng chữ 12A1 dưới hình in.',
       prodKey: 'prod1',
       shipNote: 'Đã giao tận cổng trường THPT Lê Hồng Phong, lớp trưởng đã kiểm đủ 38 áo.',
     },
@@ -835,7 +814,7 @@ async function main() {
       customerKey: 'cust1',
       productId: 'football-shirt',
       materialId: 'cool-knit',
-      templateId: 'football-04-red-navy',
+      templateId: 'custom-06-red-triangle',
       answersExtra: {
         team_name: 'FC PHỐ NÚI',
         sample_name: 'MINH KHANG',
@@ -870,7 +849,7 @@ async function main() {
       customerKey: 'cust3',
       productId: 'football-shirt',
       materialId: 'mesh',
-      templateId: 'football-01-yellow-blue',
+      templateId: 'custom-09-yellow-maze',
       answersExtra: {
         team_name: 'FC SÔNG HÀN',
         sample_name: 'TUẤN ANH',
@@ -916,31 +895,27 @@ async function main() {
       daysAgo: 25,
       hour: 15,
       customerKey: 'cust4',
-      productId: 'volleyball-shirt',
+      productId: 'football-shirt',
       materialId: 'mesh',
-      templateId: 'volleyball-04-white-cyan',
+      templateId: 'custom-12-white-nam-long',
       answersExtra: {
-        team_name: 'UEH VOLLEY',
+        team_name: 'NỮ UEH',
         sample_name: 'PHƯƠNG THẢO',
         sample_number: '9',
         has_logo: 'yes',
         logo_position: 'left-chest',
-        number_position: 'both',
-        libero: 'yes',
-        libero_note: 'Áo libero màu xanh navy đậm (số 1)',
       },
       members: makeTeamRoster(14, 'female', 0),
-      aiEdits: ['Đổi số áo mặt trước nhỏ gọn ở giữa ngực dưới logo'],
+      aiEdits: ['Đổi số áo mặt trước nhỏ gọn hơn dưới logo'],
       provider: 'SEPAY',
       contactName: 'Nguyễn Phương Thảo',
       phone: '0978234510',
       deliveryAddress: '59C Nguyễn Đình Chiểu, Phường Võ Thị Sáu, Quận 3, TP. Hồ Chí Minh',
-      orderNote: 'Nhớ làm riêng 1 áo Libero số 1 màu xanh navy nhé shop',
+      orderNote: 'Nhớ kiểm tra giúp áo thủ môn số 1 nhé shop',
       targetStatus: OrderStatus.SHIPPED,
       confirmAdminKey: 'admin2',
-      confirmNote: 'Chị Thảo xác nhận 13 áo trắng sóng xanh + 1 áo Libero số 1 xanh navy.',
-      handoffNote:
-        '14 bộ bóng chuyền nữ UEH Volley (13 trắng + 1 Libero số 1 màu navy). In số cả hai mặt.',
+      confirmNote: 'Chị Thảo xác nhận đủ 14 bộ trắng tay đỏ, kiểm tra đúng tên số từng bạn.',
+      handoffNote: '14 bộ bóng đá nữ UEH, áo trắng tay đỏ. In tên + số sau lưng theo danh sách.',
       prodKey: 'prod1',
       shipNote: 'Đã giao tận cổng cơ sở A UEH, chị Thảo đã ký nhận.',
     },
@@ -951,15 +926,10 @@ async function main() {
       productId: 'printed-shirt',
       colourId: 'navy',
       materialId: 'cool-knit',
-      templateId: 'printed-15-chay-deadline',
-      answersExtra: {
-        has_text: 'yes',
-        text_content: 'TECHVINA TEAM',
-        back_print: 'printed',
-        back_description: 'Logo TechVina nhỏ sau cổ áo màu trắng',
-      },
+      templateId: 'trend-26-hop-gi-hop-hoai',
+      answersExtra: { main_image: 'Thêm dòng chữ TECHVINA TEAM nhỏ bên dưới' },
       members: makePrintedRoster({ S: 6, M: 18, L: 16, XL: 8, '2XL': 4 }),
-      aiEdits: ['Thay chữ DEADLINE thành TECHVINA TEAM giữ nguyên chú vịt dễ thương'],
+      aiEdits: ['Làm dòng chữ TECHVINA TEAM đậm hơn, giữ nguyên hình bộ xương'],
       couponKey: 'AOLOP100K',
       provider: 'SEPAY',
       contactName: 'Phạm Đức Mạnh',
@@ -984,10 +954,10 @@ async function main() {
       productId: 'printed-shirt',
       colourId: 'black',
       materialId: 'cvc',
-      templateId: 'printed-02-neko-ramen',
-      answersExtra: { has_text: 'yes', text_content: 'SAIGON SNAP CLUB', back_print: 'plain' },
+      templateId: 'graphic-02-no-rush',
+      answersExtra: { main_image: 'Thêm dòng chữ SAIGON SNAP CLUB nhỏ bên dưới' },
       members: makePrintedRoster({ S: 4, M: 10, L: 8, XL: 3 }),
-      aiEdits: ['Thêm dòng chữ SAIGON SNAP CLUB kiểu retro dưới bát mì'],
+      aiEdits: ['Thêm dòng chữ SAIGON SNAP CLUB kiểu retro dưới khối chữ'],
       designerFlow: {
         designerKey: 'des2',
         requirement:
@@ -1000,7 +970,6 @@ async function main() {
           'Chào chị Quỳnh Như, em đã xử lý tách nền halftone mượt vào vải đen, gửi chị duyệt thử ạ.',
           'Cảm ơn chị, em đã gửi bản hoàn thiện nét cao sẵn sàng in ạ!',
         ],
-        backDescription: 'Mặt sau để trơn hoàn toàn trên nền vải cotton CVC màu đen.',
         takeMins: 15,
         workHours: 2.1,
       },
@@ -1022,7 +991,7 @@ async function main() {
       customerKey: 'cust7',
       productId: 'football-shirt',
       materialId: 'cool-knit',
-      templateId: 'football-15-royal-blue-white',
+      templateId: 'custom-07-blue-grunge',
       answersExtra: {
         team_name: 'BK IT UNITED',
         sample_name: 'HOÀNG LONG',
@@ -1046,19 +1015,17 @@ async function main() {
       daysAgo: 17,
       hour: 11,
       customerKey: 'cust8',
-      productId: 'volleyball-shirt',
+      productId: 'football-shirt',
       materialId: 'cool-knit',
-      templateId: 'volleyball-06-yellow-blue',
+      templateId: 'custom-09-yellow-maze',
       answersExtra: {
         team_name: 'CLB BÌNH THẠNH',
         sample_name: 'NGỌC ÁNH',
         sample_number: '12',
         has_logo: 'no',
-        number_position: 'both',
-        libero: 'no',
       },
       members: makeTeamRoster(22, 'mixed', 4),
-      aiEdits: ['Tăng độ tương phản tia chớp xanh vàng ở ngực áo'],
+      aiEdits: ['Tăng độ tương phản họa tiết mê cung ở thân áo'],
       couponKey: 'KHAITRUONG10',
       provider: 'SEPAY',
       contactName: 'Trịnh Ngọc Ánh',
@@ -1067,9 +1034,8 @@ async function main() {
       orderNote: 'Cần giao trước chủ nhật để kịp khai mạc giải',
       targetStatus: OrderStatus.SHIPPED,
       confirmAdminKey: 'admin1',
-      confirmNote:
-        'Chị Ngọc Ánh xác nhận 22 bộ bóng chuyền hỗn hợp nam nữ, giao gấp trước cuối tuần.',
-      handoffNote: '22 bộ bóng chuyền CLB Bình Thạnh (ưu tiên tiến độ). Số in 2 mặt rõ nét.',
+      confirmNote: 'Chị Ngọc Ánh xác nhận 22 bộ bóng đá hỗn hợp nam nữ, giao gấp trước cuối tuần.',
+      handoffNote: '22 bộ bóng đá CLB Bình Thạnh (ưu tiên tiến độ). Số in rõ nét.',
       prodKey: 'prod2',
       shipNote: 'Đã giao tận nhà thi đấu Bình Thạnh đúng hẹn.',
     },
@@ -1078,12 +1044,12 @@ async function main() {
       hour: 16,
       customerKey: 'cust2',
       productId: 'printed-shirt',
-      colourId: 'yellow',
+      colourId: 'white',
       materialId: 'cotton',
-      templateId: 'printed-26-cheems-bonk',
-      answersExtra: { has_text: 'yes', text_content: 'NHÓM ĐỒ ÁN K22', back_print: 'plain' },
+      templateId: 'trend-11-van-on-ma',
+      answersExtra: { main_image: 'Thêm dòng chữ NHÓM ĐỒ ÁN K22 bên dưới' },
       members: makePrintedRoster({ S: 3, M: 6, L: 4, XL: 2 }),
-      aiEdits: ['Đổi chữ BONK! thành NHÓM ĐỒ ÁN K22'],
+      aiEdits: ['Làm dòng chữ NHÓM ĐỒ ÁN K22 to hơn một chút'],
       provider: 'MOMO',
       contactName: 'Lê Thu Hiền',
       phone: '0912348701',
@@ -1091,8 +1057,9 @@ async function main() {
       orderNote: 'Khách cũ đặt thêm cho nhóm bạn thân',
       targetStatus: OrderStatus.SHIPPED,
       confirmAdminKey: 'admin2',
-      confirmNote: 'Bạn Hiền đặt lần 2, xác nhận nhanh 15 áo cotton vàng.',
-      handoffNote: '15 áo cotton 100% vàng hình Cheems — khách quen ưu tiên kiểm tra màu in tươi.',
+      confirmNote: 'Bạn Hiền đặt lần 2, xác nhận nhanh 15 áo cotton trắng.',
+      handoffNote:
+        '15 áo cotton 100% trắng hình chú cún Vẫn ổn mà — khách quen ưu tiên kiểm tra màu in tươi.',
       prodKey: 'prod1',
       shipNote: 'Giao nội thành Q5 thành công.',
     },
@@ -1105,29 +1072,22 @@ async function main() {
       productId: 'printed-shirt',
       colourId: 'white',
       materialId: 'cool-knit',
-      templateId: 'printed-03-fly-high',
-      answersExtra: {
-        has_text: 'yes',
-        text_content: 'TECHVINA RUN 2026',
-        back_print: 'printed',
-        back_description: 'Danh sách nhà tài trợ và cự ly 5KM / 10KM ở lưng áo',
-      },
+      templateId: 'trend-13-tuan-sau-se-khac',
+      answersExtra: { main_image: 'Thêm dòng chữ TECHVINA RUN 2026 bên dưới' },
       members: makePrintedRoster({ S: 10, M: 22, L: 20, XL: 10, '2XL': 4 }),
-      aiEdits: ['Sửa tiêu đề thành TECHVINA RUN 2026 phong cách thể thao năng động'],
+      aiEdits: ['Làm dòng chữ TECHVINA RUN 2026 thể thao, năng động hơn'],
       designerFlow: {
         designerKey: 'des4',
         requirement:
-          'Chỉnh bố cục mặt trước và vẽ dàn trang mặt sau gồm mốc cự ly 5KM / 10KM cùng logo công ty.',
+          'Chỉnh bố cục hình in và thêm mốc cự ly 5KM / 10KM bên dưới dòng chữ TECHVINA RUN 2026.',
         customerMsgs: [
-          'Anh gửi bố cục mặt sau nhé, để chữ 5KM - 10KM nhỏ gọn bên dưới logo TechVina.',
+          'Em để chữ 5KM - 10KM nhỏ gọn bên dưới tên giải nhé.',
           'Quá chuẩn em ơi, anh chốt mẫu này để kịp đặt đợt Black Friday!',
         ],
         designerMsgs: [
-          'Chào anh Mạnh, em đã lên mẫu chỉnh mặt trước và dựng layout lưng áo rất thoáng ạ.',
+          'Chào anh Mạnh, em đã chỉnh bố cục và thêm mốc cự ly, nhìn rất thoáng ạ.',
           'Dạ em đã hoàn tất file chuẩn in cho anh, chúc giải chạy công ty thành công ạ!',
         ],
-        backDescription:
-          'Lưng áo trắng in cụm logo TechVina Run 2026 màu xanh dương kèm dải chữ 5KM · 10KM căn giữa ngang vai.',
         takeMins: 18,
         workHours: 4.5,
       },
@@ -1152,7 +1112,7 @@ async function main() {
       customerKey: 'cust3',
       productId: 'football-shirt',
       materialId: 'cool-knit',
-      templateId: 'football-06-blue-black',
+      templateId: 'custom-07-blue-grunge',
       answersExtra: {
         team_name: 'FC HÀN GIANG',
         sample_name: 'QUANG HẢI',
@@ -1161,7 +1121,8 @@ async function main() {
         logo_position: 'left-chest',
       },
       members: makeTeamRoster(28, 'male', 5),
-      aiEdits: ['Chỉnh viền cam bên sườn đậm và sắc hơn'],
+      aiEdits: ['Chỉnh viền bên sườn đậm và sắc hơn'],
+      viewTaskDesignerKey: 'des2',
       failedAiAttempt: true,
       couponKey: 'BLACKFRIDAY15',
       provider: 'SEPAY',
@@ -1172,7 +1133,7 @@ async function main() {
       targetStatus: OrderStatus.PRODUCED,
       confirmAdminKey: 'admin2',
       confirmNote: 'Anh Tuấn Anh đặt tiếp 28 bộ giải mở rộng, đã đối chiếu danh sách 28 cầu thủ.',
-      handoffNote: '28 bộ đá bóng xanh đen viền cam FC Hàn Giang. Kiểm tra kỹ 3 áo size 2XL.',
+      handoffNote: '28 bộ đá bóng xanh dương FC Hàn Giang. Kiểm tra kỹ 3 áo size 2XL.',
       prodKey: 'prod2',
     },
     {
@@ -1180,30 +1141,24 @@ async function main() {
       hour: 11,
       customerKey: 'cust9',
       productId: 'printed-shirt',
-      colourId: 'black',
+      colourId: 'navy',
       materialId: 'cotton',
-      templateId: 'printed-47-kyoto-night',
-      answersExtra: {
-        has_text: 'yes',
-        text_content: 'KAIRO COFFEE',
-        back_print: 'printed',
-        back_description: 'Dòng chữ EST. 2024 · SPECIALTY COFFEE nhỏ giữa lưng',
-      },
+      templateId: 'trend-28-ca-phe-la-mau',
+      answersExtra: { main_image: 'Thêm dòng chữ KAIRO COFFEE nhỏ bên dưới' },
       members: makePrintedRoster({ S: 6, M: 12, L: 10, XL: 4 }),
-      aiEdits: ['Thay chữ KYOTO thành KAIRO COFFEE theo font tối giản Nhật Bản'],
+      aiEdits: ['Làm dòng chữ KAIRO COFFEE gọn và cân giữa hơn'],
       designerFlow: {
         designerKey: 'des1',
         requirement:
-          'Chuyển hình in sang 2 màu trắng kem và đỏ đô để in lụa lên áo đồng phục quán cà phê màu đen thật bền màu.',
+          'Chuyển hình in sang 2 màu trắng kem và đỏ đô để in lụa lên áo đồng phục quán cà phê màu xanh navy thật bền màu.',
         customerMsgs: [
           'Quán mình giặt áo mỗi ngày nên nhờ bạn tinh giản màu để in lụa bền nhất nhé.',
           'Nhìn sang xịn lắm bạn! Mình chốt nha.',
         ],
         designerMsgs: [
-          'Chào anh Đạt, em đã rút gọn bảng màu còn trắng kem + đỏ đô chuẩn in lụa, giữ nguyên tinh thần tối giản ạ.',
+          'Chào anh Đạt, em đã rút gọn bảng màu còn trắng kem + đỏ đô chuẩn in lụa, giữ nguyên chú dơi ạ.',
           'Em đã xuất file tách màu sẵn cho xưởng in rồi ạ!',
         ],
-        backDescription: 'In dòng chữ nhỏ KAIRO COFFEE · EST. 2024 màu trắng kem cách cổ sau 7cm.',
         takeMins: 28,
         workHours: 2.8,
       },
@@ -1226,7 +1181,7 @@ async function main() {
       customerKey: 'cust7',
       productId: 'football-shirt',
       materialId: 'mesh',
-      templateId: 'football-19-navy-white',
+      templateId: 'custom-05-navy-zigzag',
       answersExtra: {
         team_name: 'BÁCH KHOA FC',
         sample_name: 'HOÀNG LONG',
@@ -1245,7 +1200,7 @@ async function main() {
       orderNote: 'Đặt cho liên quân khoa CNTT đá giải sinh viên toàn thành',
       targetStatus: OrderStatus.IN_PRODUCTION,
       confirmAdminKey: 'admin1',
-      confirmNote: 'Bạn Long chốt 32 bộ thun mè xanh dương phối trắng, áp dụng BLACKFRIDAY15.',
+      confirmNote: 'Bạn Long chốt 32 bộ thun mè xanh navy, áp dụng BLACKFRIDAY15.',
       handoffNote:
         '32 bộ đá bóng Bách Khoa FC, vải thun mè. Kiểm tra đủ số từ 1 đến 32 không trùng.',
       prodKey: 'prod2',
@@ -1255,13 +1210,12 @@ async function main() {
       hour: 16,
       customerKey: 'cust1',
       productId: 'printed-shirt',
-      colourId: 'black',
+      colourId: 'navy',
       materialId: 'cotton',
-      templateId: 'printed-12-cr7-bicycle',
-      answersExtra: { has_text: 'yes', text_content: 'LEGEND 7', back_print: 'plain' },
+      templateId: 'trend-20-treo-tren-khong',
+      answersExtra: { main_image: 'Thêm dòng chữ LEGEND 7 bên dưới' },
       members: makePrintedRoster({ S: 2, M: 8, L: 8, XL: 4, '2XL': 2 }),
-      aiEdits: ['Chỉnh chữ LEGEND 7 màu vàng ánh kim nổi bật hơn trên áo đen'],
-      viewTaskDesignerKey: 'des2',
+      aiEdits: ['Chỉnh chữ LEGEND 7 màu vàng ánh kim nổi bật hơn trên áo navy'],
       couponKey: 'VIPKHACHQUEN',
       provider: 'MOMO',
       contactName: 'Nguyễn Minh Khang',
@@ -1270,9 +1224,9 @@ async function main() {
       orderNote: 'Đặt cho hội cổ động viên xem bóng đá cuối tuần',
       targetStatus: OrderStatus.IN_PRODUCTION,
       confirmAdminKey: 'admin2',
-      confirmNote: 'Anh Khang khách quen đặt 24 áo cotton đen, xưởng đang lên chuyền in.',
+      confirmNote: 'Anh Khang khách quen đặt 24 áo cotton xanh navy, xưởng đang lên chuyền in.',
       handoffNote:
-        '24 áo cotton đen in hình xe đạp chổng ngược LEGEND 7. Dùng mực nhũ vàng theo góc cận cảnh đã duyệt.',
+        '24 áo cotton xanh navy in hình chú dê đánh đầu, chữ LEGEND 7. Dùng mực nhũ vàng theo góc cận cảnh đã duyệt.',
       prodKey: 'prod1',
     },
     {
@@ -1282,8 +1236,8 @@ async function main() {
       productId: 'printed-shirt',
       colourId: 'white',
       materialId: 'cvc',
-      templateId: 'printed-35-ukiyoe-wave',
-      answersExtra: { has_text: 'no', back_print: 'plain' },
+      templateId: 'graphic-04-saigon-social-club',
+      answersExtra: {},
       members: makePrintedRoster({ S: 5, M: 8, L: 5 }),
       aiEdits: [],
       provider: 'MOMO',
@@ -1301,35 +1255,30 @@ async function main() {
       daysAgo: 7,
       hour: 10,
       customerKey: 'cust4',
-      productId: 'volleyball-shirt',
+      productId: 'football-shirt',
       materialId: 'mesh',
-      templateId: 'volleyball-08-mint-black',
+      templateId: 'custom-08-green-arrow',
       answersExtra: {
-        team_name: 'UEH VOLLEY B',
+        team_name: 'NỮ UEH B',
         sample_name: 'LAN ANH',
         sample_number: '6',
         has_logo: 'yes',
         logo_position: 'left-chest',
-        number_position: 'both',
-        libero: 'yes',
-        libero_note: 'Áo libero số 2 màu hồng phấn',
       },
       members: makeTeamRoster(16, 'female', 6),
-      aiEdits: ['Chỉnh họa tiết vệt chéo xanh ngọc sáng hơn một chút'],
+      aiEdits: ['Chỉnh họa tiết xanh lá sáng hơn một chút'],
       designerFlow: {
         designerKey: 'des3',
-        requirement:
-          'Chỉnh giúp viền cổ màu hồng phấn dịu hơn và đồng bộ phông số áo cho đội hình 2.',
+        requirement: 'Chỉnh giúp viền cổ dịu màu hơn và đồng bộ phông số áo cho đội hình 2.',
         customerMsgs: [
-          'Nhờ bạn làm màu hồng viền cổ nhẹ tay hơn để hợp với màu xanh ngọc nha.',
+          'Nhờ bạn làm viền cổ nhẹ tay hơn để hợp với màu xanh lá nha.',
           'Mẫu này đẹp dịu dàng đúng ý cả đội rồi, cảm ơn bạn!',
         ],
         designerMsgs: [
-          'Chào Thảo, mình gửi bản chỉnh tone hồng pastel dịu mắt hơn kèm số áo mảnh thể thao nhé.',
-          'Mình đã xuất file in sắc nét kèm ghi chú áo Libero riêng rồi nhé!',
+          'Chào Thảo, mình gửi bản chỉnh viền cổ dịu mắt hơn kèm số áo mảnh thể thao nhé.',
+          'Mình đã xuất file in sắc nét kèm ghi chú áo thủ môn rồi nhé!',
         ],
-        backDescription:
-          'Lưng xanh ngọc trơn, in tên và số màu đen viền trắng. Riêng áo Libero số 2 in nền hồng phấn.',
+        backDescription: 'Lưng xanh lá theo mẫu, in tên và số đúng kiểu chữ của áo theo danh sách.',
         takeMins: 35,
         workHours: 3.6,
         requeuedByKey: 'des4',
@@ -1344,25 +1293,22 @@ async function main() {
       targetStatus: OrderStatus.IN_PRODUCTION,
       confirmAdminKey: 'admin2',
       confirmNote: 'Chị Thảo chốt 16 bộ đội hình B, đã xác nhận size nữ form vừa.',
-      handoffNote:
-        '16 bộ bóng chuyền nữ xanh ngọc UEH Volley B (15 chính + 1 Libero số 2 hồng phấn).',
+      handoffNote: '16 bộ bóng đá nữ UEH đội B, áo xanh lá. In tên + số theo danh sách.',
       prodKey: 'prod2',
     },
     {
       daysAgo: 6,
       hour: 15,
       customerKey: 'cust8',
-      productId: 'volleyball-shirt',
+      productId: 'football-shirt',
       materialId: 'cool-knit',
-      templateId: 'volleyball-09-white-red-blue',
+      templateId: 'custom-12-white-nam-long',
       answersExtra: {
-        team_name: 'THỦ ĐỨC SPIKERS',
+        team_name: 'THỦ ĐỨC UNITED',
         sample_name: 'NGỌC ÁNH',
         sample_number: '5',
         has_logo: 'yes',
         logo_position: 'centre-chest',
-        number_position: 'both',
-        libero: 'no',
       },
       members: makeTeamRoster(20, 'mixed', 9),
       aiEdits: ['Thêm logo giữa ngực trên số áo'],
@@ -1374,8 +1320,8 @@ async function main() {
       orderNote: 'Đóng gói riêng áo nam và áo nữ giúp mình',
       targetStatus: OrderStatus.RECEIVED,
       confirmAdminKey: 'admin1',
-      confirmNote: 'Đã gọi xác nhận 20 bộ bóng chuyền Thủ Đức Spikers, vải thun lạnh.',
-      handoffNote: '20 bộ bóng chuyền Thủ Đức Spikers, đóng riêng 2 túi nam/nữ.',
+      confirmNote: 'Đã gọi xác nhận 20 bộ bóng đá Thủ Đức United, vải thun lạnh.',
+      handoffNote: '20 bộ bóng đá Thủ Đức United, đóng riêng 2 túi nam/nữ.',
       prodKey: 'prod1',
     },
     {
@@ -1385,10 +1331,10 @@ async function main() {
       productId: 'printed-shirt',
       colourId: 'white',
       materialId: 'cotton',
-      templateId: 'printed-44-full-topping',
-      answersExtra: { has_text: 'yes', text_content: '11A3 FULL TOPPING', back_print: 'plain' },
+      templateId: 'trend-24-tra-sua-truoc-da',
+      answersExtra: { main_image: 'Thêm dòng chữ LỚP 11A3 bên dưới' },
       members: makePrintedRoster({ S: 9, M: 16, L: 10, XL: 5 }),
-      aiEdits: ['Đổi chữ thành 11A3 FULL TOPPING giữ hình gấu trà sữa'],
+      aiEdits: ['Làm chữ LỚP 11A3 cùng kiểu với chữ TRÀ SỮA TRƯỚC ĐÃ'],
       couponKey: 'AOLOP100K',
       provider: 'SEPAY',
       contactName: 'Lê Thu Hiền',
@@ -1398,8 +1344,7 @@ async function main() {
       targetStatus: OrderStatus.RECEIVED,
       confirmAdminKey: 'admin2',
       confirmNote: 'Lớp 11A3 chốt đủ 40 áo cotton trắng, áp dụng mã AOLOP100K.',
-      handoffNote:
-        '40 áo lớp 11A3 hình gấu trà sữa Full Topping. In nhiệt sắc nét không lem màu nâu.',
+      handoffNote: '40 áo lớp 11A3 hình capybara ôm trà sữa. In nhiệt sắc nét không lem màu nâu.',
       prodKey: 'prod2',
     },
     {
@@ -1408,7 +1353,7 @@ async function main() {
       customerKey: 'cust3',
       productId: 'football-shirt',
       materialId: 'cool-knit',
-      templateId: 'football-14-yellow-green',
+      templateId: 'custom-02-novaland',
       answersExtra: {
         team_name: 'FC ĐẠI LỘC',
         sample_name: 'VĂN ĐỨC',
@@ -1417,7 +1362,7 @@ async function main() {
         logo_position: 'left-chest',
       },
       members: makeTeamRoster(18, 'male', 11),
-      aiEdits: ['Làm nổi bật họa tiết chấm bi vai màu xanh lá đậm'],
+      aiEdits: ['Làm nổi bật họa tiết chìm màu xanh lá đậm'],
       provider: 'SEPAY',
       contactName: 'Trần Tuấn Anh',
       phone: '0935771290',
@@ -1427,37 +1372,31 @@ async function main() {
       confirmAdminKey: 'admin1',
       confirmNote: 'Đã gọi xác nhận địa chỉ nhận hàng tại Đại Lộc, Quảng Nam, 18 bộ.',
       handoffNote:
-        '18 bộ đá bóng vàng phối xanh lá FC Đại Lộc. Đóng thùng carton chắc chắn gửi liên tỉnh.',
+        '18 bộ đá bóng xanh lá phối navy FC Đại Lộc. Đóng thùng carton chắc chắn gửi liên tỉnh.',
     },
     {
       daysAgo: 3,
       hour: 16,
       customerKey: 'cust9',
       productId: 'printed-shirt',
-      colourId: 'navy',
+      colourId: 'white',
       materialId: 'cvc',
-      templateId: 'printed-32-stay-creative',
-      answersExtra: {
-        has_text: 'yes',
-        text_content: 'STUDIO SÁNG TẠO',
-        back_print: 'printed',
-        back_description: 'Website studio nhỏ dưới cổ sau',
-      },
+      templateId: 'graphic-05-stay-curious',
+      answersExtra: { main_image: 'Đổi chữ STAY CURIOUS thành STUDIO SÁNG TẠO' },
       members: makePrintedRoster({ S: 4, M: 9, L: 7, XL: 4 }),
-      aiEdits: ['Vẽ lại dòng chữ STAY CREATIVE thành STUDIO SÁNG TẠO có dấu chuẩn'],
+      aiEdits: ['Vẽ lại dòng chữ STUDIO SÁNG TẠO có dấu chuẩn'],
       designerFlow: {
         designerKey: 'des2',
         requirement:
-          'Chữ tiếng Việt AI vẽ hơi lệch dấu sắc ở chữ SÁNG, nhờ designer vẽ lại đúng dấu tiếng Việt theo phong cách halftone cổ điển.',
+          'Chữ tiếng Việt AI vẽ hơi lệch dấu sắc ở chữ SÁNG, nhờ designer vẽ lại đúng dấu tiếng Việt theo đúng kiểu chữ đậm của mẫu.',
         customerMsgs: [
           'Nhờ bạn sửa đúng dấu sắc chữ SÁNG và dấu nặng chữ TẠO giúp mình nhé.',
           'Quá nét luôn, cảm ơn Bảo nhiều!',
         ],
         designerMsgs: [
-          'Chào anh Đạt, em đã vẽ lại toàn bộ typography tiếng Việt chuẩn dấu theo đúng texture halftone ạ.',
-          'Dạ em đã gửi file hoàn chỉnh kèm layout mặt sau rồi ạ!',
+          'Chào anh Đạt, em đã vẽ lại toàn bộ typography tiếng Việt chuẩn dấu theo đúng kiểu chữ của mẫu ạ.',
+          'Dạ em đã gửi file hoàn chỉnh rồi ạ!',
         ],
-        backDescription: 'Dòng chữ kairo-creative.vn màu vàng kem nhỏ gọn cách cổ sau 6cm.',
         takeMins: 12,
         workHours: 1.8,
       },
@@ -1470,21 +1409,20 @@ async function main() {
       targetStatus: OrderStatus.HANDED_OFF,
       confirmAdminKey: 'admin1',
       confirmNote:
-        'Đã kiểm tra kỹ dấu tiếng Việt file của Bảo, anh Đạt xác nhận in 24 áo CVC navy.',
-      handoffNote:
-        '24 áo CVC xanh navy STUDIO SÁNG TẠO. File đã chỉnh dấu chuẩn từ designer Quốc Bảo.',
+        'Đã kiểm tra kỹ dấu tiếng Việt file của Bảo, anh Đạt xác nhận in 24 áo CVC trắng.',
+      handoffNote: '24 áo CVC trắng STUDIO SÁNG TẠO. File đã chỉnh dấu chuẩn từ designer Quốc Bảo.',
     },
     {
       daysAgo: 3,
       hour: 10,
       customerKey: 'cust5',
       productId: 'printed-shirt',
-      colourId: 'grey',
+      colourId: 'white',
       materialId: 'cotton',
-      templateId: 'printed-24-di-lam-vi-tien',
-      answersExtra: { has_text: 'yes', text_content: 'ĐI LÀM VÌ ĐAM MÊ', back_print: 'plain' },
+      templateId: 'trend-22-luong-ve-roi-di',
+      answersExtra: { main_image: 'Thêm dòng chữ TEAM MARKETING nhỏ bên dưới' },
       members: makePrintedRoster({ S: 3, M: 8, L: 7, XL: 4 }),
-      aiEdits: ['Sửa chữ ĐI LÀM VÌ TIỀN thành ĐI LÀM VÌ ĐAM MÊ cho phòng Marketing'],
+      aiEdits: ['Làm dòng chữ TEAM MARKETING cùng màu xanh với chữ chính'],
       couponKey: 'KHAITRUONG10',
       provider: 'MOMO',
       contactName: 'Phạm Đức Mạnh',
@@ -1494,7 +1432,7 @@ async function main() {
       targetStatus: OrderStatus.CONFIRMED,
       confirmAdminKey: 'admin2',
       confirmNote:
-        'Anh Mạnh xác nhận 22 áo xám cotton phòng Marketing, chuẩn bị bàn giao xưởng chiều nay.',
+        'Anh Mạnh xác nhận 22 áo trắng cotton phòng Marketing, chuẩn bị bàn giao xưởng chiều nay.',
     },
     {
       daysAgo: 2,
@@ -1502,7 +1440,7 @@ async function main() {
       customerKey: 'cust7',
       productId: 'football-shirt',
       materialId: 'cool-knit',
-      templateId: 'football-21-royal-blue-yellow',
+      templateId: 'custom-05-navy-zigzag',
       answersExtra: {
         team_name: 'FC KÝ TÚC XÁ',
         sample_name: 'TIẾN LINH',
@@ -1511,7 +1449,7 @@ async function main() {
         logo_position: 'left-chest',
       },
       members: makeTeamRoster(15, 'male', 14),
-      aiEdits: ['Tăng độ sáng phần vệt cọ vàng ở hai bên tay áo'],
+      aiEdits: ['Tăng độ sáng họa tiết zigzag ở thân áo'],
       provider: 'SEPAY',
       contactName: 'Đặng Hoàng Long',
       phone: '0918654321',
@@ -1528,10 +1466,10 @@ async function main() {
       productId: 'printed-shirt',
       colourId: 'white',
       materialId: 'cotton',
-      templateId: 'printed-18-ech-vo-tri',
-      answersExtra: { has_text: 'yes', text_content: 'VÔ TRI TEAM', back_print: 'plain' },
+      templateId: 'trend-25-luoi-co-to-chuc',
+      answersExtra: { main_image: 'Thêm chữ TEAM 20 NGƯỜI nhỏ bên dưới' },
       members: makePrintedRoster({ S: 5, M: 8, L: 5, XL: 2 }),
-      aiEdits: ['Thêm chữ TEAM cạnh chữ VÔ TRI'],
+      aiEdits: ['Làm chữ TEAM 20 NGƯỜI nhỏ lại một chút'],
       provider: 'SEPAY',
       contactName: 'Vũ Quỳnh Như',
       phone: '0984129300',
@@ -1548,21 +1486,18 @@ async function main() {
       daysAgo: 1,
       hour: 14,
       customerKey: 'cust4',
-      productId: 'volleyball-shirt',
+      productId: 'football-shirt',
       materialId: 'cool-knit',
-      templateId: 'volleyball-10-royal-red-white',
+      templateId: 'custom-06-red-triangle',
       answersExtra: {
         team_name: 'SAIGON QUEENS',
         sample_name: 'KHÁNH LINH',
         sample_number: '14',
         has_logo: 'yes',
         logo_position: 'left-chest',
-        number_position: 'both',
-        libero: 'yes',
-        libero_note: 'Libero số 3 màu trắng đỏ',
       },
       members: makeTeamRoster(15, 'female', 8),
-      aiEdits: ['Chỉnh dải sọc dọc giữa ngực thoáng hơn để dễ nhìn số áo'],
+      aiEdits: ['Chỉnh họa tiết giữa ngực thoáng hơn để dễ nhìn số áo'],
       provider: 'SEPAY',
       contactName: 'Nguyễn Phương Thảo',
       phone: '0978234510',
@@ -1578,12 +1513,12 @@ async function main() {
       hour: 16,
       customerKey: 'cust8',
       productId: 'printed-shirt',
-      colourId: 'green',
+      colourId: 'white',
       materialId: 'cotton',
-      templateId: 'printed-50-an-gi-day',
-      answersExtra: { has_text: 'yes', text_content: 'HÔM NAY ĂN GÌ?', back_print: 'plain' },
+      templateId: 'trend-23-dang-giam-can',
+      answersExtra: { main_image: 'Thêm một chiếc lều cắm trại phía sau chú gấu' },
       members: makePrintedRoster({ S: 4, M: 10, L: 6, XL: 2 }),
-      aiEdits: ['Đổi tiêu đề thành HÔM NAY ĂN GÌ? màu trắng kem rõ nét'],
+      aiEdits: ['Làm chiếc lều nhỏ hơn, để chú gấu nổi bật'],
       couponKey: 'AOLOP100K',
       provider: 'SEPAY',
       contactName: 'Trịnh Ngọc Ánh',
@@ -1598,7 +1533,7 @@ async function main() {
       customerKey: 'cust1',
       productId: 'football-shirt',
       materialId: 'mesh',
-      templateId: 'football-27-lime-navy',
+      templateId: 'custom-02-novaland',
       answersExtra: {
         team_name: 'FC BÌNH THẠNH',
         sample_name: 'MINH KHANG',
@@ -1666,7 +1601,7 @@ async function main() {
       actorId: U.admin1.id,
       action: 'PRODUCT_UPDATED',
       entityId: 'printed-shirt',
-      data: { name: 'Áo in hình', basePrice: 95_000, active: true },
+      data: { name: 'Áo in hình', basePrice: 145_000, active: true },
       createdAt: vnTime(14, 10, 15),
     },
     {
@@ -1679,16 +1614,9 @@ async function main() {
     {
       actorId: U.admin1.id,
       action: 'TEMPLATE_UPDATED',
-      entityId: 'printed-34-broken-prayer',
-      data: { name: 'Tượng Cổ Broken Prayer', active: false },
+      entityId: 'graphic-08-class-of-2026',
+      data: { name: 'Class of 2026', active: true },
       createdAt: vnTime(9, 15, 20),
-    },
-    {
-      actorId: U.admin1.id,
-      action: 'TEMPLATE_UPDATED',
-      entityId: 'football-46-tan-black',
-      data: { name: 'Cà rốt phối đen xanh', active: false },
-      createdAt: vnTime(9, 15, 25),
     },
     {
       actorId: U.admin1.id,
@@ -1977,7 +1905,7 @@ async function main() {
         {
           senderId: des.id,
           kind: TaskMessageKind.FINAL,
-          text: df.backDescription,
+          text: df.backDescription ?? 'Bản hoàn thiện, sẵn sàng in.',
           versionId: finalVersion.id,
           createdAt: tFinal,
         },
@@ -1996,7 +1924,7 @@ async function main() {
       cursor = addMins(tDone, 5);
     }
 
-    // Create 3 approved required ProductViews (FRONT, BACK, CLOSE_UP) + optional EXTRA
+    // The approved required views (FRONT, BACK for team kits, CLOSE_UP) + optional EXTRA
     await prisma.productView.create({
       data: {
         sessionId: session.id,
@@ -2010,121 +1938,123 @@ async function main() {
     });
 
     const tBack = addMins(cursor, 2);
-    const backAsset = await backImage(product.shirtType, idx % 2 === 1);
-    const backFileId = await uploadFile(
-      cust.id,
-      backAsset.buf,
-      backAsset.mime,
-      FilePurpose.AI_IMAGE,
-      tBack,
-    );
-    const backVersion = await prisma.designVersion.create({
-      data: {
-        sessionId: session.id,
-        parentVersionId: frontVersionId,
-        fileId: backFileId,
-        source: DesignVersionSource.AI,
-        prompt: `Back view matching front of ${product.shirtType.toLowerCase()} shirt`,
-        createdAt: tBack,
-      },
-    });
-    const backView = await prisma.productView.create({
-      data: {
-        sessionId: session.id,
-        type: ProductViewType.BACK,
-        position: 0,
-        versionId: backVersion.id,
-        status: ProductViewStatus.APPROVED,
-        createdAt: tBack,
-        updatedAt: addMins(tBack, 12),
-      },
-    });
-    await prisma.aiJob.create({
-      data: {
-        sessionId: session.id,
-        customerId: cust.id,
-        kind: AiJobKind.VIEW,
-        status: AiJobStatus.DONE,
-        prompt: backVersion.prompt!,
-        parentVersionId: frontVersionId,
-        viewId: backView.id,
-        versionId: backVersion.id,
-        model: 'gemini-3.1-flash-lite-image',
-        costUsd: new Prisma.Decimal('0.0390'),
-        durationMs: 9100 + ((idx * 503) % 5200),
-        attempts: 1,
-        createdAt: tBack,
-        finishedAt: new Date(tBack.getTime() + 10_000),
-      },
-    });
-    totalAiJobs++;
-
-    // Optional view-level designer task on CLOSE_UP or BACK
-    if (s.viewTaskDesignerKey) {
-      const vDes = U[s.viewTaskDesignerKey];
-      const vtQueued = addMins(tBack, 5);
-      const vtAssigned = addMins(vtQueued, 18);
-      const vtFinal = addMins(vtAssigned, 45);
-      const vtDone = addMins(vtFinal, 4);
-      const fixedBackFileId = await uploadFile(
-        vDes.id,
+    if (product.shirtType !== 'PRINTED') {
+      const backAsset = await backImage(template.id);
+      const backFileId = await uploadFile(
+        cust.id,
         backAsset.buf,
         backAsset.mime,
-        FilePurpose.FINAL_DESIGN,
-        vtFinal,
+        FilePurpose.AI_IMAGE,
+        tBack,
       );
-      const fixedBackVer = await prisma.designVersion.create({
+      const backVersion = await prisma.designVersion.create({
         data: {
           sessionId: session.id,
-          parentVersionId: backVersion.id,
-          fileId: fixedBackFileId,
-          source: DesignVersionSource.DESIGNER,
-          createdAt: vtFinal,
+          parentVersionId: frontVersionId,
+          fileId: backFileId,
+          source: DesignVersionSource.AI,
+          prompt: `Back view matching front of ${product.shirtType.toLowerCase()} shirt`,
+          createdAt: tBack,
         },
       });
-      const vTask = await prisma.task.create({
+      const backView = await prisma.productView.create({
+        data: {
+          sessionId: session.id,
+          type: ProductViewType.BACK,
+          position: 0,
+          versionId: backVersion.id,
+          status: ProductViewStatus.APPROVED,
+          createdAt: tBack,
+          updatedAt: addMins(tBack, 12),
+        },
+      });
+      await prisma.aiJob.create({
         data: {
           sessionId: session.id,
           customerId: cust.id,
-          requirement:
-            'Nhờ chỉnh lại mặt sau cho sạch hẳn, không bị bóng mờ từ họa tiết mặt trước.',
-          referenceVersionId: frontVersionId,
-          targetViewId: backView.id,
-          status: TaskStatus.DONE,
-          designerId: vDes.designerProfileId!,
-          createdAt: vtQueued,
-          queuedAt: vtQueued,
-          assignedAt: vtAssigned,
-          finalVersionId: fixedBackVer.id,
-          doneAt: vtDone,
+          kind: AiJobKind.VIEW,
+          status: AiJobStatus.DONE,
+          prompt: backVersion.prompt!,
+          parentVersionId: frontVersionId,
+          viewId: backView.id,
+          versionId: backVersion.id,
+          model: 'gemini-3.1-flash-lite-image',
+          costUsd: new Prisma.Decimal('0.0390'),
+          durationMs: 9100 + ((idx * 503) % 5200),
+          attempts: 1,
+          createdAt: tBack,
+          finishedAt: new Date(tBack.getTime() + 10_000),
         },
       });
-      totalTasks++;
-      await prisma.taskMessage.createMany({
-        data: [
-          {
-            taskId: vTask.id,
-            senderId: vDes.id,
-            kind: TaskMessageKind.TEXT,
-            text: 'Em đã làm sạch mặt sau cho đồng màu vải đen ạ.',
-            createdAt: addMins(vtAssigned, 20),
-          },
-          {
-            taskId: vTask.id,
-            senderId: vDes.id,
-            kind: TaskMessageKind.FINAL,
-            text: 'Mặt sau hoàn thiện',
-            versionId: fixedBackVer.id,
+      totalAiJobs++;
+
+      // Optional view-level designer task on the BACK
+      if (s.viewTaskDesignerKey) {
+        const vDes = U[s.viewTaskDesignerKey];
+        const vtQueued = addMins(tBack, 5);
+        const vtAssigned = addMins(vtQueued, 18);
+        const vtFinal = addMins(vtAssigned, 45);
+        const vtDone = addMins(vtFinal, 4);
+        const fixedBackFileId = await uploadFile(
+          vDes.id,
+          backAsset.buf,
+          backAsset.mime,
+          FilePurpose.FINAL_DESIGN,
+          vtFinal,
+        );
+        const fixedBackVer = await prisma.designVersion.create({
+          data: {
+            sessionId: session.id,
+            parentVersionId: backVersion.id,
+            fileId: fixedBackFileId,
+            source: DesignVersionSource.DESIGNER,
             createdAt: vtFinal,
           },
-        ],
-      });
-      totalMessages += 2;
-      await prisma.productView.update({
-        where: { id: backView.id },
-        data: { versionId: fixedBackVer.id, updatedAt: addMins(vtDone, 5) },
-      });
-      cursor = addMins(vtDone, 5);
+        });
+        const vTask = await prisma.task.create({
+          data: {
+            sessionId: session.id,
+            customerId: cust.id,
+            requirement:
+              'Nhờ chỉnh lại mặt sau cho sạch hẳn, không bị bóng mờ từ họa tiết mặt trước.',
+            referenceVersionId: frontVersionId,
+            targetViewId: backView.id,
+            status: TaskStatus.DONE,
+            designerId: vDes.designerProfileId!,
+            createdAt: vtQueued,
+            queuedAt: vtQueued,
+            assignedAt: vtAssigned,
+            finalVersionId: fixedBackVer.id,
+            doneAt: vtDone,
+          },
+        });
+        totalTasks++;
+        await prisma.taskMessage.createMany({
+          data: [
+            {
+              taskId: vTask.id,
+              senderId: vDes.id,
+              kind: TaskMessageKind.TEXT,
+              text: 'Em đã làm sạch mặt sau cho đồng màu vải ạ.',
+              createdAt: addMins(vtAssigned, 20),
+            },
+            {
+              taskId: vTask.id,
+              senderId: vDes.id,
+              kind: TaskMessageKind.FINAL,
+              text: 'Mặt sau hoàn thiện',
+              versionId: fixedBackVer.id,
+              createdAt: vtFinal,
+            },
+          ],
+        });
+        totalMessages += 2;
+        await prisma.productView.update({
+          where: { id: backView.id },
+          data: { versionId: fixedBackVer.id, updatedAt: addMins(vtDone, 5) },
+        });
+        cursor = addMins(vtDone, 5);
+      }
     }
 
     const tClose = addMins(tBack, 3);
@@ -2500,7 +2430,7 @@ async function main() {
   // ---------------------------------------------------------------------------
   async function createLockedWithoutOrder(opts: {
     customerKey: string;
-    productId: 'printed-shirt' | 'football-shirt' | 'volleyball-shirt';
+    productId: 'printed-shirt' | 'football-shirt';
     colourId?: string;
     materialId: string;
     templateId: string;
@@ -2575,24 +2505,39 @@ async function main() {
     });
     totalAiJobs++;
 
-    const backAsset = await backImage(product.shirtType);
-    const bFile = await uploadFile(
-      cust.id,
-      backAsset.buf,
-      backAsset.mime,
-      FilePurpose.AI_IMAGE,
-      addMins(t0, 8),
-    );
-    const bVer = await prisma.designVersion.create({
-      data: {
-        sessionId: session.id,
-        parentVersionId: fVer.id,
-        fileId: bFile,
-        source: DesignVersionSource.AI,
-        prompt: 'Back view',
-        createdAt: addMins(t0, 8),
-      },
-    });
+    const viewVersions: [{ id: string }, typeof fVer][] = [];
+    if (product.shirtType !== 'PRINTED') {
+      const backAsset = await backImage(template.id);
+      const bFile = await uploadFile(
+        cust.id,
+        backAsset.buf,
+        backAsset.mime,
+        FilePurpose.AI_IMAGE,
+        addMins(t0, 8),
+      );
+      const bVer = await prisma.designVersion.create({
+        data: {
+          sessionId: session.id,
+          parentVersionId: fVer.id,
+          fileId: bFile,
+          source: DesignVersionSource.AI,
+          prompt: 'Back view',
+          createdAt: addMins(t0, 8),
+        },
+      });
+      const bv = await prisma.productView.create({
+        data: {
+          sessionId: session.id,
+          type: ProductViewType.BACK,
+          position: 0,
+          versionId: bVer.id,
+          status: ProductViewStatus.APPROVED,
+          createdAt: addMins(t0, 8),
+          updatedAt: addMins(t0, 16),
+        },
+      });
+      viewVersions.push([bv, bVer]);
+    }
     const cBuf = await closeupFromTemplate(template.id);
     const cFile = await uploadFile(
       cust.id,
@@ -2623,17 +2568,6 @@ async function main() {
         updatedAt: addMins(t0, 6),
       },
     });
-    const bv = await prisma.productView.create({
-      data: {
-        sessionId: session.id,
-        type: ProductViewType.BACK,
-        position: 0,
-        versionId: bVer.id,
-        status: ProductViewStatus.APPROVED,
-        createdAt: addMins(t0, 8),
-        updatedAt: addMins(t0, 16),
-      },
-    });
     const cv = await prisma.productView.create({
       data: {
         sessionId: session.id,
@@ -2646,10 +2580,8 @@ async function main() {
       },
     });
 
-    for (const [view, ver] of [
-      [bv, bVer],
-      [cv, cVer],
-    ] as const) {
+    viewVersions.push([cv, cVer]);
+    for (const [view, ver] of viewVersions) {
       await prisma.aiJob.create({
         data: {
           sessionId: session.id,
@@ -2734,9 +2666,9 @@ async function main() {
     productId: 'printed-shirt',
     colourId: 'white',
     materialId: 'cotton',
-    templateId: 'printed-49-ua-gi-vay',
+    templateId: 'trend-16-cuoi-tuan-mat-vui',
     members: makePrintedRoster({ S: 3, M: 7, L: 6, XL: 4 }),
-    answersExtra: { has_text: 'yes', text_content: 'ỦA GÌ VẬY?', back_print: 'plain' },
+    answersExtra: { main_image: 'Làm màn hình TV sáng hơn' },
     daysAgo: 0,
     hour: 11,
     depositMode: 'NONE',
@@ -2747,7 +2679,7 @@ async function main() {
     customerKey: 'cust9',
     productId: 'football-shirt',
     materialId: 'cool-knit',
-    templateId: 'football-03-teal-yellow',
+    templateId: 'custom-08-green-arrow',
     members: makeTeamRoster(14, 'male', 16),
     answersExtra: {
       team_name: 'FC SAIGON BREW',
@@ -2771,9 +2703,9 @@ async function main() {
     productId: 'printed-shirt',
     colourId: 'black',
     materialId: 'cvc',
-    templateId: 'printed-16-meo-van-on',
+    templateId: 'trend-01-mai-tinh',
     members: makePrintedRoster({ S: 4, M: 6, L: 4 }),
-    answersExtra: { has_text: 'yes', text_content: 'VẪN ỔN', back_print: 'plain' },
+    answersExtra: { main_image: 'Đổi màu chữ sang vàng kem' },
     daysAgo: 1,
     hour: 17,
     depositMode: 'PENDING_MOMO',
@@ -2786,11 +2718,11 @@ async function main() {
   await createLockedWithoutOrder({
     customerKey: 'cust6',
     productId: 'printed-shirt',
-    colourId: 'yellow',
+    colourId: 'black',
     materialId: 'cotton',
-    templateId: 'printed-43-pin-1-phan-tram',
+    templateId: 'trend-03-het-pin',
     members: makePrintedRoster({ S: 2, M: 5, L: 3 }),
-    answersExtra: { has_text: 'yes', text_content: 'PIN 1%', back_print: 'plain' },
+    answersExtra: { main_image: 'Làm hình in nhỏ lại một chút' },
     daysAgo: 4,
     hour: 15,
     depositMode: 'FAILED_MOMO',
@@ -2868,11 +2800,11 @@ async function main() {
   {
     const cust = U.cust1;
     const des = U.des1;
-    const template = TEMPLATE_MAP.get('printed-04-mu-vao-hang')!;
+    const template = TEMPLATE_MAP.get('trend-12-dau-van-yeu')!;
     const t0 = vnTime(0, 9, 15);
     const spec = buildSpecSnapshot({
       productId: 'printed-shirt',
-      colourId: 'red',
+      colourId: 'white',
       materialId: 'cotton',
     });
     const session = await prisma.designSession.create({
@@ -2882,10 +2814,7 @@ async function main() {
         answers: {
           template: template.id,
           ...(template.defaults as Record<string, unknown>),
-          has_text: 'yes',
-          text_content: 'HỘI QUỶ NHỎ SÀI GÒN',
-          back_print: 'printed',
-          back_description: 'Dòng chữ SÀI GÒN 2026 nhỏ dưới gáy',
+          main_image: 'Thêm dòng chữ HỘI QUỶ NHỎ SÀI GÒN bên dưới',
         } as Prisma.InputJsonObject,
         status: DesignSessionStatus.DESIGNER,
         createdAt: t0,
@@ -2949,7 +2878,7 @@ async function main() {
         sessionId: session.id,
         customerId: cust.id,
         requirement:
-          'Chữ tiếng Việt HỘI QUỶ NHỎ SÀI GÒN trên bản AI bị sai dấu chữ QUỶ. Nhờ designer sửa đúng dấu và chỉnh chú quỷ nhỏ đội thêm khăn quàng cổ nhé.',
+          'Chữ tiếng Việt HỘI QUỶ NHỎ SÀI GÒN trên bản AI bị sai dấu chữ QUỶ. Nhờ designer sửa đúng dấu và chỉnh khăn quàng của chú quỷ nhỏ dài hơn nhé.',
         referenceVersionId: refVer.id,
         status: TaskStatus.ASSIGNED,
         designerId: des.designerProfileId!,
@@ -2966,21 +2895,21 @@ async function main() {
           taskId: task.id,
           senderId: des.id,
           kind: TaskMessageKind.TEXT,
-          text: 'Chào anh Khang, em đã nhận yêu cầu sửa chữ HỘI QUỶ NHỎ SÀI GÒN và vẽ thêm khăn quàng cổ cho chú quỷ nhỏ ạ.',
+          text: 'Chào anh Khang, em đã nhận yêu cầu sửa chữ HỘI QUỶ NHỎ SÀI GÒN và vẽ lại khăn quàng của chú quỷ nhỏ ạ.',
           createdAt: addMins(tAssigned, 5),
         },
         {
           taskId: task.id,
           senderId: cust.id,
           kind: TaskMessageKind.TEXT,
-          text: 'Ok em, làm màu chữ vàng kem cho nổi trên nền áo đỏ nha.',
+          text: 'Ok em, làm màu chữ đỏ đậm cho nổi trên nền áo trắng nha.',
           createdAt: addMins(tAssigned, 12),
         },
         {
           taskId: task.id,
           senderId: des.id,
           kind: TaskMessageKind.SAMPLE,
-          text: 'Em gửi mẫu 1 đã sửa chuẩn dấu tiếng Việt và thêm khăn quàng cổ. Anh xem ổn chưa ạ?',
+          text: 'Em gửi mẫu 1 đã sửa chuẩn dấu tiếng Việt và chỉnh khăn quàng. Anh xem ổn chưa ạ?',
           versionId: sampleVer.id,
           createdAt: tSample,
         },
@@ -3007,7 +2936,7 @@ async function main() {
   {
     const cust = U.cust5;
     const des = U.des3;
-    const template = TEMPLATE_MAP.get('football-31-blue-black')!;
+    const template = TEMPLATE_MAP.get('custom-05-navy-zigzag')!;
     const t0 = vnTime(2, 10, 0);
     const spec = buildSpecSnapshot({ productId: 'football-shirt', materialId: 'cool-knit' });
     const session = await prisma.designSession.create({
@@ -3108,7 +3037,7 @@ async function main() {
   // C) WAITING task #1 — fresh (40 mins ago), ready for designer.bao@faxtech.vn to claim!
   {
     const cust = U.cust3;
-    const template = TEMPLATE_MAP.get('football-05-white-red')!;
+    const template = TEMPLATE_MAP.get('custom-12-white-nam-long')!;
     const t0 = new Date(NOW.getTime() - 55 * MINUTE_MS);
     const spec = buildSpecSnapshot({ productId: 'football-shirt', materialId: 'mesh' });
     const session = await prisma.designSession.create({
@@ -3184,9 +3113,9 @@ async function main() {
   // D) WAITING task #2 — slow (> 2 working hours), noTakerNoticeAt set!
   {
     const cust = U.cust8;
-    const template = TEMPLATE_MAP.get('volleyball-05-sky-geo')!;
+    const template = TEMPLATE_MAP.get('custom-07-blue-grunge')!;
     const t0 = vnTime(0, 8, 15);
-    const spec = buildSpecSnapshot({ productId: 'volleyball-shirt', materialId: 'cool-knit' });
+    const spec = buildSpecSnapshot({ productId: 'football-shirt', materialId: 'cool-knit' });
     const session = await prisma.designSession.create({
       data: {
         customerId: cust.id,
@@ -3194,13 +3123,10 @@ async function main() {
         answers: {
           template: template.id,
           ...(template.defaults as Record<string, unknown>),
-          team_name: 'CLB BÓNG CHUYỀN Q9',
+          team_name: 'CLB BÓNG ĐÁ Q9',
           sample_name: 'NGỌC ÁNH',
           sample_number: '8',
           has_logo: 'no',
-          number_position: 'both',
-          libero: 'yes',
-          libero_note: 'Áo libero màu cam đậm',
         } as Prisma.InputJsonObject,
         status: DesignSessionStatus.DESIGNER,
         createdAt: t0,
@@ -3249,7 +3175,7 @@ async function main() {
         sessionId: session.id,
         customerId: cust.id,
         requirement:
-          'Chỉnh họa tiết hình học ngực áo bớt rối để số áo mặt trước nhìn thật rõ từ xa, đồng thời phối thử 1 bản màu áo Libero cam đậm.',
+          'Chỉnh họa tiết hình học ngực áo bớt rối để số áo mặt trước nhìn thật rõ từ xa.',
         referenceVersionId: refVer.id,
         status: TaskStatus.WAITING,
         createdAt: vnTime(0, 8, 30),
@@ -3266,9 +3192,9 @@ async function main() {
   const viewSessionDefs = [
     {
       customerKey: 'cust1',
-      productId: 'volleyball-shirt' as const,
+      productId: 'football-shirt' as const,
       materialId: 'cool-knit',
-      templateId: 'volleyball-01-teal-cream',
+      templateId: 'custom-08-green-arrow',
       daysAgo: 0,
       hour: 12,
       backStatus: ProductViewStatus.READY,
@@ -3278,27 +3204,25 @@ async function main() {
         sample_name: 'MINH KHANG',
         sample_number: '11',
         has_logo: 'no',
-        number_position: 'both',
-        libero: 'no',
       },
     },
     {
       customerKey: 'cust2',
       productId: 'printed-shirt' as const,
-      colourId: 'white',
+      colourId: 'black',
       materialId: 'cotton',
-      templateId: 'printed-20-ngu-5-phut',
+      templateId: 'trend-06-tat-thong-bao',
       daysAgo: 1,
       hour: 11,
       backStatus: ProductViewStatus.APPROVED,
       closeStatus: ProductViewStatus.READY,
-      extra: { has_text: 'yes', text_content: '5 PHÚT NỮA', back_print: 'plain' },
+      extra: { main_image: 'Làm dòng chữ to hơn' },
     },
     {
       customerKey: 'cust7',
       productId: 'football-shirt' as const,
       materialId: 'mesh',
-      templateId: 'football-10-teal-orange',
+      templateId: 'custom-11-orange-hung-thinh',
       daysAgo: 2,
       hour: 16,
       backStatus: ProductViewStatus.APPROVED,
@@ -3316,24 +3240,24 @@ async function main() {
       productId: 'printed-shirt' as const,
       colourId: 'black',
       materialId: 'cvc',
-      templateId: 'printed-28-stay-rare',
+      templateId: 'graphic-03-dream-loud',
       daysAgo: 5,
       hour: 14,
       backStatus: ProductViewStatus.READY,
       closeStatus: ProductViewStatus.APPROVED,
-      extra: { has_text: 'yes', text_content: 'STAY RARE', back_print: 'plain' },
+      extra: { main_image: 'Đổi màu chữ sang kem nhạt' },
     },
     {
       customerKey: 'cust9',
       productId: 'printed-shirt' as const,
-      colourId: 'white',
+      colourId: 'washed-black',
       materialId: 'cotton',
-      templateId: 'printed-40-tokyo-walk',
+      templateId: 'graphic-12-less-noise',
       daysAgo: 7,
       hour: 13,
       backStatus: ProductViewStatus.READY,
       closeStatus: ProductViewStatus.READY,
-      extra: { has_text: 'yes', text_content: 'SAIGON WALK', back_print: 'plain' },
+      extra: { main_image: 'Thêm dòng chữ SAIGON WALK nhỏ bên dưới' },
     },
   ];
 
@@ -3398,25 +3322,39 @@ async function main() {
     });
     totalAiJobs++;
 
-    const bAsset = await backImage(product.shirtType);
-    const bFile = await uploadFile(
-      cust.id,
-      bAsset.buf,
-      bAsset.mime,
-      FilePurpose.AI_IMAGE,
-      addMins(t0, 10),
-    );
-    const bVer = await prisma.designVersion.create({
-      data: {
-        sessionId: session.id,
-        parentVersionId: fVer.id,
-        fileId: bFile,
-        source: DesignVersionSource.AI,
-        prompt: 'Back view',
-        createdAt: addMins(t0, 10),
-      },
-    });
-
+    const viewVersions: [{ id: string }, typeof fVer][] = [];
+    if (product.shirtType !== 'PRINTED') {
+      const bAsset = await backImage(template.id);
+      const bFile = await uploadFile(
+        cust.id,
+        bAsset.buf,
+        bAsset.mime,
+        FilePurpose.AI_IMAGE,
+        addMins(t0, 10),
+      );
+      const bVer = await prisma.designVersion.create({
+        data: {
+          sessionId: session.id,
+          parentVersionId: fVer.id,
+          fileId: bFile,
+          source: DesignVersionSource.AI,
+          prompt: 'Back view',
+          createdAt: addMins(t0, 10),
+        },
+      });
+      const bv = await prisma.productView.create({
+        data: {
+          sessionId: session.id,
+          type: ProductViewType.BACK,
+          position: 0,
+          versionId: bVer.id,
+          status: vs.backStatus,
+          createdAt: addMins(t0, 10),
+          updatedAt: addMins(t0, 16),
+        },
+      });
+      viewVersions.push([bv, bVer]);
+    }
     const cBuf = await closeupFromTemplate(template.id);
     const cFile = await uploadFile(
       cust.id,
@@ -3447,17 +3385,6 @@ async function main() {
         updatedAt: addMins(t0, 8),
       },
     });
-    const bv = await prisma.productView.create({
-      data: {
-        sessionId: session.id,
-        type: ProductViewType.BACK,
-        position: 0,
-        versionId: bVer.id,
-        status: vs.backStatus,
-        createdAt: addMins(t0, 10),
-        updatedAt: addMins(t0, 16),
-      },
-    });
     const cv = await prisma.productView.create({
       data: {
         sessionId: session.id,
@@ -3470,10 +3397,8 @@ async function main() {
       },
     });
 
-    for (const [view, ver] of [
-      [bv, bVer],
-      [cv, cVer],
-    ] as const) {
+    viewVersions.push([cv, cVer]);
+    for (const [view, ver] of viewVersions) {
       await prisma.aiJob.create({
         data: {
           sessionId: session.id,
@@ -3503,32 +3428,32 @@ async function main() {
     {
       customerKey: 'cust4',
       productId: 'printed-shirt' as const,
-      colourId: 'white',
+      colourId: 'black',
       materialId: 'cotton',
-      templateId: 'printed-36-neko-toast',
+      templateId: 'trend-07-overthinking',
       daysAgo: 20,
       hour: 15,
       taskOutcome: 'CLOSED' as const,
       designerKey: 'des4',
-      taskReq: 'Muốn thay ly nước thành ly trà sữa trân châu và thêm tên nhóm 4 đứa bên dưới.',
+      taskReq: 'Muốn đổi mặt trăng thành ly trà sữa trân châu và thêm tên nhóm 4 đứa bên dưới.',
       closeReason: 'Khách không phản hồi sau 3 ngày gửi mẫu dựng lần 1 và đã nhắn nhắc 2 lần.',
     },
     {
       customerKey: 'cust7',
       productId: 'football-shirt' as const,
       materialId: 'cool-knit',
-      templateId: 'football-08-orange-blue',
+      templateId: 'custom-11-orange-hung-thinh',
       daysAgo: 16,
       hour: 18,
       taskOutcome: 'CUSTOMER_CANCELLED' as const,
-      taskReq: 'Sửa lại sọc vai màu xanh dương nhạt hơn.',
+      taskReq: 'Sửa lại phần tay áo màu xanh lá nhạt hơn.',
     },
     {
       customerKey: 'cust6',
       productId: 'printed-shirt' as const,
       colourId: 'black',
       materialId: 'cotton',
-      templateId: 'printed-27-silent-cyber',
+      templateId: 'trend-09-loi-404',
       daysAgo: 11,
       hour: 14,
       taskOutcome: 'ADMIN_CANCELLED' as const,
@@ -3540,7 +3465,7 @@ async function main() {
       productId: 'printed-shirt' as const,
       colourId: 'navy',
       materialId: 'cvc',
-      templateId: 'printed-22-check-var',
+      templateId: 'trend-17-xay-lai-tu-dau',
       daysAgo: 6,
       hour: 20,
       taskOutcome: 'NONE' as const,
@@ -3548,9 +3473,9 @@ async function main() {
     },
     {
       customerKey: 'cust8',
-      productId: 'volleyball-shirt' as const,
+      productId: 'football-shirt' as const,
       materialId: 'mesh',
-      templateId: 'volleyball-03-cream-orange',
+      templateId: 'custom-03-pink-check',
       daysAgo: 3,
       hour: 19,
       taskOutcome: 'NONE' as const,
@@ -3743,7 +3668,10 @@ async function main() {
       productId: 'printed-shirt' as const,
       colourId: 'navy',
       materialId: 'cotton',
-      answers: { template: 'printed-45-koi-yujin', has_text: 'yes', text_content: 'KHANG TEAM' },
+      answers: {
+        template: 'trend-14-tim-khoe-moi-xem',
+        main_image: 'Thêm chữ KHANG TEAM bên dưới',
+      },
       daysAgo: 0,
       hour: 13,
       hidden: false,
@@ -3751,9 +3679,9 @@ async function main() {
     {
       customerKey: 'cust2',
       productId: 'printed-shirt' as const,
-      colourId: 'white',
+      colourId: 'beige',
       materialId: 'cvc',
-      answers: { template: 'printed-19-ngong-ngu-da' },
+      answers: { template: 'graphic-06-slowly' },
       daysAgo: 2,
       hour: 21,
       hidden: false,
@@ -3762,7 +3690,7 @@ async function main() {
       customerKey: 'cust5',
       productId: 'football-shirt' as const,
       materialId: 'cool-knit',
-      answers: { template: 'football-11-white-navy', team_name: 'TECHVINA B' },
+      answers: { template: 'custom-12-white-nam-long', team_name: 'TECHVINA B' },
       daysAgo: 5,
       hour: 16,
       hidden: false,
@@ -3770,9 +3698,9 @@ async function main() {
     {
       customerKey: 'cust1',
       productId: 'printed-shirt' as const,
-      colourId: 'yellow',
+      colourId: 'black',
       materialId: 'cotton',
-      answers: { template: 'printed-17-het-tien' },
+      answers: { template: 'trend-10-song-sot-thu-hai' },
       daysAgo: 18,
       hour: 22,
       hidden: true,
@@ -3804,13 +3732,11 @@ async function main() {
   const quietDays = [26, 24, 22, 18, 14, 4];
   for (const dAgo of quietDays) {
     const cust = U.cust6;
-    const template = TEMPLATE_MAP.get(
-      dAgo % 2 === 0 ? 'printed-37-neko-sushi' : 'printed-42-kitsune-wave',
-    )!;
+    const template = TEMPLATE_MAP.get(dAgo % 2 === 0 ? 'trend-08-cu-dem' : 'trend-04-cuu-toi')!;
     const t0 = vnTime(dAgo, 19, 30);
     const spec = buildSpecSnapshot({
       productId: 'printed-shirt',
-      colourId: 'white',
+      colourId: 'black',
       materialId: 'cotton',
     });
     const sess = await prisma.designSession.create({
@@ -3865,134 +3791,8 @@ async function main() {
   }
 
   // ---------------------------------------------------------------------------
-  // 5/5 Support Tickets & Audit Logs
-  // ---------------------------------------------------------------------------
-  console.log('5/5 Seeding support tickets and audit logs...');
-
-  const ticketDefs = [
-    {
-      userKey: 'cust2',
-      subject: 'Hỏi về chất liệu Cotton 100% và Cotton pha CVC cho áo lớp',
-      body: 'Chào shop, lớp mình có 38 bạn hay mặc đi dã ngoại ngoài trời, nên chọn Cotton 100% hay CVC để ít nhăn và thấm mồ hôi tốt hơn ạ?',
-      status: TicketStatus.RESOLVED,
-      response:
-        'Chào Hiền, Cotton 100% thấm hút mồ hôi rất tốt và mát khi hoạt động ngoài trời, còn CVC ít nhăn và giữ form tốt hơn khi giặt máy. Với áo lớp đi dã ngoại, shop gợi ý Cotton 100% màu trắng hoặc sáng sẽ cực kỳ thoải mái nhé!',
-      adminKey: 'admin2',
-      createdAt: vnTime(29, 8, 50),
-      updatedAt: vnTime(29, 9, 25),
-    },
-    {
-      userKey: 'cust4',
-      subject: 'Đặt thêm 1 áo Libero khác màu có bị tính giá lẻ không?',
-      body: 'Đội bóng chuyền nữ tụi mình đặt 14 bộ, trong đó có 1 áo Libero màu xanh navy khác với 13 áo trắng. Shop có gộp chung tổng số lượng để tính giá không ạ?',
-      status: TicketStatus.RESOLVED,
-      response:
-        'Chào Thảo, áo Libero vẫn được gộp chung vào tổng số lượng đơn hàng của đội và không phụ thu thêm phí đổi màu nền đâu ạ. Thảo chỉ cần ghi chú rõ số áo và màu Libero ở bước câu hỏi nhé!',
-      adminKey: 'admin1',
-      createdAt: vnTime(25, 13, 10),
-      updatedAt: vnTime(25, 13, 45),
-    },
-    {
-      userKey: 'cust5',
-      subject: 'Yêu cầu xuất hóa đơn / biên lai cho công ty TechVina',
-      body: 'Bên mình đặt 52 áo đồng phục team building, shop hỗ trợ gửi bản PDF biên lai xác nhận thanh toán cọc và tất toán để mình làm chứng từ kế toán nhé.',
-      status: TicketStatus.RESOLVED,
-      response:
-        'Chào anh Mạnh, FaxTech đã gửi biên lai xác nhận thanh toán kèm bảng kê chi tiết số lượng qua email ducmanh.hr@techvina.vn rồi ạ. Khi giao hàng xưởng sẽ kẹp thêm bản cứng có dấu mộc nhé!',
-      adminKey: 'admin1',
-      createdAt: vnTime(22, 10, 0),
-      updatedAt: vnTime(22, 11, 15),
-    },
-    {
-      userKey: 'cust1',
-      subject: 'Hỏi tiến độ giao đơn áo đá bóng FC Phố Núi',
-      body: 'Shop ơi cho mình hỏi đơn 16 bộ FC Phố Núi đã gửi hàng chưa ạ? Chủ nhật tuần này đội mình đá trận khai mạc rồi.',
-      status: TicketStatus.RESOLVED,
-      response:
-        'Chào anh Khang, xưởng đã hoàn thiện và bàn giao GHTK sáng nay (mã vận đơn GHTK89210412), dự kiến chiều mai shipper sẽ giao tận sân bóng Bình Thạnh cho anh ạ!',
-      adminKey: 'admin2',
-      createdAt: vnTime(24, 15, 0),
-      updatedAt: vnTime(24, 15, 30),
-    },
-    {
-      userKey: 'cust3',
-      subject: 'Kiểm tra giúp mã giảm giá DOIBONG5 khi đặt 28 bộ',
-      body: 'Đội mình từng dùng mã DOIBONG5 ở đơn trước rồi, đợt này đặt thêm 28 bộ thì có dùng được mã BLACKFRIDAY15 không shop?',
-      status: TicketStatus.RESOLVED,
-      response:
-        'Chào anh Tuấn Anh, mỗi tài khoản dùng tối đa 1 lần cho mỗi mã giảm giá, nên anh hoàn toàn áp dụng được mã BLACKFRIDAY15 (giảm 15% cho đơn từ 3 triệu) cho đơn mới này ạ!',
-      adminKey: 'admin2',
-      createdAt: vnTime(12, 14, 10),
-      updatedAt: vnTime(12, 14, 35),
-    },
-    {
-      userKey: 'cust1',
-      subject: 'Xin bổ sung thêm 2 áo size L cho đơn LEGEND 7 đang in',
-      body: 'Chào shop, hội mình mới có thêm 2 bạn đăng ký tham gia nên muốn hỏi đơn 24 áo LEGEND 7 đang sản xuất có kịp thêm 2 áo size L không ạ?',
-      status: TicketStatus.OPEN,
-      response: null,
-      adminKey: null,
-      createdAt: vnTime(0, 11, 30),
-      updatedAt: vnTime(0, 11, 30),
-    },
-    {
-      userKey: 'cust9',
-      subject: 'Em lỡ chuyển thiếu 50.000đ tiền cọc qua VietQR',
-      body: 'Shop ơi lúc nãy mình quét mã QR đặt cọc đơn FC Saigon Brew nhưng bấm nhầm thiếu 50.000đ nên hệ thống chưa thấy tạo đơn. Mình chuyển bổ sung 50k nữa được không ạ?',
-      status: TicketStatus.OPEN,
-      response: null,
-      adminKey: null,
-      createdAt: vnTime(0, 12, 55),
-      updatedAt: vnTime(0, 12, 55),
-    },
-    {
-      userKey: 'cust7',
-      subject: 'Hỏi về bảng quy đổi size áo đá bóng form châu Á',
-      body: 'Nhờ shop gửi giúp bảng chiều cao cân nặng cho size XL và 2XL vải thun lạnh, đội mình có 2 bạn cao 1m82 nặng 84kg không biết mặc XL hay 2XL thì vừa ạ?',
-      status: TicketStatus.OPEN,
-      response: null,
-      adminKey: null,
-      createdAt: vnTime(1, 16, 40),
-      updatedAt: vnTime(1, 16, 40),
-    },
-  ];
-
-  for (const tk of ticketDefs) {
-    const created = await prisma.ticket.create({
-      data: {
-        userId: U[tk.userKey].id,
-        subject: tk.subject,
-        body: tk.body,
-        status: tk.status,
-        response: tk.response,
-        createdAt: tk.createdAt,
-        updatedAt: tk.updatedAt,
-      },
-    });
-    if (tk.status === TicketStatus.RESOLVED && tk.adminKey) {
-      auditLogs.push({
-        actorId: U[tk.adminKey].id,
-        action: 'TICKET_ANSWERED',
-        entityId: created.id,
-        data: { status: tk.status, response: tk.response },
-        createdAt: tk.updatedAt,
-      });
-    }
-  }
-
-  // As in the receipts migration: a message that got an answer was seen.
-  await prisma.$executeRaw`
-    UPDATE "TaskMessage" AS m
-    SET "receivedAt" = answer."at", "seenAt" = answer."at"
-    FROM (
-      SELECT q."id", MIN(a."createdAt") AS "at"
-      FROM "TaskMessage" q
-      JOIN "TaskMessage" a
-        ON a."taskId" = q."taskId" AND a."senderId" <> q."senderId" AND a."createdAt" > q."createdAt"
-      GROUP BY q."id"
-    ) AS answer
-    WHERE m."id" = answer."id"`;
-
+  // 5/5 Audit Logs
+  console.log('5/5 Seeding audit logs...');
   for (const log of auditLogs) {
     await prisma.auditLog.create({
       data: {
@@ -4016,7 +3816,6 @@ async function main() {
     tasks: totalTasks,
     taskMessages: totalMessages,
     orders: totalOrders,
-    tickets: ticketDefs.length,
     auditLogs: auditLogs.length,
   });
 }

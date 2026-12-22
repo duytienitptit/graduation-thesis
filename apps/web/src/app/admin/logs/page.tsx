@@ -21,12 +21,13 @@ const ACTION_LABELS: Record<string, string> = {
   PASSWORD_RESET: 'Đặt lại mật khẩu',
   PRODUCT_CREATED: 'Tạo sản phẩm',
   PRODUCT_UPDATED: 'Sửa sản phẩm',
-  TICKET_ANSWERED: 'Trả lời hỗ trợ',
   DESIGNER_STATE: 'Đổi trạng thái designer',
   TASK_REQUEUED: 'Trả task về hàng chờ',
   TASK_CANCELLED: 'Hủy task',
   TEMPLATE_CREATED: 'Tạo mẫu áo',
   TEMPLATE_UPDATED: 'Sửa mẫu áo',
+  // Support requests are gone, but their old rows stay in the log.
+  TICKET_ANSWERED: 'Trả lời yêu cầu hỗ trợ',
 };
 
 const STATE_LABELS: Record<string, string> = { FREE: 'Rảnh', BUSY: 'Bận', PAUSED: 'Tạm dừng' };
@@ -79,13 +80,17 @@ function detail(action: string, raw: unknown): string {
       ]
         .filter(Boolean)
         .join(' · ');
-    case 'TICKET_ANSWERED':
-      return `${d.status === 'RESOLVED' ? 'Đã xử lí' : 'Vẫn mở'}: ${text(d.response)}`;
     default:
       return '';
   }
 }
 
+const JOB_STATUS_LABELS = {
+  QUEUED: 'Đang chờ',
+  RUNNING: 'Đang chạy',
+  DONE: 'Xong',
+  FAILED: 'Lỗi',
+} as const;
 const KIND_LABELS = { CREATE: 'Tạo ảnh', EDIT: 'Sửa ảnh', VIEW: 'Tạo góc' } as const;
 
 function AuditTab() {
@@ -160,7 +165,7 @@ function AiTab() {
                         job.status === 'DONE' ? 'green' : job.status === 'FAILED' ? 'red' : 'amber'
                       }
                     >
-                      {job.status}
+                      {JOB_STATUS_LABELS[job.status]}
                     </Badge>
                     {job.error && (
                       <small className="block max-w-xs break-words text-destructive">

@@ -5,10 +5,18 @@ import { ErrorNote } from '@/components/error-note';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import {
   applyDiscount,
   removeDiscount,
   beginDeposit,
-  checkDeposit,
+  cancelDepositQr,
   completeDepositCheckout,
   CheckoutDetails,
   DepositState,
@@ -38,6 +46,7 @@ export function DepositPanel({
   const [qrFailed, setQrFailed] = useState(false);
   const [couponCode, setCouponCode] = useState('');
   const [couponError, setCouponError] = useState('');
+  const [confirmCancel, setConfirmCancel] = useState(false);
   useEffect(() => {
     setCouponCode(data?.couponCode ?? '');
   }, [data?.couponCode]);
@@ -82,7 +91,7 @@ export function DepositPanel({
       setError(
         code && COUPON_ERRORS[code]
           ? COUPON_ERRORS[code]
-          : 'Chưa hoàn tất yêu cầu. Nếu bạn đã chuyển tiền, hãy kiểm tra trạng thái cọc trước khi thử lại.',
+          : 'Chưa hoàn tất yêu cầu. Nếu bạn đã chuyển tiền, hãy tải lại thông tin cọc trước khi thử lại.',
       );
       reload();
     } finally {
@@ -110,16 +119,18 @@ export function DepositPanel({
     }
   }
 
-  async function check() {
+  async function cancelQr() {
     setBusy(true);
     setError('');
     try {
-      accept(await checkDeposit(lockedProductId));
+      accept(await cancelDepositQr(lockedProductId, data!.paymentId!));
+      setQrFailed(false);
+      setCouponError('');
     } catch {
-      setError(
-        'Chưa kiểm tra được trạng thái cọc. Hãy thử lại sau; không chuyển thêm tiền khi đang chờ xác nhận.',
-      );
+      setError('Chưa hủy được mã QR. Có thể cửa hàng vừa nhận được cọc; hãy xem lại trạng thái.');
+      reload();
     } finally {
+      setConfirmCancel(false);
       setBusy(false);
     }
   }
@@ -215,7 +226,45 @@ export function DepositPanel({
               )}
             </div>
           )}
-          {!data.canChangeCoupon && data.status !== 'PAID' && (
+          {data.canCancelQr && (
+            <div className="mt-4">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setConfirmCancel(true)}
+                data-testid="change-coupon"
+              >
+                Quay lại đổi mã giảm giá
+              </Button>
+              <Dialog open={confirmCancel} onOpenChange={setConfirmCancel}>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Hủy mã QR này để đổi mã giảm giá?</DialogTitle>
+                    <DialogDescription>
+                      Mã QR hiện tại sẽ không dùng được nữa và đơn trở về giá gốc. Bạn nhập lại mã
+                      giảm giá nếu có, rồi tạo QR mới. Nếu bạn đã chuyển tiền, đừng hủy; hãy chờ hệ
+                      thống xác nhận.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <DialogFooter>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => setConfirmCancel(false)}
+                    >
+                      Giữ mã QR này
+                    </Button>
+                    <Button type="button" disabled={busy} onClick={cancelQr}>
+                      {busy ? 'Đang hủy…' : 'Hủy QR và đổi mã'}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+          )}
+          {!data.canChangeCoupon && !data.canCancelQr && data.status !== 'PAID' && (
             <p className="mt-4 text-sm text-muted-foreground">
               Mã giảm giá cần được nhập trước khi tạo QR. Yêu cầu thanh toán này đã giữ nguyên tổng
               tiền.
@@ -336,7 +385,7 @@ export function DepositPanel({
                 <p role="status" className="mt-4 text-sm">
                   {data.automaticConfirmation
                     ? 'Đang chờ xác nhận tiền cọc. Bạn có thể đóng trang; hệ thống vẫn tự tạo đơn khi nhận được xác nhận thanh toán.'
-                    : 'Chờ đối soát khoản cọc. Bấm kiểm tra chỉ tải lại trạng thái, không xác nhận đã thanh toán.'}
+                    : 'Chờ cửa hàng đối soát khoản cọc.'}
                 </p>
               )}
               {data.status === 'FAILED' && (
@@ -344,36 +393,23 @@ export function DepositPanel({
                   Giao dịch chưa thành công hoặc đã hủy. Bạn có thể thử thanh toán lại.
                 </p>
               )}
-              {stuck && (
-                <ShopContact
-                  className="mt-4"
-                  title="Cần cửa hàng hỗ trợ đặt cọc?"
-                  subject="Hỗ trợ đặt cọc"
-                  body={`Mã thiết kế: ${designId}\nTôi chưa đặt cọc được trên web, nhờ cửa hàng liên hệ giúp.`}
-                />
+              {stuck && <ShopContact designId={designId} />}
+              {(!bank || !pending) && data.available && (
+                <Button
+                  type="button"
+                  className="mt-5"
+                  onClick={pay}
+                  disabled={busy || !data.available || !data.canPay}
+                >
+                  {busy
+                    ? 'Đang xử lí…'
+                    : bank
+                      ? 'Tạo mã QR đặt cọc'
+                      : data.payUrl
+                        ? 'Tiếp tục thanh toán MoMo'
+                        : 'Đặt cọc qua MoMo'}
+                </Button>
               )}
-              <div className="mt-5 flex flex-wrap gap-2">
-                {(!bank || !pending) && data.available && (
-                  <Button
-                    type="button"
-                    onClick={pay}
-                    disabled={busy || !data.available || !data.canPay}
-                  >
-                    {busy
-                      ? 'Đang xử lí…'
-                      : bank
-                        ? 'Tạo mã QR đặt cọc'
-                        : data.payUrl
-                          ? 'Tiếp tục thanh toán MoMo'
-                          : 'Đặt cọc qua MoMo'}
-                  </Button>
-                )}
-                {data.paymentId && (
-                  <Button type="button" variant="outline" disabled={busy} onClick={check}>
-                    {busy ? 'Đang kiểm tra…' : 'Kiểm tra trạng thái cọc'}
-                  </Button>
-                )}
-              </div>
             </>
           )}
         </>

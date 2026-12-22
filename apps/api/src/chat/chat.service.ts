@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Clock } from '../common/clock.js';
+import { hasBack } from '../design/required-views.js';
 import { AuthUser } from '../integrations/auth/auth.port.js';
 import { ALLOWED_MIME_TYPES, FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -204,14 +205,19 @@ export class ChatService {
 
   /**
    * Can be sent again until "Done"; the newest counts. A view task's final is the view
-   * itself, so it needs neither "Agree" nor back content.
+   * itself, so it needs neither "Agree" nor back content. A printed shirt has no back.
    */
   async sendFinal(user: AuthUser, taskId: string, input: FinalInput) {
     const task = await this.access.openAs(user, taskId, 'DESIGNER');
     const viewTask = task.targetViewId !== null;
-    const backDescription = viewTask ? null : input.backDescription?.trim() || null;
-    const backFileId = viewTask ? null : (input.backFileId ?? null);
-    if (!viewTask && !backDescription && !backFileId) {
+    const session = await this.prisma.designSession.findUniqueOrThrow({
+      where: { id: task.sessionId },
+      select: { specSnapshot: true },
+    });
+    const asksBack = !viewTask && hasBack(session);
+    const backDescription = asksBack ? input.backDescription?.trim() || null : null;
+    const backFileId = asksBack ? (input.backFileId ?? null) : null;
+    if (asksBack && !backDescription && !backFileId) {
       throw new BadRequestException({ code: 'back-required' });
     }
     await this.assertOwned(user, [input.fileId, ...(backFileId ? [backFileId] : [])]);

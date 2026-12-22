@@ -29,6 +29,7 @@ import {
 } from './answers.js';
 import { invalidAnswers } from './back-answers.js';
 import { QUESTION_SETS } from './question-sets.js';
+import { allViewsApproved } from './required-views.js';
 import { NO_TEMPLATE } from './templates.js';
 import { TemplatesService } from './templates.service.js';
 import { cleanRoster, sizeSummary, type Member } from './roster.js';
@@ -77,7 +78,12 @@ export class DesignSessionService {
     const product = await this.catalog.getProduct(productId);
     const material = product?.materials[0];
     if (!product?.active || !material) throw new BadRequestException('Unknown product');
-    const fromDesign = !colourId && product.shirtType !== 'PRINTED';
+    const printed = product.shirtType === 'PRINTED';
+    // Without a pick, a print from the gallery is on the shirt its picture shows.
+    if (printed && templateId && !colourId) {
+      colourId = (await this.templates.find(templateId))?.colour ?? undefined;
+    }
+    const fromDesign = !colourId && !printed;
     const colour = colourId ? product.colours.find((c) => c.id === colourId) : product.colours[0];
     if (!colour || (!colourId && !fromDesign)) throw new BadRequestException('Unknown colour');
     return this.createDraft(
@@ -95,15 +101,12 @@ export class DesignSessionService {
     );
   }
 
-  /** Step 2: one row per shirt. It replaces the list and its price; it needs the 3 approved views. */
+  /** Step 2: one row per shirt. It replaces the list and its price; it needs the approved views. */
   async saveRoster(customer: AuthUser, id: string, raw: unknown) {
     const session = await this.getOwn(customer, id);
     const specs = session.specSnapshot as unknown as SpecSnapshot;
-    const approved = await this.prisma.productView.count({
-      where: { sessionId: id, type: { in: ['FRONT', 'BACK', 'CLOSE_UP'] }, status: 'APPROVED' },
-    });
-    if (session.status !== 'VIEWS' || approved !== 3) {
-      throw new ConflictException('Approve the 3 views first');
+    if (session.status !== 'VIEWS' || !(await allViewsApproved(this.prisma, id))) {
+      throw new ConflictException('Approve the views first');
     }
     const product = await this.catalog.getProduct(specs.product.id);
     if (!product?.active) throw new BadRequestException('Unknown product');

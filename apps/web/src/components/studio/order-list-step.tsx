@@ -400,7 +400,7 @@ export function OrderListStep({
                 aria-hidden="true"
               >
                 <div
-                  className="h-full bg-[#24483d]"
+                  className="h-full bg-foreground"
                   style={{ width: `${(sized / rows.length) * 100}%` }}
                 />
               </div>
@@ -469,7 +469,7 @@ export function OrderListStep({
                     role="row"
                     key={i}
                     className={cn(
-                      'grid grid-cols-[var(--cols-phone)] items-start gap-x-2 gap-y-2 border-t border-border px-2 py-3 focus-within:bg-[#f5f8f5] [grid-template-areas:var(--areas-phone)] [&:nth-child(2)]:border-t-0 sm:grid-cols-[var(--cols-wide)] sm:gap-y-0 sm:py-2.5 sm:[grid-template-areas:var(--areas-wide)]',
+                      'grid grid-cols-[var(--cols-phone)] items-start gap-x-2 gap-y-2 border-t border-border px-2 py-3 focus-within:bg-surface-subtle [grid-template-areas:var(--areas-phone)] [&:nth-child(2)]:border-t-0 sm:grid-cols-[var(--cols-wide)] sm:gap-y-0 sm:py-2.5 sm:[grid-template-areas:var(--areas-wide)]',
                       problem && 'bg-status-danger-bg/40',
                     )}
                   >
@@ -683,8 +683,8 @@ export function LockedOrderList({
           {spec.product.shirtType === 'PRINTED' ? 'Số lượng và size' : 'Danh sách áo của đội'}
         </h2>
         <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Thiết kế đã chốt nên danh sách không sửa được nữa. Cần đổi số lượng hoặc size, bạn báo cửa
-          hàng khi được gọi xác nhận đơn.
+          Thiết kế đã chốt nên danh sách không sửa được nữa. Cần đổi số lượng hoặc size, bạn chọn
+          “Cần sửa” khi xác nhận đơn, cửa hàng sẽ gọi lại cho bạn.
         </p>
       </div>
       {members.length ? (

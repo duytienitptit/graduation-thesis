@@ -58,17 +58,8 @@ export async function sessionWithImage(request: APIRequestContext, token: string
     })
   ).json();
 
-  const answers = {
-    main_image: 'Một con mèo đội mũ',
-    image_style: 'cartoon',
-    print_placement: 'large-centre-chest',
-    back_print: 'plain',
-    template: 'none',
-    theme: 'animals',
-    occasion: 'personal',
-    style: 'minimal',
-    has_text: 'no',
-  };
+  // The customer's own print: a description and the shirt colour are all it asks.
+  const answers = { template: 'none', main_image: 'Một con mèo đội mũ' };
   const saved = await request.put(`${API}/design/sessions/${session.id}/answers`, {
     headers,
     data: { answers },

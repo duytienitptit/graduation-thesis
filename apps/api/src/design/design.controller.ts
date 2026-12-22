@@ -76,6 +76,11 @@ class EditImageDto {
   @MinLength(1)
   @MaxLength(1000)
   request!: string;
+
+  /** The box to change (`EditRegion`); the service checks it. */
+  @IsOptional()
+  @IsObject()
+  region?: Record<string, unknown>;
 }
 
 class RedrawTextDto {
@@ -96,6 +101,23 @@ class RegenerateViewDto extends GenerateViewDto {
   @IsString()
   @MaxLength(1000)
   note?: string;
+
+  /** The view's image to go on from; left out, its current one. */
+  @IsOptional()
+  @IsUUID()
+  versionId?: string;
+
+  /** The box to change (`EditRegion`), only with a note; the service checks it. */
+  @IsOptional()
+  @IsObject()
+  region?: Record<string, unknown>;
+}
+
+class ApproveViewDto {
+  /** The view's image to approve; left out, its current one. */
+  @IsOptional()
+  @IsUUID()
+  versionId?: string;
 }
 
 class ChooseMainDto {
@@ -142,6 +164,13 @@ export class DesignController {
     const template = await this.templateStore.find(id);
     if (!template || !this.templateStore.hasBackImage(template)) throw new NotFoundException();
     return new StreamableFile((await this.templateStore.readBackImage(template)).data);
+  }
+
+  /** The customer's AI turns today, so a page can say they are too few before it makes a design. */
+  @Roles(Role.CUSTOMER)
+  @Get('usage')
+  usage(@CurrentUser() user: AuthUser) {
+    return this.images.usage(user.id);
   }
 
   /** A studio draft for any shirt type; size and quantity come in step 2. */
@@ -216,7 +245,7 @@ export class DesignController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: EditImageDto,
   ) {
-    return this.images.edit(user, id, body.versionId, body.request);
+    return this.images.edit(user, id, body.versionId, body.request, body.region);
   }
 
   @Roles(Role.CUSTOMER)
@@ -273,8 +302,9 @@ export class DesignController {
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('viewId', ParseUUIDPipe) viewId: string,
+    @Body() body: ApproveViewDto,
   ) {
-    return this.views.approve(user, id, viewId);
+    return this.views.approve(user, id, viewId, body?.versionId);
   }
 
   @Roles(Role.CUSTOMER)

@@ -14,16 +14,16 @@ config({ path: resolve(import.meta.dirname, '../../../.env'), quiet: true });
 // Fixed session IDs make re-running this demo safe: existing orders and progress are kept.
 const BATCH = 'faxtech-workshop-demo-10-v1';
 const cases = [
-  ['printed-shirt', 'white', 'cotton', 'M', 20, 'printed-01-capybara-chill', 'Lớp 12A1'],
-  ['printed-shirt', 'black', 'cvc', 'L', 35, 'printed-26-cheems-bonk', 'Câu lạc bộ nhiếp ảnh'],
-  ['printed-shirt', 'yellow', 'cotton', 'S', 12, 'printed-02-neko-ramen', 'Nhóm bạn'],
-  ['printed-shirt', 'navy', 'cool-knit', 'XL', 50, 'printed-12-cr7-bicycle', 'Sự kiện chạy bộ'],
+  ['printed-shirt', 'navy', 'cotton', 'M', 20, 'graphic-08-class-of-2026', 'Lớp 12A1'],
+  ['printed-shirt', 'black', 'cvc', 'L', 35, 'graphic-02-no-rush', 'Câu lạc bộ nhiếp ảnh'],
+  ['printed-shirt', 'white', 'cotton', 'S', 12, 'trend-24-tra-sua-truoc-da', 'Nhóm bạn'],
+  ['printed-shirt', 'navy', 'cool-knit', 'XL', 50, 'trend-19-ky-luat-thep', 'Sự kiện chạy bộ'],
   ['football-shirt', 'blue', 'cool-knit', 'M', 18, 'none', 'Đội bóng A'],
   ['football-shirt', 'white', 'mesh', 'L', 22, 'none', 'Đội bóng B'],
   ['football-shirt', 'red', 'cool-knit', 'XL', 30, 'none', 'Giải bóng đá'],
-  ['volleyball-shirt', 'white', 'mesh', 'M', 15, 'none', 'Đội bóng chuyền A'],
-  ['volleyball-shirt', 'blue', 'cool-knit', 'L', 25, 'none', 'Đội bóng chuyền B'],
-  ['volleyball-shirt', 'black', 'mesh', '2XL', 40, 'none', 'Câu lạc bộ thể thao'],
+  ['football-shirt', 'white', 'mesh', 'M', 15, 'none', 'Đội bóng C'],
+  ['football-shirt', 'blue', 'cool-knit', 'L', 25, 'none', 'Đội bóng D'],
+  ['football-shirt', 'black', 'mesh', '2XL', 40, 'none', 'Câu lạc bộ thể thao'],
 ] as const;
 
 function sessionId(index: number) {
@@ -72,6 +72,10 @@ async function login(email: string) {
   return { cookie, user: (await res.json()) as { id: string; role: string } };
 }
 
+/** Read from the database: the API lists products but has no route for one. */
+const findProduct = async (id: string) =>
+  (await db.product.findUniqueOrThrow({ where: { id } })) as unknown as Product;
+
 type DemoOrder = { id: string; status: string; revision: number };
 
 async function report() {
@@ -83,7 +87,9 @@ async function report() {
     });
     const order = design?.locked?.order;
     if (!design || !order) throw new Error(`Demo ${i + 1} is incomplete`);
-    if (design.views.filter((v) => v.status === 'APPROVED').length !== 3)
+    // A printed shirt has no back view; a batch seeded before 2026-12-22 still has one.
+    const needed = cases[i][0] === 'printed-shirt' ? 2 : 3;
+    if (design.views.filter((v) => v.status === 'APPROVED').length < needed)
       throw new Error(`Demo ${i + 1}: missing approved views`);
     if (!['CONFIRM', 'HANDOFF'].every((action) => order.events.some((e) => e.action === action)))
       throw new Error(`Demo ${i + 1}: missing confirmation or handoff`);
@@ -98,7 +104,7 @@ async function report() {
   }
   console.table(rows);
   console.log(
-    `Verified ${rows.length} demo orders, 30 approved illustration views, ${cases.reduce((total, row) => total + row[4], 0)} shirts.`,
+    `Verified ${rows.length} demo orders, all views approved, ${cases.reduce((total, row) => total + row[4], 0)} shirts.`,
   );
 }
 
@@ -130,7 +136,7 @@ try {
         throw new Error(`Demo ${number}: session ID belongs to other data`);
       }
       if (!design) {
-        const product = await request<Product>(`/catalog/products/${productId}`);
+        const product = await findProduct(productId);
         const colour = product.colours.find((option) => option.id === colourId);
         const material = product.materials.find((option) => option.id === materialId);
         if (!colour || !material || !product.sizes.some((option) => option.id === size))
@@ -186,7 +192,11 @@ try {
               status: 'READY',
             },
           });
-          for (const type of ['FRONT', 'BACK', 'CLOSE_UP'] as const) {
+          const types =
+            product.shirtType === 'PRINTED'
+              ? (['FRONT', 'CLOSE_UP'] as const)
+              : (['FRONT', 'BACK', 'CLOSE_UP'] as const);
+          for (const type of types) {
             const version = await tx.designVersion.create({
               data: {
                 sessionId: id,
@@ -220,7 +230,7 @@ try {
       else {
         const snapshot = orderSnapshot(
           design.specSnapshot as unknown as SpecSnapshot,
-          await request<Product>(`/catalog/products/${productId}`),
+          await findProduct(productId),
         );
         order = await db.order.create({
           data: {

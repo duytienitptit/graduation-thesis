@@ -1,4 +1,3 @@
-import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export interface StepItem {
@@ -10,12 +9,10 @@ export interface StepItem {
 function Stepper({
   steps,
   currentIndex,
-  onSelectStep,
   className,
 }: {
   steps: StepItem[];
   currentIndex: number;
-  onSelectStep?: (index: number) => void;
   className?: string;
 }) {
   return (
@@ -39,34 +36,17 @@ function Stepper({
           );
           return (
             <li key={step.id} aria-current={isCurrent ? 'step' : undefined}>
-              {onSelectStep ? (
-                <button
-                  type="button"
-                  onClick={() => onSelectStep(index)}
-                  aria-label={`Bước ${index + 1}: ${step.label}`}
-                  className="group flex min-h-11 w-full flex-col justify-center gap-1.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              <div className="flex flex-col gap-1.5">
+                <span className={barClass} />
+                <span
+                  className={cn(
+                    'hidden truncate text-xs text-muted-foreground sm:block',
+                    isCurrent && 'font-semibold text-foreground',
+                  )}
                 >
-                  <span className={barClass} />
-                  <span className="hidden items-center gap-1 truncate text-xs font-medium text-muted-foreground group-hover:text-foreground sm:flex">
-                    {isDone && <Check className="size-3 shrink-0 text-foreground" />}
-                    <span className={cn('truncate', isCurrent && 'font-semibold text-foreground')}>
-                      {step.label}
-                    </span>
-                  </span>
-                </button>
-              ) : (
-                <div className="flex flex-col gap-1.5">
-                  <span className={barClass} />
-                  <span
-                    className={cn(
-                      'hidden truncate text-xs text-muted-foreground sm:block',
-                      isCurrent && 'font-semibold text-foreground',
-                    )}
-                  >
-                    {step.label}
-                  </span>
-                </div>
-              )}
+                  {step.label}
+                </span>
+              </div>
             </li>
           );
         })}

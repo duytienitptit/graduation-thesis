@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { Processor, WorkerHost } from '@nestjs/bullmq';
 import { Logger } from '@nestjs/common';
 import { Job, UnrecoverableError } from 'bullmq';
@@ -6,7 +7,12 @@ import { FilesPort } from '../integrations/files/files.port.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from '../realtime/realtime.gateway.js';
 import { showInView } from '../design/show-in-view.js';
-import { parseTemplateReference, TEMPLATE_REFERENCE } from '../design/templates.js';
+import {
+  BLANK_REFERENCE,
+  blankImagePath,
+  parseTemplateReference,
+  TEMPLATE_REFERENCE,
+} from '../design/templates.js';
 import { TemplatesService } from '../design/templates.service.js';
 import { IMAGE_JOB_ATTEMPTS, IMAGE_QUEUE, ImageJobsService } from './image-jobs.service.js';
 import { ImageProvider, ImageProviderError } from './image-provider.js';
@@ -52,6 +58,7 @@ export class ImageProcessor extends WorkerHost {
       const result = await this.provider.generate({
         prompt: job.prompt,
         images,
+        mask: job.maskFileId ? await this.files.readImage(job.maskFileId) : undefined,
         attempt: queued.attemptsMade,
       });
       const fileId = await this.files.saveImage(job.customerId, result.image);
@@ -116,8 +123,13 @@ export class ImageProcessor extends WorkerHost {
   }
 
   /** Only a nudge: the page reloads its state, so a missed event loses nothing. */
-  /** A stored file, or a template picture that ships with the API. */
+  /** A stored file, or a template or blank shirt picture that ships with the API. */
   private async readReference(id: string) {
+    if (id.startsWith(BLANK_REFERENCE)) {
+      const path = blankImagePath(id.slice(BLANK_REFERENCE.length));
+      if (!path) throw new Error(`Unknown blank shirt ${id}`);
+      return { mimeType: 'image/webp', data: await readFile(path) };
+    }
     if (!id.startsWith(TEMPLATE_REFERENCE)) return this.files.readImage(id);
     const { id: templateId, side } = parseTemplateReference(id);
     // Only templates in the table are read, so a job can never read another file.
